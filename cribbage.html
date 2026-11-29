@@ -34,6 +34,10 @@
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
   --modal-bg: #1a1a1a;
+  --board:       rgba(255,255,255,0.035);
+  --board-edge:  rgba(255,255,255,0.08);
+  --hole:        rgba(255,255,255,0.22);
+  --peg-ring:    #0f0f0f;
 }
 
 /* ── LIGHT THEME ── */
@@ -53,6 +57,10 @@
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
   --modal-bg: #ffffff;
+  --board:       rgba(0,0,0,0.035);
+  --board-edge:  rgba(0,0,0,0.09);
+  --hole:        rgba(0,0,0,0.25);
+  --peg-ring:    #f5f4f0;
 }
 
 html, body {
@@ -105,9 +113,31 @@ nav {
 [data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
 [data-theme="dark"]  .theme-toggle-thumb { transform: translateX(0); background: #666; }
 
+/* ── PEG BOARD (two lanes around the viewport edge) ── */
+.board {
+  position: fixed; top: var(--nav-h); left: 0; right: 0; bottom: 0;
+  width: 100%; height: calc(100% - var(--nav-h));
+  pointer-events: none; z-index: 0; overflow: visible;
+}
+.board-band { fill: none; stroke: var(--board); }
+.board-edge { fill: none; stroke: var(--board-edge); stroke-width: 1; }
+.board-hole { fill: var(--hole); }
+.board-hole--end { fill: none; stroke: var(--hole); stroke-width: 1.5; }
+.board-mark { stroke: var(--text3); stroke-width: 1.5; stroke-linecap: round; }
+.peg { transition: r 0.15s; }
+.peg--0 { fill: var(--p0); }
+.peg--1 { fill: var(--p1); }
+.peg-body { stroke: var(--peg-ring); stroke-width: 1.5; }
+.peg-halo { fill: none; stroke-width: 2; opacity: 0; transition: opacity 0.2s; }
+.peg--0 .peg-halo { stroke: var(--p0); }
+.peg--1 .peg-halo { stroke: var(--p1); }
+.peg.active .peg-halo { opacity: 0.4; }
+.peg-shadow { fill: rgba(0,0,0,0.35); }
+
 /* ── CONTAINER ── */
 .container {
-  padding: calc(var(--nav-h) + 18px) 16px 32px;
+  position: relative; z-index: 1;
+  padding: calc(var(--nav-h) + 44px) 40px 48px;
   max-width: 460px;
   margin: 0 auto;
   display: flex; flex-direction: column; gap: 14px;
@@ -224,6 +254,8 @@ nav {
     <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕ Install</button>
   </div>
 </nav>
+
+<svg class="board" id="board" aria-hidden="true"></svg>
 
 <div class="container">
 
@@ -346,6 +378,7 @@ function render() {
 
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
+  board.update();
 
   saveState();
 }
@@ -416,6 +449,187 @@ document.getElementById('btn-clear').addEventListener('click', () => {
   updatePending();
 });
 
+// ── PEG BOARD ──────────────────────────────────────────────────────────────
+// Two lanes run clockwise around the viewport edge, starting at the bottom
+// centre: outer lane is player 1, inner lane player 2. Holes come in fives with
+// a wider gap between groups, like a real board, and the finish hole (121)
+// sits just short of the start. Each peg hops hole by hole when it scores.
+const board = (() => {
+  const svg = document.getElementById('board');
+  const NS = 'http://www.w3.org/2000/svg';
+  const BAND = [4, 29];            // inset of the band's outer and inner edge
+  const CORNER = 28;               // corner radius at the band's outer edge
+  const LANE_OFFSET = 5.5;         // each lane's distance from the band's centre line
+  const GROUP_GAP = 0.7;           // extra spacing between groups of five
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Position of every hole 0..121 in abstract "units" along the loop.
+  const units = [0];
+  for (let h = 1; h <= WIN_SCORE; h++) {
+    const groupStart = h === 1 || (h - 1) % 5 === 0;
+    units.push(units[h - 1] + 1 + (groupStart ? GROUP_GAP : 0));
+  }
+  const TOTAL = units[WIN_SCORE] + 3;   // gap between finish and start
+
+  let centre = null, w = 0, h = 0;
+  const pegs = [];                      // { el, shadow, u (current unit) }
+  const shown = [0, 0];                 // score each peg currently shows
+  const anims = [null, null];
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  }
+
+  // Clockwise rounded rect, starting and ending at the bottom centre.
+  function loopPath(inset) {
+    const r = Math.max(2, CORNER - (inset - BAND[0]));
+    const L = inset, T = inset, R = w - inset, B = h - inset, cx = w / 2;
+    return `M${cx},${B} H${L + r} A${r},${r} 0 0 1 ${L},${B - r} V${T + r} A${r},${r} 0 0 1 ${L + r},${T}` +
+           ` H${R - r} A${r},${r} 0 0 1 ${R},${T + r} V${B - r} A${r},${r} 0 0 1 ${R - r},${B} Z`;
+  }
+
+  // Both lanes are laid off one centre line, so their holes pair up across
+  // the band instead of drifting apart around the corners.
+  function pointAt(lane, u) {
+    const len = centre.getTotalLength();
+    const l = ((u / TOTAL) * len) % len;
+    const a = centre.getPointAtLength((l - 0.5 + len) % len);
+    const b = centre.getPointAtLength((l + 0.5) % len);
+    const p = centre.getPointAtLength(l);
+    const tx = b.x - a.x, ty = b.y - a.y, d = Math.hypot(tx, ty) || 1;
+    const off = (lane === 0 ? -1 : 1) * LANE_OFFSET;   // outer lane is player 1
+    return { x: p.x - ty / d * off, y: p.y + tx / d * off };
+  }
+
+  function build() {
+    const rect = svg.getBoundingClientRect();
+    w = rect.width; h = rect.height;
+    if (!w || !h) return;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = '';
+    pegs.length = 0;
+
+    const bandMid = (BAND[0] + BAND[1]) / 2;
+    el('path', { d: loopPath(bandMid), class: 'board-band', 'stroke-width': BAND[1] - BAND[0] });
+    el('path', { d: loopPath(BAND[0]), class: 'board-edge' });
+    el('path', { d: loopPath(BAND[1]), class: 'board-edge' });
+
+    centre = el('path', { d: loopPath(bandMid), fill: 'none', stroke: 'none' });
+
+    [0, 1].forEach(lane => {
+      for (let i = 0; i <= WIN_SCORE; i++) {
+        const pt = pointAt(lane, units[i]);
+        if (i === 0 || i === WIN_SCORE) {
+          el('circle', { cx: pt.x, cy: pt.y, r: 3.6, class: 'board-hole--end' });
+        } else {
+          el('circle', { cx: pt.x, cy: pt.y, r: 1.9, class: 'board-hole' });
+        }
+      }
+    });
+
+    // Skunk lines: across the band, in the gap after hole 60 and hole 90.
+    [DBL_SKUNK - 1, SKUNK - 1].forEach(hole => {
+      const u = (units[hole] + units[hole + 1]) / 2;
+      const a = pointAt(0, u), b = pointAt(1, u);
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const ext = 5;
+      el('line', {
+        x1: a.x - dx / d * ext, y1: a.y - dy / d * ext,
+        x2: b.x + dx / d * ext, y2: b.y + dy / d * ext,
+        class: 'board-mark',
+      });
+    });
+
+    [0, 1].forEach(i => {
+      const g = el('g', { class: `peg peg--${i}` });
+      const shadow = el('circle', { r: 6, class: 'peg-shadow' }, g);
+      const halo = el('circle', { r: 9.5, class: 'peg-halo' }, g);
+      const body = el('circle', { r: 6, class: 'peg-body' }, g);
+      pegs.push({ g, shadow, halo, body, u: units[shown[i]] });
+      place(i, units[shown[i]], 0);
+    });
+    setActive(state.active);
+  }
+
+  // lift: 0 = seated in the hole, 1 = mid-hop
+  function place(i, u, lift) {
+    const pg = pegs[i]; if (!pg) return;
+    pg.u = u;
+    const pt = pointAt(i, u);
+    const off = 1 + lift * 3;
+    pg.shadow.setAttribute('cx', pt.x + off * 0.6);
+    pg.shadow.setAttribute('cy', pt.y + off);
+    pg.shadow.style.opacity = 0.9 - lift * 0.5;
+    const ry = pt.y - lift * 2.5;
+    [pg.halo, pg.body].forEach(c => { c.setAttribute('cx', pt.x); c.setAttribute('cy', ry); });
+    pg.body.setAttribute('r', 6 + lift * 1.2);
+  }
+
+  function animateTo(i, score) {
+    score = Math.max(0, Math.min(WIN_SCORE, score));
+    if (score === shown[i] && !anims[i]) return;
+    if (anims[i]) cancelAnimationFrame(anims[i]);
+    const from = shown[i];
+    shown[i] = score;
+    if (!pegs[i]) return;
+
+    const startU = pegs[i].u, endU = units[score];
+    const steps = Math.abs(score - from);
+    if (reduceMotion || steps === 0) { place(i, endU, 0); anims[i] = null; return; }
+
+    // Short moves hop hole by hole; long ones (undo, new game) slide.
+    const hop = steps <= 30;
+    const stepMs = hop ? Math.max(45, Math.min(110, 700 / steps)) : 0;
+    const dur = hop ? stepMs * steps : 600;
+    const t0 = performance.now();
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const tick = now => {
+      const t = Math.min(1, (now - t0) / dur);
+      if (hop) {
+        const dir = score > from ? 1 : -1;
+        const k = Math.min(steps - 1, Math.floor(t * steps));
+        const local = t >= 1 ? 1 : (t * steps - k);
+        const a = units[from + dir * k], b = units[from + dir * (k + 1)];
+        place(i, a + (b - a) * ease(local), Math.sin(Math.PI * local));
+      } else {
+        place(i, startU + (endU - startU) * ease(t), Math.sin(Math.PI * t) * 0.6);
+      }
+      if (t < 1) anims[i] = requestAnimationFrame(tick);
+      else { place(i, endU, 0); anims[i] = null; }
+    };
+    anims[i] = requestAnimationFrame(tick);
+  }
+
+  function setActive(a) {
+    pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a && !state.winner));
+  }
+
+  function update() {
+    state.players.forEach((p, i) => animateTo(i, p.score));
+    setActive(state.active);
+  }
+
+  function init() {
+    state.players.forEach((p, i) => { shown[i] = Math.max(0, Math.min(WIN_SCORE, p.score)); });
+    build();
+  }
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      [0, 1].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
+      build();
+    }, 80);
+  });
+
+  return { init, update };
+})();
+
 // ── RENAME MODAL ───────────────────────────────────────────────────────────
 const renameModal = document.getElementById('rename-modal');
 const renameInput = document.getElementById('rename-input');
@@ -478,6 +692,7 @@ function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
 
 // ── INIT ──────────────────────────────────────────────────────────────────
+board.init();
 render();
 if (state.winner) openWinModal();
 </script>

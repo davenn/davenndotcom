@@ -25,6 +25,19 @@ real previous states rather than trying to subtract points.
 This matters because the common cribbage error is not "wrong number" but
 "right number, wrong player", and subtraction cannot fix that.
 
+## Peg board
+
+`board` draws two peg lanes around the edge of the viewport as an SVG behind
+the page: the outer lane is player 1 and the inner lane is player 2. They run
+clockwise from the bottom centre. Holes come in groups of five, ticks mark 61
+and 91 (the skunk lines), and the finish hole (121) sits just short of the
+start. Both lanes are laid off one centre line, so their holes pair up across
+the band. `render` calls `board.update`, which moves each peg to its score: a
+move of up to 30 holes hops one hole at a time, while anything longer (an undo
+or a new game) slides there. With reduced motion turned on, pegs jump straight
+to their hole. The active player's peg gets a halo. The board rebuilds on
+resize, and `.container` has extra padding so content clears the band.
+
 ## Persistence
 
 `loadState` and `saveState` keep the game in `localStorage`, so closing the
