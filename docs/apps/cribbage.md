@@ -55,7 +55,9 @@ sized to its card (`cqi` units). Once either score reaches 100, both drop a
 step so three digits fit. On a phone held sideways (landscape, at most 600px
 tall) the cards stack on the left and the keypad sits to their right. There
 the scores size to the screen height, and the keys stretch to match the cards,
-so the game fits without scrolling.
+so the game fits without scrolling. `manifest-cribbage.json` sets
+`"orientation": "any"` for this reason: an installed copy locked to portrait
+never rotates, so it would never see the landscape layout.
 
 ## Front-end notes
 

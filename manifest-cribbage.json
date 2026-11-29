@@ -6,7 +6,7 @@
   "scope": "/cribbage.html",
   "start_url": "/cribbage.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "theme_color": "#0f0f0f",
   "background_color": "#0f0f0f",
   "icons": [
