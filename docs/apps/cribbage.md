@@ -41,13 +41,25 @@ resize, and `.container` has extra padding so content clears the band.
 ## Persistence
 
 `loadState` and `saveState` keep the game in `localStorage`, so closing the
-tab mid-game does not lose it. `newGame` clears it. Players can be renamed
-(`openRenameModal`), and a win triggers `openWinModal` at 121.
+tab mid-game does not lose it. `newGame` clears it, and a win triggers
+`openWinModal` at 121.
+
+Players are just 1 and 2, shown in each card's top-left corner in their peg
+colour; there are no names to set. Tapping a card makes that player active,
+which its border and its peg's halo show.
+
+## Layout
+
+In portrait the cards sit side by side above the keypad, and each score is
+sized to its card (`cqi` units). Once either score reaches 100, both drop a
+step so three digits fit. On a phone held sideways (landscape, at most 600px
+tall) the cards stack on the left and the keypad sits to their right. There
+the scores size to the screen height, and the keys stretch to match the cards,
+so the game fits without scrolling.
 
 ## Front-end notes
 
 - Theme under `localStorage['cribbage_theme']`.
 - Has an install button (`triggerInstall`).
-- All rendered names go through `escapeHtml`.
 - No network calls at all — this app works offline permanently, not just when
   the service worker has cached it.

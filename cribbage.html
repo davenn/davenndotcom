@@ -148,36 +148,30 @@ nav {
 .player-card {
   flex: 1; min-width: 0;
   background: var(--surface); border: 1.5px solid var(--surface-border);
-  border-radius: 14px; padding: 14px 10px 12px;
+  border-radius: 14px; padding: 22px 8px 12px; position: relative;
+  container-type: inline-size;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   cursor: pointer; text-align: center;
   transition: border-color 0.15s, transform 0.1s;
 }
 .player-card:active { transform: scale(0.98); }
 .player-card.active { border-color: var(--card-color, var(--text2)); }
-.player-name-row { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; max-width: 100%; }
-.player-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--card-color); flex-shrink: 0; }
-.player-name {
-  font-family: var(--font-mono); font-size: 12px; font-weight: 500;
-  color: var(--text); letter-spacing: 0.02em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px;
+.player-num {
+  position: absolute; top: 10px; left: 12px;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500; line-height: 1;
+  color: var(--card-color);
 }
-.btn-rename {
-  background: none; border: none; cursor: pointer; padding: 2px;
-  color: var(--text3); font-size: 10px; line-height: 1; flex-shrink: 0;
-  transition: color 0.15s;
-}
-.btn-rename:hover { color: var(--text2); }
 .player-score {
-  font-family: var(--font-disp); font-weight: 800; font-size: clamp(38px, 11vw, 56px);
-  line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  font-family: var(--font-disp); font-weight: 800; font-size: 44px;
+  line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+/* Sized to the card: Syne is wide, about 1em a digit. Both cards drop a step
+   together once either score reaches 100, so they always match. */
+@supports (font-size: 1cqi) {
+  .player-score { font-size: min(104px, 45cqi); }
+  .score-row[data-digits="3"] .player-score { font-size: min(72px, 30cqi); }
 }
 .player-togo { font-family: var(--font-mono); font-size: 10.5px; color: var(--text2); }
-
-.active-hint {
-  text-align: center; font-family: var(--font-mono); font-size: 11.5px; color: var(--text2);
-}
-.active-hint b { color: var(--text); font-weight: 500; }
 
 /* ── KEYPAD ── */
 .keypad-wrap { display: flex; flex-direction: column; gap: 8px; }
@@ -214,6 +208,32 @@ nav {
 .btn-newgame { background: none; border: none; cursor: pointer; color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s; }
 .btn-newgame:hover { color: var(--text); }
 
+/* ── LANDSCAPE (phone on its side) ──
+   Scores stack in a column on the left and the keypad sits beside them, so the
+   whole game fits without scrolling. Scores size to the screen height here, so
+   both cards stay the same size from 0 to 121. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .container {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-rows: auto auto; gap: 10px 14px; align-content: center;
+    max-width: 780px; padding: calc(var(--nav-h) + 40px) 40px 40px;
+    min-height: 100vh; min-height: 100svh;
+  }
+  .score-row { grid-row: 1 / span 2; flex-direction: column; gap: 8px; }
+  .player-card { padding: 8px 8px 8px; justify-content: center; }
+  .player-score,
+  .score-row[data-digits="3"] .player-score { font-size: min(80px, 16vh); }
+  @supports (font-size: 1cqi) {
+    .player-score { font-size: min(80px, 16vh, 45cqi); font-size: min(80px, 16svh, 45cqi); }
+    .score-row[data-digits="3"] .player-score { font-size: min(80px, 16vh, 30cqi); font-size: min(80px, 16svh, 30cqi); }
+  }
+  .keypad-wrap, .foot-row { grid-column: 2; }
+  /* Keys stretch so the keypad's height matches the two cards beside it. */
+  .keypad { flex: 2; grid-auto-rows: 1fr; }
+  .key-row3 { flex: 1; }
+  .key { padding: 10px 0; }
+}
+
 /* ── MODAL ── */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; padding: 1rem; }
 .modal-overlay.open { display: flex; }
@@ -228,12 +248,6 @@ nav {
   transition: opacity 0.15s;
 }
 .modal-btn:hover { opacity: 0.88; }
-.modal-name-input {
-  width: 100%; font-family: var(--font-mono); font-size: 15px;
-  background: var(--surface); border: 1px solid var(--surface-border); border-radius: 8px;
-  color: var(--text); padding: 9px 10px; outline: none; margin-bottom: 14px;
-}
-.modal-name-input:focus { border-color: var(--text2); }
 
 /* ── WIN OVERLAY ── */
 .win-emoji { font-size: 44px; text-align: center; margin-bottom: 10px; }
@@ -261,8 +275,6 @@ nav {
 
   <div class="score-row" id="score-row"></div>
 
-  <p class="active-hint" id="active-hint"></p>
-
   <div class="keypad-wrap">
     <div class="keypad">
       <button class="key" data-add="1">1</button>
@@ -288,18 +300,6 @@ nav {
 
 </div>
 
-<!-- Rename modal -->
-<div class="modal-overlay" id="rename-modal">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">Player name</div>
-      <button class="modal-close" onclick="closeRenameModal()">×</button>
-    </div>
-    <input class="modal-name-input" id="rename-input" type="text" maxlength="16" autocomplete="off">
-    <button class="modal-btn" onclick="submitRename()">Save</button>
-  </div>
-</div>
-
 <!-- Win overlay -->
 <div class="modal-overlay" id="win-modal">
   <div class="modal">
@@ -322,8 +322,8 @@ const STORE_KEY = 'cribbage_state';
 
 const DEFAULTS = {
   players: [
-    { name: 'Player 1', score: 0, color: 'var(--p0)' },
-    { name: 'Player 2', score: 0, color: 'var(--p1)' },
+    { score: 0, color: 'var(--p0)' },
+    { score: 0, color: 'var(--p1)' },
   ],
   active: 0,
   history: [],
@@ -331,7 +331,6 @@ const DEFAULTS = {
 };
 
 let state = loadState();
-let renameTarget = null;
 
 function loadState() {
   try {
@@ -357,34 +356,21 @@ function pushHistory() {
 // ── RENDER ───────────────────────────────────────────────────────────────
 function render() {
   const scoreRow = document.getElementById('score-row');
+  scoreRow.dataset.digits = Math.max(...state.players.map(p => String(p.score).length));
   scoreRow.innerHTML = state.players.map((p, i) => `
-    <div class="player-card${state.active === i ? ' active' : ''}" style="--card-color:${p.color}" onclick="setActive(${i})">
-      <div class="player-name-row">
-        <span class="player-dot"></span>
-        <span class="player-name">${escapeHtml(p.name)}</span>
-        <button class="btn-rename" onclick="event.stopPropagation(); openRenameModal(${i})" aria-label="Rename">✎</button>
-      </div>
+    <div class="player-card${state.active === i ? ' active' : ''}" style="--card-color:${p.color}" onclick="setActive(${i})" aria-label="Player ${i + 1}: ${p.score}">
+      <span class="player-num">${i + 1}</span>
       <div class="player-score">${p.score}</div>
       <div class="player-togo">${Math.max(0, WIN_SCORE - p.score)} to go</div>
     </div>
   `).join('');
 
   document.getElementById('btn-undo').disabled = state.history.length === 0;
-
-  const active = state.players[state.active];
-  document.getElementById('active-hint').innerHTML = state.winner
-    ? `🏆 <b>${escapeHtml(state.players[state.winner.index].name)}</b> won — start a new game`
-    : `Adding to <b>${escapeHtml(active.name)}</b> · tap a player to switch`;
-
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
   board.update();
 
   saveState();
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
 // ── ACTIONS ─────────────────────────────────────────────────────────────
@@ -630,37 +616,16 @@ const board = (() => {
   return { init, update };
 })();
 
-// ── RENAME MODAL ───────────────────────────────────────────────────────────
-const renameModal = document.getElementById('rename-modal');
-const renameInput = document.getElementById('rename-input');
-
-function openRenameModal(i) {
-  renameTarget = i;
-  renameInput.value = state.players[i].name;
-  renameModal.classList.add('open');
-  setTimeout(() => { renameInput.focus(); renameInput.select(); }, 50);
-}
-function closeRenameModal() { renameModal.classList.remove('open'); renameTarget = null; }
-function submitRename() {
-  const v = renameInput.value.trim();
-  if (v && renameTarget !== null) state.players[renameTarget].name = v.slice(0, 16);
-  closeRenameModal();
-  render();
-}
-renameInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitRename(); });
-renameModal.addEventListener('click', e => { if (e.target === renameModal) closeRenameModal(); });
-
 // ── WIN MODAL ───────────────────────────────────────────────────────────────
 const winModal = document.getElementById('win-modal');
 function openWinModal() {
   if (!state.winner) return;
-  const winnerName = state.players[state.winner.index].name;
   const loserScore = state.winner.loserScore;
   let emoji = '🏆', sub = 'Reached 121 first.';
   if (loserScore < DBL_SKUNK) { emoji = '💀'; sub = `Double skunk — opponent stuck at ${loserScore}.`; }
   else if (loserScore < SKUNK) { emoji = '🦨'; sub = `Skunk — opponent stuck at ${loserScore}.`; }
   document.getElementById('win-emoji').textContent = emoji;
-  document.getElementById('win-title').textContent = `${winnerName} wins!`;
+  document.getElementById('win-title').textContent = `Player ${state.winner.index + 1} wins!`;
   document.getElementById('win-sub').textContent = sub;
   winModal.classList.add('open');
 }
@@ -672,10 +637,7 @@ function newGame() {
   if (state.players.some(p => p.score > 0)) {
     if (!confirm('Start a new game? Current scores will be reset.')) return;
   }
-  const names = state.players.map(p => p.name);
   state = structuredClone(DEFAULTS);
-  state.players[0].name = names[0];
-  state.players[1].name = names[1];
   pending = 0;
   closeWinModal();
   render();
