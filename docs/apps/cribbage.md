@@ -1,6 +1,6 @@
 # Cribbage
 
-Two things on one page, switched by the Score | Play tabs at the top:
+Two things on one page, switched by the Score | Play tabs in the top nav:
 
 - **Score**: a scoreboard for a real game. Two players, buttons for the common
   point values, and an undo that actually works.
@@ -8,7 +8,9 @@ Two things on one page, switched by the Score | Play tabs at the top:
   for you.
 
 Both use the same peg board around the edge of the screen. The open tab is
-remembered in `localStorage['cribbage_tab']`.
+remembered in `localStorage['cribbage_tab']`. The tabs sit in the middle of
+the nav at every size. Below 440px wide the logo shortens to "davenn" and the
+install button to its icon, so they fit down to 320px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
 **Tables:** none
@@ -139,10 +141,11 @@ copy. Bump the number whenever the manifest changes.
 
 ## Full screen
 
-The corner button at the end of the tab row (`toggleFullscreen`) puts an `fs`
-class on `<html>`. That hides the site nav and sets `--nav-h` to 0, so the
-board and the page move up into its space, and `board.rebuild` redraws the
-board for the new size. Where the browser has the Fullscreen API it also asks
+The button beside the tabs (`toggleFullscreen`) puts an `fs` class on
+`<html>`. That hides the site nav and sets `--nav-h` to 0, so the board and
+the page move up into its space, and `board.rebuild` redraws the board for
+the new size. With the nav gone, `setFsMode` moves the tabs (and the button,
+to leave full screen) into the top of the page, and back into the nav after. Where the browser has the Fullscreen API it also asks
 for real full screen, which hides the browser's own bars. iPhone Safari has no
 such API, so there it only hides the nav. Leaving real full screen with the
 system's own gesture (Esc, back) leaves the mode too.

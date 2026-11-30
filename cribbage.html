@@ -224,6 +224,27 @@ nav {
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
 .tabs .btn-fs { margin: -4px -4px -4px auto; }
+/* The tabs live in the nav, centred between the logo and the theme toggle.
+   The nav is always dark, hence fixed colours there. In full screen the nav
+   is hidden, so setFsMode moves the tabs into the page, where the themed
+   styles above apply. */
+nav .tabs { margin: 0 auto; }
+nav .tab-group { background: rgba(255,255,255,0.08); }
+nav .tab { color: rgba(255,255,255,0.5); padding: 5px 13px; }
+nav .tab:hover { color: #fff; }
+nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
+nav .tabs .btn-fs { color: rgba(255,255,255,0.5); margin: 0; }
+nav .tabs .btn-fs:hover { color: #fff; }
+/* Narrow phones: the logo shortens to "davenn" and the install button to
+   its icon, so logo, tabs and toggle fit side by side down to 320px. */
+@media (max-width: 440px) {
+  nav { padding: 0 14px; }
+  .nav-logo .dc { display: none; }
+  .nav-right { gap: 10px; }
+  nav .tabs { gap: 8px; }
+  nav .tab { padding: 5px 10px; font-size: 11px; letter-spacing: 0.04em; }
+  .btn-install .ib-txt { display: none; }
+}
 .view-score { display: flex; flex-direction: column; gap: 14px; }
 
 /* ── PLAY (against the computer) ──
@@ -333,19 +354,6 @@ nav {
     height: 100vh; height: 100dvh;
   }
   .view { flex: 1; min-height: 0; }
-  /* Height is what landscape lacks and the nav has width to spare, so the
-     tabs sit in the nav's middle. In full screen the nav is hidden and they
-     drop back into the page. The nav is always dark, hence fixed colours. */
-  html:not(.fs) .tabs {
-    position: fixed; top: 0; left: 50%; transform: translateX(-50%);
-    height: var(--nav-h); z-index: 201;
-  }
-  html:not(.fs) .tab-group { background: rgba(255,255,255,0.08); }
-  html:not(.fs) .tab { color: rgba(255,255,255,0.5); padding: 5px 14px; }
-  html:not(.fs) .tab:hover { color: #fff; }
-  html:not(.fs) .tab[aria-selected="true"] { background: #fff; color: #111110; }
-  html:not(.fs) .tabs .btn-fs { color: rgba(255,255,255,0.5); margin: 0; }
-  html:not(.fs) .tabs .btn-fs:hover { color: #fff; }
   .view-score {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     grid-template-rows: minmax(0, 1fr) auto; gap: 8px 12px;
@@ -421,21 +429,7 @@ html.fs .btn-fs .ic-exit { display: block; }
 <body>
 
 <nav>
-  <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
-  <div class="nav-right">
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
-      <div class="theme-toggle-track">
-        <div class="theme-toggle-thumb" id="toggle-icon">🌙</div>
-      </div>
-    </button>
-    <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕ Install</button>
-  </div>
-</nav>
-
-<svg class="board" id="board" aria-hidden="true"></svg>
-
-<div class="container">
-
+  <a class="nav-logo" href="index.html"><strong>davenn</strong><span class="dc">dotcom</span></a>
   <div class="tabs">
     <div class="tab-group" role="tablist" aria-label="Mode">
       <button class="tab" role="tab" data-tab="score" onclick="setTab('score')">Score</button>
@@ -446,6 +440,19 @@ html.fs .btn-fs .ic-exit { display: block; }
       <svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>
     </button>
   </div>
+  <div class="nav-right">
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
+      <div class="theme-toggle-track">
+        <div class="theme-toggle-thumb" id="toggle-icon">🌙</div>
+      </div>
+    </button>
+    <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕<span class="ib-txt">&nbsp;Install</span></button>
+  </div>
+</nav>
+
+<svg class="board" id="board" aria-hidden="true"></svg>
+
+<div class="container">
 
   <div class="view view-score" id="view-score" role="tabpanel">
 
@@ -1334,6 +1341,11 @@ const fsDoc = () => document.fullscreenElement || document.webkitFullscreenEleme
 
 function setFsMode(on) {
   document.documentElement.classList.toggle('fs', on);
+  // The nav hides in full screen, so the tabs (and this button) move into
+  // the page, and back into the nav after.
+  const tabsEl = document.querySelector('.tabs');
+  if (on) document.querySelector('.container').prepend(tabsEl);
+  else document.querySelector('nav').insertBefore(tabsEl, document.querySelector('.nav-right'));
   const btn = document.getElementById('btn-fs');
   btn.title = on ? 'Exit full screen' : 'Full screen';
   btn.setAttribute('aria-label', btn.title);
