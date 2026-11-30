@@ -267,6 +267,7 @@
     .p-counts { flex: none; display: flex; align-items: baseline; gap: 7px; }
     .p-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; }
     .p-count.got { color: var(--bought); font-weight: 500; }
+    .p-count.spent { color: var(--text-secondary); }
     .p-body { padding: 0 8px 7px; }
     .p-body > .ideas:first-child, .p-body > .no-ideas:first-child { margin-top: 0; }
 
@@ -806,6 +807,11 @@
         var open = query || openIds[p.id];
         var open_ideas = current.filter(function (i) { return i.status === 'idea'; }).length;
         var bought = current.length - open_ideas;
+        // Spent on them this year: bought or given gifts with a price, dated by
+        // when they were bought or given, the same rule as "spent in" up top.
+        var year = new Date().getFullYear(), spent = 0;
+        all.forEach(function (i) { if (i.status !== 'idea' && i.price && new Date(i.status_at).getFullYear() === year) spent += i.price; });
+        spent = Math.round(spent);
         var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
 
         return '<article class="person" id="person-' + p.id + '">' +
@@ -815,9 +821,10 @@
                 // bought but not yet given (a green ✓, the mark itself carrying
                 // the meaning, not just its colour).
                 '<span class="p-top"><span class="p-name">' + esc(p.name) + '</span>' +
-                    (open_ideas || bought ? '<span class="p-counts">' +
+                    (open_ideas || bought || spent ? '<span class="p-counts">' +
                         (open_ideas ? '<span class="p-count" title="' + plural(open_ideas, 'idea') + '" aria-label="' + plural(open_ideas, 'idea') + '">💡' + open_ideas + '</span>' : '') +
                         (bought ? '<span class="p-count got" title="' + bought + ' bought" aria-label="' + bought + ' bought">✓' + bought + '</span>' : '') +
+                        (spent ? '<span class="p-count spent" title="$' + spent.toLocaleString('en-US') + ' spent in ' + year + '">$' + spent.toLocaleString('en-US') + '</span>' : '') +
                     '</span>' : '') + '</span>' +
             '</summary>' +
             '<div class="p-body">' +

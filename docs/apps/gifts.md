@@ -89,7 +89,10 @@ the right. People are always in name order.
 - **A card** is a drop-down with no arrow or buttons on it. Closed, it shows
   only the person's name and, right-aligned on the same line, 💡 and the
   number of open ideas, then a green ✓ and the number bought but not yet
-  given (each left out at zero); tap the name to open it to one line per
+  given, then what has been spent on them this year: the prices of their
+  bought and given gifts, dated by when each was bought or given (the same
+  rule as "spent in" at the top), rounded to whole dollars (each left out at
+  zero); tap the name to open it to one line per
   idea and an add box at the bottom. **Hold** the card (500 ms, or right-click
   on a computer) to rename or remove the person; a hold on the card's own
   controls (status pills, idea names, links, the add box) does not count, and
