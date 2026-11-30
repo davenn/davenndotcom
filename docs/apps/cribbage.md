@@ -122,6 +122,11 @@ sizes are CSS variables (`--hw`, `--bw`, `--tw`) capped by the screen height,
 so short screens shrink the cards rather than scroll. While hands are counted,
 both hand rows hide and the count panel takes their place.
 
+The two score chips put the name on a small line above the number, so the
+number gets the chip's whole width. It is sized by the screen height (`svh`)
+and the chip's width (`cqi`), dropping a step for both chips once either
+score reaches 100 (`data-digits` on the strip), so three digits always fit.
+
 ## Layout (Score tab)
 
 In portrait the cards sit side by side above the keypad, and each score is

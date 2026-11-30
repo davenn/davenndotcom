@@ -268,17 +268,23 @@ nav .tabs .btn-fs:hover { color: #fff; }
 }
 .play-left, .play-right { display: contents; }
 .strip { display: flex; gap: 8px; }
+/* The name sits on a small line above the score, so the number gets the
+   chip's whole width. Its size follows the screen height (short screens
+   shrink it) and the chip's width, dropping a step for both chips once either
+   score reaches 100 so three digits fit. */
 .chip {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   background: var(--surface); border: 1.5px solid var(--surface-border); border-radius: 10px;
-  padding: 6px 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text2);
-  transition: border-color 0.15s;
+  padding: 7px 12px 9px; font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+  transition: border-color 0.15s; container-type: inline-size;
 }
+.strip[data-digits="3"] .chip b { font-size: min(46px, 7svh, 30cqi); }
+.chip .who { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .chip.turn { border-color: var(--c); }
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
 .chip .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip b {
-  margin-left: auto; flex-shrink: 0; font-family: var(--font-disp); font-weight: 800; font-size: 20px;
+  flex-shrink: 0; font-family: var(--font-disp); font-weight: 800; font-size: min(46px, 7svh, 44cqi);
   line-height: 1; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 
@@ -382,8 +388,7 @@ nav .tabs .btn-fs:hover { color: #fff; }
   .play-left, .play-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
   .table, .count-panel { flex: 1; min-height: 0; }
   .hand { flex: 1; min-height: 0; align-items: center; padding-top: 6px; }
-  .chip { padding: 4px 8px; }
-  .chip b { font-size: 17px; }
+  .chip { padding: 4px 10px 6px; gap: 0; }
   .btn-act { padding: 8px; font-size: 14px; }
   .count-panel { gap: 3px; }
   .cp-title { font-size: 11px; }
@@ -1239,9 +1244,11 @@ function renderPlay() {
   const turn = ph === 'peg' && P ? P.turn : -1;
   const need = ph === 'peg' && P ? pegNeeds(P) : null;
 
-  document.getElementById('pl-strip').innerHTML = [0, 1].map(i => `
+  const strip = document.getElementById('pl-strip');
+  strip.dataset.digits = Math.max(...play.scores.map(n => String(n).length));
+  strip.innerHTML = [0, 1].map(i => `
     <div class="chip${turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
-      <span class="dot"></span><span class="nm">${i === 0 ? 'You' : 'Computer'}</span>
+      <span class="who"><span class="dot"></span><span class="nm">${i === 0 ? 'You' : 'Computer'}</span></span>
       <b>${play.scores[i]}</b>
     </div>`).join('');
 
