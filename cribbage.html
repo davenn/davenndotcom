@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Cribbage — davenn.com</title>
-<link rel="manifest" href="/manifest-cribbage.json">
+<link rel="manifest" href="/manifest-cribbage.json?v=2">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -210,29 +210,50 @@ nav {
 
 /* ── LANDSCAPE (phone on its side) ──
    Scores stack in a column on the left and the keypad sits beside them, so the
-   whole game fits without scrolling. Scores size to the screen height here, so
-   both cards stay the same size from 0 to 121. */
+   whole game fits without scrolling. Scores size to their card's height here,
+   so both cards stay the same size from 0 to 121. */
 @media (orientation: landscape) and (max-height: 600px) {
+  /* Exactly one screen tall: every row below takes a share of what is left
+     after the nav and the board, so nothing can push the page into a scroll. */
   .container {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-    grid-template-rows: auto auto; gap: 10px 14px; align-content: center;
-    max-width: 780px; padding: calc(var(--nav-h) + 40px) 40px 40px;
-    min-height: 100vh; min-height: 100svh;
+    grid-template-rows: minmax(0, 1fr) auto; gap: 8px 12px;
+    max-width: 780px; padding: calc(var(--nav-h) + 36px) 38px 36px;
+    height: 100vh; height: 100dvh;
   }
-  .score-row { grid-row: 1 / span 2; flex-direction: column; gap: 8px; }
-  .player-card { padding: 8px 8px 8px; justify-content: center; }
+  .score-row { grid-row: 1 / span 2; flex-direction: column; gap: 8px; min-height: 0; }
+  .player-card { flex: 1; min-height: 0; padding: 6px 8px; justify-content: center; }
   .player-score,
-  .score-row[data-digits="3"] .player-score { font-size: min(80px, 16vh); }
-  @supports (font-size: 1cqi) {
-    .player-score { font-size: min(80px, 16vh, 45cqi); font-size: min(80px, 16svh, 45cqi); }
-    .score-row[data-digits="3"] .player-score { font-size: min(80px, 16vh, 30cqi); font-size: min(80px, 16svh, 30cqi); }
+  .score-row[data-digits="3"] .player-score { font-size: min(80px, 14vh); }
+  @supports (font-size: 1cqh) {
+    /* The card's own height sets the size, less room for the "to go" line. */
+    .player-card { container-type: size; }
+    .player-score { font-size: min(80px, calc(100cqh - 18px), 45cqi); }
+    .score-row[data-digits="3"] .player-score { font-size: min(80px, calc(100cqh - 18px), 30cqi); }
   }
-  .keypad-wrap, .foot-row { grid-column: 2; }
-  /* Keys stretch so the keypad's height matches the two cards beside it. */
-  .keypad { flex: 2; grid-auto-rows: 1fr; }
-  .key-row3 { flex: 1; }
-  .key { padding: 10px 0; }
+  .keypad-wrap { grid-column: 2; min-height: 0; }
+  .foot-row { grid-column: 2; }
+  /* Keys share the keypad's height, so it always lines up with the cards. */
+  .keypad { flex: 2; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .key-row3 { flex: 1; min-height: 0; }
+  .key { padding: 0; min-height: 0; }
 }
+
+/* ── FULL SCREEN ──
+   Hides the site nav everywhere, and the browser's own bars where the
+   Fullscreen API exists (not on iPhone). */
+html.fs nav { display: none; }
+html.fs { --nav-h: 0px; }
+.foot-right { display: flex; align-items: center; gap: 12px; }
+.btn-fs {
+  background: none; border: none; cursor: pointer; padding: 4px; margin: -4px;
+  color: var(--text2); display: flex; transition: color 0.15s;
+}
+.btn-fs:hover { color: var(--text); }
+.btn-fs svg { width: 15px; height: 15px; }
+.btn-fs .ic-exit { display: none; }
+html.fs .btn-fs .ic-enter { display: none; }
+html.fs .btn-fs .ic-exit { display: block; }
 
 /* ── MODAL ── */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; padding: 1rem; }
@@ -295,7 +316,13 @@ nav {
 
   <div class="foot-row">
     <button class="btn-newgame" onclick="newGame()">New game</button>
-    <span>Skunk line at 91</span>
+    <div class="foot-right">
+      <span>Skunk line at 91</span>
+      <button class="btn-fs" id="btn-fs" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen">
+        <svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
+        <svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>
+      </button>
+    </div>
   </div>
 
 </div>
@@ -607,13 +634,15 @@ const board = (() => {
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      [0, 1].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
-      build();
-    }, 80);
+    resizeTimer = setTimeout(rebuild, 80);
   });
 
-  return { init, update };
+  function rebuild() {
+    [0, 1].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
+    build();
+  }
+
+  return { init, update, rebuild };
 })();
 
 // ── WIN MODAL ───────────────────────────────────────────────────────────────
@@ -642,6 +671,42 @@ function newGame() {
   closeWinModal();
   render();
 }
+
+// ── FULL SCREEN ─────────────────────────────────────────────────────────────
+// The fs class hides the nav, which works everywhere. Where the browser has
+// the Fullscreen API it also goes properly full screen; leaving that by the
+// system's own gesture (Esc, back) leaves the mode too.
+const fsDoc = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+function setFsMode(on) {
+  document.documentElement.classList.toggle('fs', on);
+  const btn = document.getElementById('btn-fs');
+  btn.title = on ? 'Exit full screen' : 'Full screen';
+  btn.setAttribute('aria-label', btn.title);
+  board.rebuild();
+}
+
+function toggleFullscreen() {
+  const on = !document.documentElement.classList.contains('fs');
+  setFsMode(on);
+  const de = document.documentElement;
+  try {
+    if (on) {
+      const req = de.requestFullscreen || de.webkitRequestFullscreen;
+      const r = req && req.call(de, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(() => {});
+    } else if (fsDoc()) {
+      const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (r && r.catch) r.catch(() => {});
+    }
+  } catch (e) { /* the nav-hiding mode still applies */ }
+}
+
+let wasFs = false;
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  if (fsDoc()) wasFs = true;
+  else if (wasFs) { wasFs = false; if (document.documentElement.classList.contains('fs')) setFsMode(false); }
+}));
 
 // ── THEME ─────────────────────────────────────────────────────────────────
 function getTheme() { return localStorage.getItem('cribbage_theme') || 'dark'; }

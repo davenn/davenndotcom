@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v96';
+const CACHE = 'davenn-v97';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',

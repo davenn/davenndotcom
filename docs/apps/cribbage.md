@@ -52,12 +52,27 @@ which its border and its peg's halo show.
 
 In portrait the cards sit side by side above the keypad, and each score is
 sized to its card (`cqi` units). Once either score reaches 100, both drop a
-step so three digits fit. On a phone held sideways (landscape, at most 600px
-tall) the cards stack on the left and the keypad sits to their right. There
-the scores size to the screen height, and the keys stretch to match the cards,
-so the game fits without scrolling. `manifest-cribbage.json` sets
-`"orientation": "any"` for this reason: an installed copy locked to portrait
-never rotates, so it would never see the landscape layout.
+step so three digits fit.
+
+On a phone held sideways (landscape, at most 600px tall) the cards stack on the
+left and the keypad sits to their right. The container is then exactly one
+screen tall (`100dvh`), and every part takes a share of that height: each
+card's score is sized from the card's own height (`cqh`), and the keys split
+the keypad's height. So nothing can push the page into a scroll, however short
+the browser leaves the screen. `manifest-cribbage.json` sets
+`"orientation": "any"`, since an installed copy locked to portrait would never
+see this layout. The page links the manifest with `?v=2`: the host sends no
+cache headers, so without a new URL a browser can keep using an old copy.
+
+## Full screen
+
+The corner button by "Skunk line at 91" (`toggleFullscreen`) puts an `fs`
+class on `<html>`. That hides the site nav and sets `--nav-h` to 0, so the
+board and the page move up into its space, and `board.rebuild` redraws the
+board for the new size. Where the browser has the Fullscreen API it also asks
+for real full screen, which hides the browser's own bars. iPhone Safari has no
+such API, so there it only hides the nav. Leaving real full screen with the
+system's own gesture (Esc, back) leaves the mode too.
 
 ## Front-end notes
 
