@@ -64,7 +64,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
-| Cribbage | `cribbage.html` | — | local only |
+| Cribbage | `cribbage.html` (scorekeeper, plus a game against the computer under the Play tab) | — | local only |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
 | Legal | `privacy.html`, `terms.html` | — | static |

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Cribbage — davenn.com</title>
-<link rel="manifest" href="/manifest-cribbage.json?v=2">
+<link rel="manifest" href="/manifest-cribbage.json?v=3">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -136,7 +136,10 @@ nav {
 
 /* ── CONTAINER ── */
 .container {
-  position: relative; z-index: 1;
+  /* No z-index: it would make a stacking context and trap the tabs, which
+     landscape lifts into the nav, beneath it. Coming after the board in the
+     page is enough to draw over it. */
+  position: relative;
   padding: calc(var(--nav-h) + 44px) 40px 48px;
   max-width: 460px;
   margin: 0 auto;
@@ -208,18 +211,144 @@ nav {
 .btn-newgame { background: none; border: none; cursor: pointer; color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s; }
 .btn-newgame:hover { color: var(--text); }
 
+/* ── TABS ── */
+[hidden] { display: none !important; }
+.tabs { display: flex; align-items: center; gap: 10px; }
+.tab-group { display: flex; gap: 2px; padding: 3px; background: var(--ctrl-bg); border-radius: 10px; }
+.tab {
+  border: none; background: none; cursor: pointer; border-radius: 7px; padding: 6px 18px;
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2);
+  transition: background 0.15s, color 0.15s;
+}
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
+.tabs .btn-fs { margin: -4px -4px -4px auto; }
+.view-score { display: flex; flex-direction: column; gap: 14px; }
+
+/* ── PLAY (against the computer) ──
+   Portrait is one column in this order: scores, computer's cards, table,
+   message, your hand, action, footer. The two column wrappers only take part
+   in landscape; here they are display: contents. Card sizes are variables so
+   landscape can tie them to the screen height. */
+.view-play {
+  display: flex; flex-direction: column; gap: 12px;
+  --hw: min(58px, 9.5svh); --bw: min(34px, 5.5svh); --tw: min(48px, 7.5svh);
+}
+/* The play tab is exactly one screen tall: the table takes the slack, which
+   keeps your hand low, near your thumb, and lets short screens fit. */
+.container.is-play { height: 100vh; height: 100dvh; }
+.container.is-play .view-play { flex: 1; min-height: 0; }
+.view-play .table, .view-play .count-panel { flex: 1 1 auto; min-height: 0; }
+@media (orientation: portrait) and (max-height: 700px) {
+  .container { padding-top: calc(var(--nav-h) + 36px); padding-bottom: 34px; gap: 10px; }
+  .view-play { gap: 8px; }
+  .btn-act { padding: 10px; font-size: 15px; }
+}
+.play-left, .play-right { display: contents; }
+.strip { display: flex; gap: 8px; }
+.chip {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
+  background: var(--surface); border: 1.5px solid var(--surface-border); border-radius: 10px;
+  padding: 6px 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+  transition: border-color 0.15s;
+}
+.chip.turn { border-color: var(--c); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+.chip .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip b {
+  margin-left: auto; flex-shrink: 0; font-family: var(--font-disp); font-weight: 800; font-size: 20px;
+  line-height: 1; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+
+.card {
+  position: relative; display: block; aspect-ratio: 5 / 7; border-radius: 6px;
+  background: #fbfaf7; color: #1b1b1a; border: 1px solid rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3); container-type: inline-size;
+  padding: 0; font: inherit; user-select: none; -webkit-user-select: none;
+}
+.card.red { color: #c8261c; }
+.card .cr {
+  position: absolute; top: 7cqi; left: 10cqi; font-family: var(--font-disp);
+  font-weight: 700; font-size: 30cqi; line-height: 1; letter-spacing: -0.05em;
+}
+.card .cs { position: absolute; left: 0; right: 0; bottom: 9cqi; text-align: center; font-size: 46cqi; line-height: 1; }
+.card.back {
+  background-color: var(--p1);
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.2) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 2px #fbfaf7, 0 1px 2px rgba(0,0,0,0.3);
+}
+.slot { aspect-ratio: 5 / 7; border: 1.5px dashed var(--surface-border); border-radius: 6px; }
+
+.cpu-hand { display: flex; justify-content: center; gap: 4px; min-height: calc(var(--bw) * 1.4); }
+.cpu-hand .card { width: var(--bw); flex: none; }
+
+.table { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.table .card, .table .slot, .cp-cards .card { width: var(--tw); flex: none; }
+.stack {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; line-height: 1.25;
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text3);
+}
+.crib-lbl { display: flex; align-items: center; gap: 5px; }
+.crib-lbl .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.pile { display: flex; height: calc(var(--tw) * 1.4); min-width: var(--tw); }
+.pile .card + .card { margin-left: calc(var(--tw) * -0.62); }
+.stack-count b { font-family: var(--font-disp); font-size: 13px; color: var(--text); letter-spacing: 0; }
+
+.count-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; }
+.cp-title { font-family: var(--font-mono); font-size: 12px; color: var(--text2); }
+.cp-title b { font-family: var(--font-disp); font-size: 18px; font-weight: 800; color: var(--text); margin-left: 4px; }
+.cp-cards { display: flex; gap: 4px; align-items: flex-end; }
+.cp-cards .starter { margin-left: 8px; }
+.cp-items { font-family: var(--font-mono); font-size: 11px; color: var(--text2); line-height: 1.5; }
+.cp-items b { color: var(--text); font-weight: 500; }
+
+.msg { text-align: center; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; color: var(--text2); min-height: 1.4em; }
+.msg b { color: var(--text); font-weight: 500; }
+
+.hand { display: flex; justify-content: center; gap: 5px; padding-top: 8px; }
+.hand .card { flex: 0 1 var(--hw); min-width: 0; cursor: pointer; transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s; }
+.hand .card.sel { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--p0), 0 4px 10px rgba(0,0,0,0.3); }
+.hand .card.dim { opacity: 0.4; cursor: default; }
+.hand .card:disabled { cursor: default; }
+
+.btn-act {
+  width: 100%; border: none; border-radius: 10px; padding: 13px; cursor: pointer;
+  background: var(--text); color: var(--bg); font-family: var(--font-disp); font-weight: 700; font-size: 16px;
+  transition: opacity 0.15s, transform 0.08s;
+}
+.btn-act:active:not(:disabled) { transform: scale(0.98); }
+.btn-act:disabled { opacity: 0.3; cursor: default; }
+
 /* ── LANDSCAPE (phone on its side) ──
-   Scores stack in a column on the left and the keypad sits beside them, so the
-   whole game fits without scrolling. Scores size to their card's height here,
-   so both cards stay the same size from 0 to 121. */
+   Exactly one screen tall: the tabs take what they need and the open view
+   gets the rest, so nothing can push the page into a scroll. In the score
+   view the cards stack left of the keypad and scores size to their card's
+   height, staying the same size from 0 to 121. In the play view the table is
+   on the left and your hand on the right, with cards sized to the height. */
 @media (orientation: landscape) and (max-height: 600px) {
-  /* Exactly one screen tall: every row below takes a share of what is left
-     after the nav and the board, so nothing can push the page into a scroll. */
   .container {
+    display: flex; flex-direction: column; gap: 8px;
+    max-width: 780px; padding: calc(var(--nav-h) + 34px) 38px 34px;
+    height: 100vh; height: 100dvh;
+  }
+  .view { flex: 1; min-height: 0; }
+  /* Height is what landscape lacks and the nav has width to spare, so the
+     tabs sit in the nav's middle. In full screen the nav is hidden and they
+     drop back into the page. The nav is always dark, hence fixed colours. */
+  html:not(.fs) .tabs {
+    position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+    height: var(--nav-h); z-index: 201;
+  }
+  html:not(.fs) .tab-group { background: rgba(255,255,255,0.08); }
+  html:not(.fs) .tab { color: rgba(255,255,255,0.5); padding: 5px 14px; }
+  html:not(.fs) .tab:hover { color: #fff; }
+  html:not(.fs) .tab[aria-selected="true"] { background: #fff; color: #111110; }
+  html:not(.fs) .tabs .btn-fs { color: rgba(255,255,255,0.5); margin: 0; }
+  html:not(.fs) .tabs .btn-fs:hover { color: #fff; }
+  .view-score {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     grid-template-rows: minmax(0, 1fr) auto; gap: 8px 12px;
-    max-width: 780px; padding: calc(var(--nav-h) + 36px) 38px 36px;
-    height: 100vh; height: 100dvh;
   }
   .score-row { grid-row: 1 / span 2; flex-direction: column; gap: 8px; min-height: 0; }
   .player-card { flex: 1; min-height: 0; padding: 6px 8px; justify-content: center; }
@@ -232,11 +361,25 @@ nav {
     .score-row[data-digits="3"] .player-score { font-size: min(80px, calc(100cqh - 18px), 30cqi); }
   }
   .keypad-wrap { grid-column: 2; min-height: 0; }
-  .foot-row { grid-column: 2; }
+  .view-score .foot-row { grid-column: 2; }
   /* Keys share the keypad's height, so it always lines up with the cards. */
   .keypad { flex: 2; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
   .key-row3 { flex: 1; min-height: 0; }
   .key { padding: 0; min-height: 0; }
+
+  .view-play {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 14px;
+    --hw: min(60px, 15svh); --bw: min(32px, 7.5svh); --tw: min(46px, 11svh);
+  }
+  .play-left, .play-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .table, .count-panel { flex: 1; min-height: 0; }
+  .hand { flex: 1; min-height: 0; align-items: center; padding-top: 6px; }
+  .chip { padding: 4px 8px; }
+  .chip b { font-size: 17px; }
+  .btn-act { padding: 8px; font-size: 14px; }
+  .count-panel { gap: 3px; }
+  .cp-title { font-size: 11px; }
+  .cp-title b { font-size: 15px; }
 }
 
 /* ── FULL SCREEN ──
@@ -244,7 +387,6 @@ nav {
    Fullscreen API exists (not on iPhone). */
 html.fs nav { display: none; }
 html.fs { --nav-h: 0px; }
-.foot-right { display: flex; align-items: center; gap: 12px; }
 .btn-fs {
   background: none; border: none; cursor: pointer; padding: 4px; margin: -4px;
   color: var(--text2); display: flex; transition: color 0.15s;
@@ -294,6 +436,19 @@ html.fs .btn-fs .ic-exit { display: block; }
 
 <div class="container">
 
+  <div class="tabs">
+    <div class="tab-group" role="tablist" aria-label="Mode">
+      <button class="tab" role="tab" data-tab="score" onclick="setTab('score')">Score</button>
+      <button class="tab" role="tab" data-tab="play" onclick="setTab('play')">Play</button>
+    </div>
+    <button class="btn-fs" id="btn-fs" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen">
+      <svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
+      <svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>
+    </button>
+  </div>
+
+  <div class="view view-score" id="view-score" role="tabpanel">
+
   <div class="score-row" id="score-row"></div>
 
   <div class="keypad-wrap">
@@ -316,12 +471,25 @@ html.fs .btn-fs .ic-exit { display: block; }
 
   <div class="foot-row">
     <button class="btn-newgame" onclick="newGame()">New game</button>
-    <div class="foot-right">
-      <span>Skunk line at 91</span>
-      <button class="btn-fs" id="btn-fs" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen">
-        <svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
-        <svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>
-      </button>
+    <span>Skunk line at 91</span>
+  </div>
+
+  </div>
+
+  <div class="view view-play" id="view-play" role="tabpanel" hidden>
+    <div class="play-left">
+      <div class="strip" id="pl-strip"></div>
+      <div class="cpu-hand" id="pl-cpu" aria-label="Computer's cards"></div>
+      <div class="table" id="pl-table"></div>
+    </div>
+    <div class="play-right">
+      <p class="msg" id="pl-msg" aria-live="polite"></p>
+      <div class="hand" id="pl-hand" aria-label="Your cards"></div>
+      <button class="btn-act" id="pl-act" onclick="playAction()"></button>
+      <div class="foot-row">
+        <button class="btn-newgame" onclick="playNew()">New game</button>
+        <span id="pl-record"></span>
+      </div>
     </div>
   </div>
 
@@ -342,6 +510,201 @@ html.fs .btn-fs .ic-exit { display: block; }
 </div>
 
 <script>
+/* ENGINE:START ─────────────────────────────────────────────────────────────
+   Cribbage rules and the computer's play, as plain functions with no DOM, so
+   tools/test-cribbage.mjs can run them in Node. A card is a number 0..51:
+   rank = c % 13 + 1 (1 = ace, 11 = jack), suit = floor(c / 13). Player 0 is
+   you and 1 the computer. */
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const SUITS = ['♠', '♥', '♦', '♣'];   // spade heart diamond club
+const rankOf = c => c % 13 + 1;
+const suitOf = c => Math.floor(c / 13);
+const valOf = c => Math.min(10, c % 13 + 1);
+const cardName = c => RANKS[c % 13] + SUITS[suitOf(c)];
+const sumVal = cards => cards.reduce((t, c) => t + valOf(c), 0);
+
+function newDeck() {
+  const d = Array.from({ length: 52 }, (_, i) => i);
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+
+const PAIR_LABELS = { 1: 'Pair', 2: 'Two pairs', 3: 'Three of a kind', 4: 'Three of a kind and a pair', 6: 'Four of a kind' };
+function runLabel(len, mult) {
+  return ({ 1: '', 2: 'Double ', 3: 'Triple ', 4: 'Double double ' })[mult] + 'run of ' + len;
+}
+
+// A counted hand: four cards plus the starter. The crib only scores a flush
+// when the starter matches too.
+function scoreHand(hand, starter, isCrib) {
+  const all = starter == null ? hand.slice() : hand.concat(starter);
+  const items = [];
+  const n = all.length;
+
+  let fifteens = 0;
+  for (let m = 1; m < (1 << n); m++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) if (m & (1 << i)) s += valOf(all[i]);
+    if (s === 15) fifteens++;
+  }
+  if (fifteens) items.push({ label: fifteens === 1 ? 'Fifteen' : fifteens + ' fifteens', pts: 2 * fifteens });
+
+  let pairs = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (rankOf(all[i]) === rankOf(all[j])) pairs++;
+  if (pairs) items.push({ label: PAIR_LABELS[pairs] || pairs + ' pairs', pts: 2 * pairs });
+
+  const counts = new Array(15).fill(0);
+  all.forEach(c => counts[rankOf(c)]++);
+  for (let i = 1; i <= 13;) {
+    if (!counts[i]) { i++; continue; }
+    let j = i;
+    while (j < 13 && counts[j + 1]) j++;
+    const len = j - i + 1;
+    if (len >= 3) {
+      let mult = 1;
+      for (let k = i; k <= j; k++) mult *= counts[k];
+      items.push({ label: runLabel(len, mult).replace(/^r/, 'R'), pts: len * mult });
+    }
+    i = j + 1;
+  }
+
+  if (hand.length === 4 && hand.every(c => suitOf(c) === suitOf(hand[0]))) {
+    if (starter != null && suitOf(starter) === suitOf(hand[0])) items.push({ label: 'Flush of five', pts: 5 });
+    else if (!isCrib) items.push({ label: 'Flush', pts: 4 });
+  }
+
+  if (starter != null && hand.some(c => rankOf(c) === 11 && suitOf(c) === suitOf(starter))) {
+    items.push({ label: 'Nobs', pts: 1 });
+  }
+  return { items, total: items.reduce((t, it) => t + it.pts, 0) };
+}
+
+// Points for the card just played onto the pegging sequence.
+function pegScore(seq) {
+  const items = [];
+  const count = sumVal(seq);
+  if (count === 15) items.push({ label: 'Fifteen', pts: 2 });
+  if (count === 31) items.push({ label: 'Thirty-one', pts: 2 });
+
+  const last = seq[seq.length - 1];
+  let same = 1;
+  while (same < seq.length && rankOf(seq[seq.length - 1 - same]) === rankOf(last)) same++;
+  if (same >= 2) items.push({ label: PAIR_LABELS[same * (same - 1) / 2], pts: same * (same - 1) });
+
+  for (let len = seq.length; len >= 3; len--) {
+    const r = seq.slice(-len).map(rankOf).sort((a, b) => a - b);
+    let ok = true;
+    for (let i = 1; i < r.length && ok; i++) if (r[i] !== r[i - 1] + 1) ok = false;
+    if (ok) { items.push({ label: 'Run of ' + len, pts: len }); break; }
+  }
+  return { items, total: items.reduce((t, it) => t + it.pts, 0) };
+}
+
+const canPlay = (hand, count) => hand.some(c => valOf(c) + count <= 31);
+
+/* Pegging as a small state machine. P = { left: [[...], [...]] cards still in
+   each hand, seq: cards in the current count, count, turn, last: who played
+   last, go: [bool, bool] who has said go this count, played: every card played
+   this hand }. pegNeeds says what has to happen next; the caller does it with
+   pegPlay, pegGo (also used for a silent pass), pegResetAward + pegClear, or
+   pegEndAward. */
+function pegStart(hands, pone) {
+  return { left: [hands[0].slice(), hands[1].slice()], seq: [], count: 0, turn: pone, last: null, go: [false, false], played: [], awarded: false };
+}
+
+function pegNeeds(P) {
+  if (!P.left[0].length && !P.left[1].length) return { kind: 'end' };
+  const p = P.turn, o = 1 - p;
+  if (canPlay(P.left[p], P.count)) return { kind: 'play', p };
+  if (canPlay(P.left[o], P.count)) return { kind: P.left[p].length && !P.go[p] ? 'go' : 'pass', p };
+  return { kind: 'reset', p };
+}
+
+function pegPlay(P, p, c) {
+  P.left[p] = P.left[p].filter(x => x !== c);
+  P.seq.push(c);
+  P.played.push(c);
+  P.count += valOf(c);
+  P.last = p;
+  P.turn = 1 - p;
+  return pegScore(P.seq);
+}
+
+function pegGo(P, p) { P.go[p] = true; P.turn = 1 - p; }
+
+// Neither player can add to the count: one for the go to whoever played last,
+// unless they hit 31 exactly (already scored as two).
+function pegResetAward(P) {
+  return P.count > 0 && P.count < 31 && P.last != null ? { p: P.last, pts: 1, label: 'Go' } : null;
+}
+function pegClear(P) {
+  P.seq = []; P.count = 0; P.go = [false, false]; P.awarded = false;
+  P.turn = 1 - P.last;   // the player who did not play last starts the next count
+}
+function pegEndAward(P) {
+  return P.count > 0 && P.count < 31 && P.last != null ? { p: P.last, pts: 1, label: 'Last card' } : null;
+}
+
+// ── The computer ──
+// Rough worth of two cards to whoever owns the crib.
+function cribGuess(a, b) {
+  let g = 0;
+  if (valOf(a) + valOf(b) === 15) g += 2;
+  if (rankOf(a) === rankOf(b)) g += 2;
+  if (rankOf(a) === 5) g += 1;
+  if (rankOf(b) === 5) g += 1;
+  const d = Math.abs(rankOf(a) - rankOf(b));
+  if (d === 1) g += 1; else if (d === 2) g += 0.5;
+  if (suitOf(a) === suitOf(b)) g += 0.2;
+  return g;
+}
+
+// Try all 15 ways to keep four of six, averaging each over every possible
+// starter, and add or subtract the crib's worth depending on whose it is.
+function cpuDiscard(hand6, isDealer) {
+  const rest = [];
+  for (let c = 0; c < 52; c++) if (!hand6.includes(c)) rest.push(c);
+  let best = null;
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+    const toss = [hand6[i], hand6[j]];
+    const keep = hand6.filter((_, k) => k !== i && k !== j);
+    let sum = 0;
+    for (const s of rest) sum += scoreHand(keep, s, false).total;
+    const ev = sum / rest.length + (isDealer ? 1 : -1) * cribGuess(toss[0], toss[1]);
+    if (!best || ev > best.ev) best = { keep, toss, ev };
+  }
+  return best;
+}
+
+// Take points now, less what the reply is likely to give away: the average
+// over cards the computer has not seen, weighted by how many the player holds.
+function cpuPeg(P, known) {
+  const mine = P.left[1].filter(c => valOf(c) + P.count <= 31);
+  const seen = new Set(known.concat(P.played, P.left[1]));
+  const unseen = [];
+  for (let c = 0; c < 52; c++) if (!seen.has(c)) unseen.push(c);
+  const oppLeft = P.left[0].length;
+  let best = null;
+  for (const c of mine) {
+    const seq = P.seq.concat(c);
+    const gain = pegScore(seq).total;
+    let risk = 0;
+    const after = P.count + valOf(c);
+    if (oppLeft && after < 31 && unseen.length) {
+      let tot = 0;
+      for (const x of unseen) if (after + valOf(x) <= 31) tot += pegScore(seq.concat(x)).total;
+      risk = tot * Math.min(1, oppLeft / unseen.length);
+    }
+    const score = gain - risk + valOf(c) * 0.01;   // ties: play high, keep low cards for a go
+    if (!best || score > best.score) best = { c, score };
+  }
+  return best ? best.c : null;
+}
+/* ENGINE:END ─────────────────────────────────────────────────────────────── */
+
 const WIN_SCORE = 121;
 const SKUNK = 91;
 const DBL_SKUNK = 61;
@@ -358,6 +721,7 @@ const DEFAULTS = {
 };
 
 let state = loadState();
+let tab = (() => { try { return localStorage.getItem('cribbage_tab') === 'play' ? 'play' : 'score'; } catch { return 'score'; } })();
 
 function loadState() {
   try {
@@ -395,7 +759,7 @@ function render() {
   document.getElementById('btn-undo').disabled = state.history.length === 0;
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
-  board.update();
+  if (tab === 'score') board.show(state.players.map(p => p.score), state.winner ? -1 : state.active);
 
   saveState();
 }
@@ -564,7 +928,7 @@ const board = (() => {
       pegs.push({ g, shadow, halo, body, u: units[shown[i]] });
       place(i, units[shown[i]], 0);
     });
-    setActive(state.active);
+    setActive(active);
   }
 
   // lift: 0 = seated in the hole, 1 = mid-hop
@@ -617,17 +981,21 @@ const board = (() => {
     anims[i] = requestAnimationFrame(tick);
   }
 
+  let active = -1;   // whose peg wears the halo; -1 for nobody
   function setActive(a) {
-    pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a && !state.winner));
+    active = a;
+    pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a));
   }
 
-  function update() {
-    state.players.forEach((p, i) => animateTo(i, p.score));
-    setActive(state.active);
+  // The board serves both tabs, so the caller passes the scores to show.
+  function show(scores, a) {
+    scores.forEach((sc, i) => animateTo(i, sc));
+    setActive(a);
   }
 
-  function init() {
-    state.players.forEach((p, i) => { shown[i] = Math.max(0, Math.min(WIN_SCORE, p.score)); });
+  function init(scores, a) {
+    scores.forEach((sc, i) => { shown[i] = Math.max(0, Math.min(WIN_SCORE, sc)); });
+    active = a;
     build();
   }
 
@@ -642,7 +1010,7 @@ const board = (() => {
     build();
   }
 
-  return { init, update, rebuild };
+  return { init, show, rebuild };
 })();
 
 // ── WIN MODAL ───────────────────────────────────────────────────────────────
@@ -670,6 +1038,292 @@ function newGame() {
   pending = 0;
   closeWinModal();
   render();
+}
+
+// ── PLAY (against the computer) ─────────────────────────────────────────────
+// A game to 121 against the computer, on the same peg board: your pegs in the
+// outer lane, the computer's in the inner. The rules and the computer's choices
+// are the ENGINE block above; this part runs the hand and draws it. The game
+// is saved after every step, so closing the app mid-hand loses nothing, and
+// `drive` picks pegging up again from whatever state it finds.
+const PLAY_KEY = 'cribbage_play', RECORD_KEY = 'cribbage_record';
+const store = {
+  get(k) { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : null; } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function freshPlay() {
+  return {
+    v: 1, phase: 'idle', scores: [0, 0], dealer: Math.random() < 0.5 ? 0 : 1,
+    hands: [[], []], cpu6: [], crib: [], starter: null, deck: [], sel: [],
+    peg: null, count: null, msg: '', winner: null, loserScore: 0,
+  };
+}
+let play = (p => p && p.v === 1 ? p : freshPlay())(store.get(PLAY_KEY));
+let record = store.get(RECORD_KEY) || { w: 0, l: 0 };
+let playTimer = null;
+
+const bySort = (a, b) => rankOf(a) - rankOf(b) || suitOf(a) - suitOf(b);
+const whoName = p => p === 0 ? 'you' : 'the computer';
+const ptsText = sc => sc.items.map(i => `${i.label.toLowerCase()} for ${i.pts}`).join(', ');
+const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+function later(fn, ms) {
+  clearTimeout(playTimer);
+  playTimer = setTimeout(() => { playTimer = null; fn(); }, ms);
+}
+function commit() { store.set(PLAY_KEY, play); renderPlay(); }
+
+function award(p, pts) {
+  if (!pts || play.phase === 'over') return;
+  play.scores[p] = Math.min(WIN_SCORE, play.scores[p] + pts);
+  if (play.scores[p] < WIN_SCORE) return;
+  play.phase = 'over';
+  play.winner = p;
+  play.loserScore = play.scores[1 - p];
+  if (p === 0) record.w++; else record.l++;
+  store.set(RECORD_KEY, record);
+  clearTimeout(playTimer); playTimer = null;
+}
+
+function dealHand() {
+  const d = newDeck();
+  play.hands = [d.slice(0, 6).sort(bySort), d.slice(6, 12)];
+  play.deck = d.slice(12);
+  play.cpu6 = play.hands[1].slice();
+  const pick = cpuDiscard(play.hands[1], play.dealer === 1);
+  play.hands[1] = pick.keep.sort(bySort);
+  play.crib = pick.toss.slice();
+  play.starter = null; play.sel = []; play.peg = null; play.count = null;
+  play.phase = 'discard';
+  play.msg = `${play.dealer === 0 ? 'Your' : "The computer's"} crib. Pick two cards to put in it.`;
+}
+
+function playNew() {
+  const midGame = ['discard', 'peg', 'pegged', 'count'].includes(play.phase);
+  if (midGame && !confirm('Start a new game against the computer? This one will be lost.')) return;
+  clearTimeout(playTimer); playTimer = null;
+  play = freshPlay();
+  dealHand();
+  commit();
+}
+
+function playDiscard() {
+  if (play.phase !== 'discard' || play.sel.length !== 2) return;
+  play.hands[0] = play.hands[0].filter(c => !play.sel.includes(c));
+  play.crib.push(...play.sel);
+  play.sel = [];
+  play.starter = play.deck[0];
+  play.msg = `Cut: <b>${cardName(play.starter)}</b>.`;
+  if (rankOf(play.starter) === 11) {
+    award(play.dealer, 2);
+    play.msg += ` His heels, 2 for ${whoName(play.dealer)}.`;
+  }
+  if (play.phase === 'over') return commit();
+  play.peg = pegStart(play.hands, 1 - play.dealer);
+  play.phase = 'peg';
+  commit();
+  later(drive, 900);
+}
+
+// One step of pegging; it calls itself (directly or after a pause) until it
+// needs you, or the hand's cards are all played.
+function drive() {
+  if (play.phase !== 'peg' || playTimer) return;
+  const P = play.peg, need = pegNeeds(P);
+  if (need.kind === 'end') {
+    const a = pegEndAward(P);
+    if (a) { award(a.p, 1); play.msg += ` Last card, 1 for ${whoName(a.p)}.`; }
+    if (play.phase === 'peg') play.phase = 'pegged';
+    return commit();
+  }
+  if (need.kind === 'play') {
+    commit();
+    if (need.p === 1) later(cpuTurn, 850);
+    return;                                   // your turn: wait for a tap
+  }
+  if (need.kind === 'go') {
+    if (need.p === 0) return commit();        // you can't play: the button says Go
+    pegGo(P, 1);
+    play.msg = 'The computer says go.';
+    commit();
+    return later(drive, 750);
+  }
+  if (need.kind === 'pass') { pegGo(P, need.p); return drive(); }
+  // Nobody can add to the count: score the go, show the pile a moment, clear it.
+  if (!P.awarded) {
+    P.awarded = true;
+    const a = pegResetAward(P);
+    if (a) { award(a.p, 1); play.msg = `Go, 1 for ${whoName(a.p)}.`; }
+  }
+  commit();
+  if (play.phase === 'peg') later(() => { pegClear(P); commit(); drive(); }, 1200);
+}
+
+function cpuTurn() {
+  if (play.phase !== 'peg') return;
+  const P = play.peg;
+  const c = cpuPeg(P, play.cpu6.concat(play.starter));
+  if (c == null) return drive();
+  const sc = pegPlay(P, 1, c);
+  play.msg = `The computer plays <b>${cardName(c)}</b>` + (sc.total ? `: ${ptsText(sc)}.` : '.');
+  award(1, sc.total);
+  commit();
+  drive();
+}
+
+function tapCard(c) {
+  if (play.phase === 'discard') {
+    const i = play.sel.indexOf(c);
+    if (i >= 0) play.sel.splice(i, 1);
+    else { play.sel.push(c); if (play.sel.length > 2) play.sel.shift(); }
+    return commit();
+  }
+  if (play.phase !== 'peg' || playTimer) return;
+  const P = play.peg, need = pegNeeds(P);
+  if (need.kind !== 'play' || need.p !== 0 || valOf(c) + P.count > 31 || !P.left[0].includes(c)) return;
+  const sc = pegPlay(P, 0, c);
+  play.msg = `You play <b>${cardName(c)}</b>` + (sc.total ? `: ${ptsText(sc)}.` : '.');
+  award(0, sc.total);
+  commit();
+  drive();
+}
+
+function countStep() {
+  const step = play.count ? play.count.step + 1 : 0;
+  if (step > 2) {                               // all counted: next deal
+    play.dealer = 1 - play.dealer;
+    dealHand();
+    return commit();
+  }
+  const pone = 1 - play.dealer;
+  const p = step === 0 ? pone : play.dealer;    // the pone counts first
+  const cards = step === 2 ? play.crib : play.hands[p];
+  const sc = scoreHand(cards, play.starter, step === 2);
+  play.phase = 'count';
+  play.count = { step, p, cards: cards.slice().sort(bySort), items: sc.items, total: sc.total };
+  play.msg = '';
+  award(p, sc.total);
+  commit();
+}
+
+function playAction() {
+  const ph = play.phase;
+  if (ph === 'idle' || ph === 'over') return playNew();
+  if (ph === 'discard') return playDiscard();
+  if (ph === 'pegged' || ph === 'count') return countStep();
+  if (ph === 'peg' && !playTimer) {
+    const need = pegNeeds(play.peg);
+    if (need.kind === 'go' && need.p === 0) {
+      pegGo(play.peg, 0);
+      play.msg = 'You say go.';
+      commit();
+      drive();
+    }
+  }
+}
+
+// ── Drawing ──
+const faceHTML = (c, cls = '') =>
+  `<span class="card${suitOf(c) === 1 || suitOf(c) === 2 ? ' red' : ''}${cls}"><span class="cr">${RANKS[c % 13]}</span><span class="cs">${SUITS[suitOf(c)]}︎</span></span>`;
+const backHTML = () => '<span class="card back"></span>';
+
+function renderPlay() {
+  const ph = play.phase, P = play.peg;
+  const turn = ph === 'peg' && P ? P.turn : -1;
+  const need = ph === 'peg' && P ? pegNeeds(P) : null;
+
+  document.getElementById('pl-strip').innerHTML = [0, 1].map(i => `
+    <div class="chip${turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
+      <span class="dot"></span><span class="nm">${i === 0 ? 'You' : 'Computer'}</span>
+      <b>${play.scores[i]}</b>
+    </div>`).join('');
+
+  // While hands are counted the panel shows the hand in question, so both
+  // hand rows step aside for it.
+  const counting = !!play.count && (ph === 'count' || ph === 'over');
+  document.getElementById('pl-cpu').hidden = counting;
+  document.getElementById('pl-hand').hidden = counting;
+
+  // The computer's cards stay face down until pegging is over.
+  const revealed = ph === 'pegged';
+  const cpuCards = ph === 'idle' ? [] : revealed ? play.hands[1] : (P ? P.left[1] : play.hands[1]);
+  document.getElementById('pl-cpu').innerHTML = cpuCards.map(c => revealed ? faceHTML(c) : backHTML()).join('');
+
+  const table = document.getElementById('pl-table');
+  if (counting) {
+    const k = play.count;
+    const title = k.step === 2 ? (k.p === 0 ? 'Your crib' : "The computer's crib") : (k.p === 0 ? 'Your hand' : "The computer's hand");
+    table.className = 'count-panel';
+    table.innerHTML = `
+      <div class="cp-title">${title}<b>${k.total}</b></div>
+      <div class="cp-cards">${k.cards.map(c => faceHTML(c)).join('')}${faceHTML(play.starter, ' starter')}</div>
+      <div class="cp-items">${k.items.length ? k.items.map(i => `${i.label} <b>${i.pts}</b>`).join(' &middot; ') : 'No points'}</div>`;
+  } else {
+    table.className = 'table';
+    const crib = ph === 'idle' ? '<span class="slot"></span>' : backHTML();
+    const cut = play.starter != null ? faceHTML(play.starter) : (ph === 'idle' ? '<span class="slot"></span>' : backHTML());
+    const seq = P && (ph === 'peg' || ph === 'over') ? P.seq : [];
+    table.innerHTML = `
+      <div class="stack">${crib}<span class="crib-lbl">${ph === 'idle' ? '' : `<span class="dot" style="--c:var(--p${play.dealer})" title="${play.dealer === 0 ? 'Your' : 'The computer\u2019s'} crib"></span>`}Crib</span></div>
+      <div class="stack">${cut}<span>${play.starter != null ? 'Cut' : 'Deck'}</span></div>
+      <div class="stack stack-count"><div class="pile">${seq.map(c => faceHTML(c)).join('') || '<span class="slot" style="width:var(--tw)"></span>'}</div>
+        <span>Count <b>${P && ph !== 'pegged' ? P.count : 0}</b></span></div>`;
+  }
+
+  let msg = play.msg;
+  if (ph === 'idle') msg = 'Play a game to 121 against the computer.';
+  else if (ph === 'over') {
+    const skunk = play.loserScore < DBL_SKUNK ? ' Double skunk!' : play.loserScore < SKUNK ? ' Skunk!' : '';
+    msg = `${play.winner === 0 ? '<b>You win</b>' : '<b>The computer wins</b>'} ${play.scores[play.winner]} to ${play.loserScore}.${skunk}`;
+  } else if (need && need.p === 0 && need.kind === 'play' && !playTimer && !play.msg) msg = 'Your play.';
+  document.getElementById('pl-msg').innerHTML = msg;
+
+  // Your cards: all six to choose from, then what is left while pegging.
+  const yours = ph === 'idle' ? [] : (ph === 'peg' || (ph === 'over' && !play.count)) && P ? P.left[0] : play.hands[0];
+  const yourPlay = need && need.kind === 'play' && need.p === 0 && !playTimer;
+  document.getElementById('pl-hand').innerHTML = yours.map(c => {
+    const dim = ph === 'peg' && (!yourPlay || valOf(c) + P.count > 31);
+    const sel = ph === 'discard' && play.sel.includes(c);
+    const tappable = ph === 'discard' || (ph === 'peg' && !dim);
+    return faceHTML(c, (sel ? ' sel' : '') + (dim ? ' dim' : ''))
+      .replace('<span class="card', `<button type="button" aria-label="${cardName(c)}"${tappable ? '' : ' disabled'} onclick="tapCard(${c})" class="card`)
+      .replace(/<\/span>$/, '</button>');
+  }).join('');
+
+  const act = document.getElementById('pl-act');
+  let label = '', enabled = true;
+  if (ph === 'idle') label = 'Deal';
+  else if (ph === 'over') label = 'New game';
+  else if (ph === 'discard') {
+    const left = 2 - play.sel.length;
+    enabled = left === 0;
+    label = enabled ? (play.dealer === 0 ? 'Put in your crib' : "Put in the computer's crib") : `Pick ${left} card${left > 1 ? 's' : ''}`;
+  } else if (ph === 'peg') {
+    if (need.kind === 'go' && need.p === 0 && !playTimer) label = 'Go';
+    else { enabled = false; label = yourPlay ? 'Tap a card to play' : 'Computer’s turn'; }
+    if (playTimer && need.kind !== 'play') { enabled = false; label = 'Pegging…'; }
+  } else if (ph === 'pegged') label = 'Count the hands';
+  else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
+  act.textContent = label;
+  act.disabled = !enabled;
+
+  document.getElementById('pl-record').textContent = record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : '';
+
+  if (tab === 'play') board.show(play.scores, turn);
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+// Score keeps a real game's score; Play is the game against the computer. The
+// open tab is remembered on this device.
+function setTab(t) {
+  tab = t;
+  try { localStorage.setItem('cribbage_tab', t); } catch {}
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  document.getElementById('view-score').hidden = t !== 'score';
+  document.getElementById('view-play').hidden = t !== 'play';
+  document.querySelector('.container').classList.toggle('is-play', t === 'play');
+  if (t === 'score') render();
+  else { renderPlay(); drive(); }
 }
 
 // ── FULL SCREEN ─────────────────────────────────────────────────────────────
@@ -719,9 +1373,9 @@ function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
 
 // ── INIT ──────────────────────────────────────────────────────────────────
-board.init();
-render();
-if (state.winner) openWinModal();
+board.init(tab === 'play' ? play.scores : state.players.map(p => p.score), -1);
+setTab(tab);
+if (tab === 'score' && state.winner) openWinModal();
 </script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 <script>
