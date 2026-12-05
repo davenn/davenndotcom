@@ -236,11 +236,9 @@ nav .tab { color: rgba(255,255,255,0.5); padding: 5px 12px; }
 nav .tab:hover { color: #fff; }
 nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
 /* Narrow phones: the install button shortens to its icon, so logo, tabs and
-   toggle fit side by side. The full "davenndotcom" fits from 360px up; below
-   that the logo shortens to "davenn". */
-@media (max-width: 359px) {
-  .nav-logo .dc { display: none; }
-}
+   toggle fit side by side. Whether the logo reads "davenndotcom" or just
+   "davenn" is measured, not set by width: fitLogo() drops "dotcom" only when
+   it would crowd the tabs. */
 @media (max-width: 440px) {
   nav { padding: 0 14px; }
   .nav-right { gap: 10px; }
@@ -1780,6 +1778,7 @@ function setFsMode(on) {
   document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
   renderPlay();
   board.rebuild();
+  fitLogo();
 }
 
 function toggleFullscreen() {
@@ -1829,6 +1828,21 @@ if (window.visualViewport) visualViewport.addEventListener('resize', syncAppHeig
 ['fullscreenchange', 'webkitfullscreenchange', 'orientationchange'].forEach(ev =>
   (ev === 'orientationchange' ? window : document).addEventListener(ev, () => setTimeout(syncAppHeight, 120)));
 
+// ── LOGO ──────────────────────────────────────────────────────────────────
+// Show the full "davenndotcom" whenever it fits beside the tabs, and just
+// "davenn" when it would crowd them. Measured rather than set at a width,
+// because the room depends on the phone, its display-size setting and
+// whether the install button is showing.
+function fitLogo() {
+  if (document.documentElement.classList.contains('fs')) return;   // nav hidden
+  const dc = document.querySelector('.nav-logo .dc'), tabsEl = document.querySelector('nav .tabs');
+  if (!dc || !tabsEl) return;
+  dc.hidden = false;
+  if (tabsEl.getBoundingClientRect().left - document.querySelector('.nav-logo').getBoundingClientRect().right < 16) dc.hidden = true;
+}
+window.addEventListener('resize', fitLogo);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLogo);
+
 // ── INIT ──────────────────────────────────────────────────────────────────
 document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
 // A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
@@ -1851,6 +1865,7 @@ document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
 })();
 board.init(tab === 'play' ? play.scores : state.players.map(p => p.score), -1);
 setTab(tab);
+fitLogo();
 if (tab === 'score' && state.winner) openWinModal();
 </script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
@@ -1861,15 +1876,17 @@ window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _installEvt = e;
   installBtn.classList.add('ready');
+  fitLogo();
 });
 window.addEventListener('appinstalled', () => {
   _installEvt = null;
   installBtn.classList.remove('ready');
+  fitLogo();
 });
 function triggerInstall() {
   if (!_installEvt) return;
   _installEvt.prompt();
-  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); });
+  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); fitLogo(); });
 }
 </script>
 <script>

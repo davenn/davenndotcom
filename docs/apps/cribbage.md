@@ -18,9 +18,14 @@ forth: the computer's game pauses, and the online one stops polling.
 
 All three use the same peg board around the edge of the screen. The tabs sit
 on the right of the nav, just before the theme toggle, at every size. Below 440px wide the install button shortens to
-its icon. The logo reads "davenndotcom" down to 360px wide (with room to spare
-even while the install button shows) and shortens to "davenn" only below that,
-so everything fits down to 320px.
+its icon. Whether the logo reads "davenndotcom" or just "davenn" is
+measured, not set at a width: `fitLogo()` shows the full name, and drops
+"dotcom" only if that leaves less than 16px before the tabs. It runs on load,
+once fonts are ready, on resize, after full screen, and when the install
+button appears or goes. The room depends on more than the screen: a phone's
+display-size setting narrows the page (a Pixel 10 Pro set one step larger is
+about 345px wide), and so does the install button. Everything fits down to
+300px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
 **Tables:** `cr_games` `cr_log`, for online games only
