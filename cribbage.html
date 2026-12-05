@@ -260,7 +260,7 @@ nav .tabs .btn-fs:hover { color: #fff; }
 }
 /* The play tab is exactly one screen tall: the table takes the slack, which
    keeps your hand low, near your thumb, and lets short screens fit. */
-.container.is-play { height: 100vh; height: 100dvh; }
+.container.is-play { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 .container.is-play .view-play { flex: 1; min-height: 0; }
 .view-play .table, .view-play .count-panel, .view-play .lobby { flex: 1 1 auto; min-height: 0; }
 @media (orientation: portrait) and (max-height: 700px) {
@@ -384,7 +384,7 @@ nav .tabs .btn-fs:hover { color: #fff; }
   .container {
     display: flex; flex-direction: column; gap: 8px;
     max-width: 780px; padding: calc(var(--nav-h) + 34px) 38px 34px;
-    height: 100vh; height: 100dvh;
+    height: 100vh; height: 100dvh; height: var(--app-h, 100dvh);
   }
   .view { flex: 1; min-height: 0; }
   .view-score {
@@ -1807,6 +1807,21 @@ function applyTheme(theme) {
 }
 function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
+
+// ── SCREEN HEIGHT ─────────────────────────────────────────────────────────
+// The views that must fit one screen use --app-h, the height actually on
+// show, measured here. 100dvh alone is not enough: Chrome on Android, in the
+// installed app, counts the status bar in it, which pushed the bottom row
+// under the screen's edge. clientHeight is the same box the fixed board is
+// drawn in, so the page and the board always agree.
+function syncAppHeight() {
+  document.documentElement.style.setProperty('--app-h', document.documentElement.clientHeight + 'px');
+}
+syncAppHeight();
+window.addEventListener('resize', syncAppHeight);
+if (window.visualViewport) visualViewport.addEventListener('resize', syncAppHeight);
+['fullscreenchange', 'webkitfullscreenchange', 'orientationchange'].forEach(ev =>
+  (ev === 'orientationchange' ? window : document).addEventListener(ev, () => setTimeout(syncAppHeight, 120)));
 
 // ── INIT ──────────────────────────────────────────────────────────────────
 // A link a friend sent (cribbage.html?join=CODE) opens the online lobby with

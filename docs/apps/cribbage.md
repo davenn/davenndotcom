@@ -131,7 +131,13 @@ redraw (or steal focus from) anything that is the same.
 
 ### Layout
 
-The play tab is exactly one screen tall (`.container.is-play`). In portrait it
+The play tab is exactly one screen tall (`.container.is-play`). That height
+is `--app-h`, which `syncAppHeight` sets from `documentElement.clientHeight`
+on load and on every resize, falling back to `100dvh`. `100dvh` alone is not
+safe: Chrome on Android, in the installed app, counts the status bar in it,
+so the page came out about 60px taller than the screen and the footer and
+action button slid under the board's bottom edge. clientHeight is the box the
+fixed board is drawn in, so the two always agree. Landscape uses it too. In portrait it
 is one column: scores, the computer's cards, the table (crib, cut and the
 pegging pile with its count), the message line, your hand and the action
 button. The table takes the spare height, which keeps your hand near your
