@@ -17,8 +17,10 @@ Each game is kept while you look at the other, so you can switch back and
 forth: the computer's game pauses, and the online one stops polling.
 
 All three use the same peg board around the edge of the screen. The tabs sit
-on the right of the nav, just before the theme toggle, at every size. Below 440px wide the logo shortens to "davenn" and the
-install button to its icon, so they fit down to 320px.
+on the right of the nav, just before the theme toggle, at every size. Below 440px wide the install button shortens to
+its icon. The logo reads "davenndotcom" down to 360px wide (with room to spare
+even while the install button shows) and shortens to "davenn" only below that,
+so everything fits down to 320px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
 **Tables:** `cr_games` `cr_log`, for online games only

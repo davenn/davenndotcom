@@ -235,11 +235,14 @@ nav .tab-group { background: rgba(255,255,255,0.08); }
 nav .tab { color: rgba(255,255,255,0.5); padding: 5px 12px; }
 nav .tab:hover { color: #fff; }
 nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
-/* Narrow phones: the logo shortens to "davenn" and the install button to
-   its icon, so logo, tabs and toggle fit side by side down to 320px. */
+/* Narrow phones: the install button shortens to its icon, so logo, tabs and
+   toggle fit side by side. The full "davenndotcom" fits from 360px up; below
+   that the logo shortens to "davenn". */
+@media (max-width: 359px) {
+  .nav-logo .dc { display: none; }
+}
 @media (max-width: 440px) {
   nav { padding: 0 14px; }
-  .nav-logo .dc { display: none; }
   .nav-right { gap: 10px; }
   nav .tabs { gap: 8px; margin-right: 10px; }
   nav .tab { padding: 5px 9px; }
