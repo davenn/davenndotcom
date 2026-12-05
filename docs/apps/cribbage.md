@@ -1,17 +1,23 @@
 # Cribbage
 
-Two things on one page, switched by the Score | Play tabs in the top nav:
+Three things on one page, switched by three icon tabs in the top nav (each
+with a `title` and `aria-label`, since there is no text):
 
-- **Score**: a scoreboard for a real game. Two players, buttons for the common
-  point values, and an undo that actually works.
-- **Play**: a game to 121 against the computer, dealt, pegged and counted
-  for you, or an online game against a friend (see [Online](#online)).
-  `mode` (`localStorage['cribbage_mode']`, `cpu` or `online`) says which one
-  the tab shows; each keeps its own game, so you can switch back and forth.
+- **Score** (tally marks): a scoreboard for a real game. Two players, buttons
+  for the common point values, and an undo that actually works.
+- **Computer** (a screen): a game to 121 against the computer, dealt, pegged
+  and counted for you.
+- **Multiplayer** (two people): an online game against a friend (see
+  [Online](#online)).
 
-Both use the same peg board around the edge of the screen. The open tab is
-remembered in `localStorage['cribbage_tab']`. The tabs sit in the middle of
-the nav at every size. Below 440px wide the logo shortens to "davenn" and the
+The last two share one play view. `tab` is `score` or `play`
+(`localStorage['cribbage_tab']`) and `mode` is `cpu` or `online`
+(`localStorage['cribbage_mode']`); `setTab('cpu' | 'online')` sets both.
+Each game is kept while you look at the other, so you can switch back and
+forth: the computer's game pauses, and the online one stops polling.
+
+All three use the same peg board around the edge of the screen. The tabs sit
+in the middle of the nav at every size. Below 440px wide the logo shortens to "davenn" and the
 install button to its icon, so they fit down to 320px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
@@ -141,8 +147,7 @@ score reaches 100 (`data-digits` on the strip), so three digits always fit.
 
 ## Online
 
-Two players on two devices. "Play a friend online" in the Play tab's footer
-opens the lobby: an optional name, **Start a game**, or a code to join. Starting
+Two players on two devices. The Multiplayer tab opens the lobby: an optional name, **Start a game**, or a code to join. Starting
 shows the game's six-character code and a **Send the link** button (the share
 sheet where there is one, otherwise the clipboard). The link is
 `cribbage.html?join=CODE`, which opens the lobby with the code filled in.

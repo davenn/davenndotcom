@@ -216,11 +216,13 @@ nav {
 .tabs { display: flex; align-items: center; gap: 10px; }
 .tab-group { display: flex; gap: 2px; padding: 3px; background: var(--ctrl-bg); border-radius: 10px; }
 .tab {
-  border: none; background: none; cursor: pointer; border-radius: 7px; padding: 6px 18px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer; border-radius: 7px; padding: 6px 14px;
   font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2);
   transition: background 0.15s, color 0.15s;
 }
+.tab svg { width: 18px; height: 18px; display: block; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
 .tabs .btn-fs { margin: -4px -4px -4px auto; }
@@ -230,7 +232,7 @@ nav {
    styles above apply. */
 nav .tabs { margin: 0 auto; }
 nav .tab-group { background: rgba(255,255,255,0.08); }
-nav .tab { color: rgba(255,255,255,0.5); padding: 5px 13px; }
+nav .tab { color: rgba(255,255,255,0.5); padding: 5px 12px; }
 nav .tab:hover { color: #fff; }
 nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
 nav .tabs .btn-fs { color: rgba(255,255,255,0.5); margin: 0; }
@@ -242,7 +244,7 @@ nav .tabs .btn-fs:hover { color: #fff; }
   .nav-logo .dc { display: none; }
   .nav-right { gap: 10px; }
   nav .tabs { gap: 8px; }
-  nav .tab { padding: 5px 10px; font-size: 11px; letter-spacing: 0.04em; }
+  nav .tab { padding: 5px 9px; }
   .btn-install .ib-txt { display: none; }
 }
 .view-score { display: flex; flex-direction: column; gap: 14px; }
@@ -463,8 +465,15 @@ html.fs .btn-fs .ic-exit { display: block; }
   <a class="nav-logo" href="index.html"><strong>davenn</strong><span class="dc">dotcom</span></a>
   <div class="tabs">
     <div class="tab-group" role="tablist" aria-label="Mode">
-      <button class="tab" role="tab" data-tab="score" onclick="setTab('score')">Score</button>
-      <button class="tab" role="tab" data-tab="play" onclick="setTab('play')">Play</button>
+      <button class="tab" role="tab" data-tab="score" onclick="setTab('score')" title="Score a real game" aria-label="Score">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5v11M7.5 4.5v11M11 4.5v11M14.5 4.5v11M2.5 13.5l14.5-7"/></svg>
+      </button>
+      <button class="tab" role="tab" data-tab="cpu" onclick="setTab('cpu')" title="Play the computer" aria-label="Play the computer">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/></svg>
+      </button>
+      <button class="tab" role="tab" data-tab="online" onclick="setTab('online')" title="Play a friend online" aria-label="Play a friend online">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="2.6"/><path d="M2.5 16.5c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5"/><circle cx="14" cy="7.5" r="2.1"/><path d="M13.2 12.1c.3-.1.5-.1.8-.1 2.2 0 3.7 1.7 3.7 4.2"/></svg>
+      </button>
     </div>
     <button class="btn-fs" id="btn-fs" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen">
       <svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
@@ -1389,8 +1398,7 @@ function cpuModel() {
   else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
   M.act = { label, enabled };
 
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>`
-    + `<button class="btn-newgame" onclick="setMode('online')">${net ? 'Back to your online game' : 'Play a friend online'}</button></span>`
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button></span>`
     + `<span>${record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : ''}</span>`;
   return M;
 }
@@ -1413,14 +1421,14 @@ let oSel = [], oStep = { key: '', step: -1 }, oBusy = false, oNote = '', oFails 
 let pollTimer = null;
 let lb = { name: (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })(), code: '' };
 
+// Which game the play view shows; setTab('cpu' | 'online') calls this.
 function setMode(m) {
+  if (m === mode) return;
   mode = m;
   try { localStorage.setItem(MODE_KEY, m); } catch {}
   oNote = '';
   clearTimeout(playTimer); playTimer = null;   // the computer's game pauses; drive() resumes it
-  renderPlay();
-  if (m === 'cpu') { clearTimeout(pollTimer); drive(); }
-  else poll();
+  clearTimeout(pollTimer); pollTimer = null;
 }
 
 function saveNet() { if (net) net.view = ov; store.set(ONLINE_KEY, net); if (!net) try { localStorage.removeItem(ONLINE_KEY); } catch {} }
@@ -1524,7 +1532,7 @@ async function onlineStart(joinCode) {
 }
 
 function onlineLeave() {
-  if (!net) return setMode('cpu');
+  if (!net) return;
   const live = ov && ov.phase !== 'waiting' && ov.phase !== 'over' && !(ov.left && ov.left[1 - ov.me]);
   if (live && !confirm(`Leave this game? ${oppName()} will see that you left.`)) return;
   if (!(ov && ov.left && ov.left[1 - ov.me])) crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
@@ -1537,7 +1545,7 @@ function onlineLeave() {
 async function onlineShare() {
   if (!net) return;
   const url = `${location.origin}/cribbage.html?join=${net.code}`;
-  const text = `Play cribbage with me: ${url} (or enter code ${net.code} under Play).`;
+  const text = `Play cribbage with me: ${url} (or enter code ${net.code} in the Cribbage app's multiplayer tab).`;
   try {
     if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with me. Code ${net.code}.`, url }); return; }
     await navigator.clipboard.writeText(text);
@@ -1597,7 +1605,6 @@ function eventsText(v) {
 
 function onlineModel() {
   const M = { names: ['You', 'Opponent'], scores: [0, 0], turn: -1, hideHands: true, opp: [], hand: [] };
-  const lobbyFoot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button></span><span></span>`;
 
   // No game yet: start one or join one.
   if (!net) {
@@ -1608,14 +1615,14 @@ function onlineModel() {
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
     M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
-    M.foot = lobbyFoot;
+    M.foot = '';
     return M;
   }
   if (!ov) {
     M.table = { cls: 'lobby', html: '' };
     M.msg = esc(oNote) || 'Loading the game…';
     M.act = null;
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span></span>`;
     return M;
   }
 
@@ -1624,15 +1631,15 @@ function onlineModel() {
   M.names = ['You', opp];
   M.scores = [v.scores[me], v.scores[op]];
   const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span>${wins}</span>`;
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span>${wins}</span>`;
 
   if (ph === 'waiting') {
     M.table = { cls: 'lobby', html: `
       <div class="lb-code">${esc(v.code)}</div>
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
-    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Play.';
+    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.';
     M.act = { label: 'Waiting…', enabled: false };
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Cancel</button></span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button></span><span></span>`;
     return M;
   }
 
@@ -1732,12 +1739,17 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ── TABS ────────────────────────────────────────────────────────────────────
-// Score keeps a real game's score; Play is the game against the computer. The
-// open tab is remembered on this device.
+// Three icon tabs in the nav: Score keeps a real game's score, the screen is
+// the game against the computer, the two people an online game with a
+// friend. The last two share the play view: `tab` is 'score' or 'play', and
+// `mode` says which game the play view shows. Both are remembered on this
+// device.
 function setTab(t) {
+  if (t === 'cpu' || t === 'online') { setMode(t); t = 'play'; }
   tab = t;
   try { localStorage.setItem('cribbage_tab', t); } catch {}
-  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  const sel = t === 'score' ? 'score' : mode;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === sel)));
   document.getElementById('view-score').hidden = t !== 'score';
   document.getElementById('view-play').hidden = t !== 'play';
   document.querySelector('.container').classList.toggle('is-play', t === 'play');
@@ -1797,8 +1809,8 @@ function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
 
 // ── INIT ──────────────────────────────────────────────────────────────────
-// A link a friend sent (cribbage.html?join=CODE) opens the Play tab's online
-// lobby with the code filled in.
+// A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
+// the code filled in.
 (() => {
   let code = null;
   try { code = new URLSearchParams(location.search).get('join'); } catch {}
