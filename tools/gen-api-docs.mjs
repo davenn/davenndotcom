@@ -55,6 +55,7 @@ const PREFIX_GROUPS = [
   ['fb_', 'Face Breaker'],
   ['xc_', 'WildcatsXC'],
   ['ml_', 'Movie List'],
+  ['cr_', 'Cribbage'],
   ['fn_', 'Finance'],
   ['gf_', 'Gifts'],
   ['an_', 'Analytics'],
@@ -83,14 +84,14 @@ const EXPLICIT_GROUPS = {
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker',
-  'Reaction Test', 'Movie List', 'Finance', 'Gifts', 'Update Notifications', 'Analytics',
+  'Reaction Test', 'Movie List', 'Cribbage', 'Finance', 'Gifts', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
 const TABLE_GROUPS = [
   ['tb_', 'Toolshare'], ['ft_', 'Flight Tracker'], ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'],
-  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
+  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
   ['an_', 'Analytics'],
 ];
 
@@ -115,12 +116,13 @@ function tableGroupFor(table) {
   return EXPLICIT_TABLES[table] ?? 'Other';
 }
 
-// Auth is five unrelated schemes. Detect which one a branch body enforces.
+// Auth is six unrelated schemes. Detect which one a branch body enforces.
 function authFor(body) {
   if (/\bftRequireAuth\(/.test(body)) return 'Flight Tracker account — `X-Auth-Token`';
   if (/\brequireAuth\(/.test(body)) return 'Toolshare account — `X-Auth-Token`';
   if (/\bbgRequireRead\(/.test(body)) return 'Glucose read token — `X-BG-Token` or `?token=`';
   if (/\bxcRequirePin\(/.test(body)) return 'WildcatsXC team PIN — `X-XC-PIN`';
+  if (/\bcrSeat\(/.test(body)) return 'Cribbage seat token — `X-CR-Token`';
   if (/HTTP_X_ADMIN_SECRET/.test(body)) return 'Admin — `X-Admin-Secret`';
   if (/\$_GET\['token'\]/.test(body)) return 'Single-use link token — `?token=`';
   if (/\bauthUser\(/.test(body)) return 'Optional Toolshare account — `X-Auth-Token`';

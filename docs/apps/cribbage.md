@@ -5,7 +5,9 @@ Two things on one page, switched by the Score | Play tabs in the top nav:
 - **Score**: a scoreboard for a real game. Two players, buttons for the common
   point values, and an undo that actually works.
 - **Play**: a game to 121 against the computer, dealt, pegged and counted
-  for you.
+  for you, or an online game against a friend (see [Online](#online)).
+  `mode` (`localStorage['cribbage_mode']`, `cpu` or `online`) says which one
+  the tab shows; each keeps its own game, so you can switch back and forth.
 
 Both use the same peg board around the edge of the screen. The open tab is
 remembered in `localStorage['cribbage_tab']`. The tabs sit in the middle of
@@ -13,8 +15,9 @@ the nav at every size. Below 440px wide the logo shortens to "davenn" and the
 install button to its icon, so they fit down to 320px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
-**Tables:** none
-**Auth:** none — entirely client-side
+**Tables:** `cr_games` `cr_log`, for online games only
+**Auth:** none for the scorekeeper and the computer game, which never touch
+the network; online games use a per-seat token in `X-CR-Token`
 
 ## Score tab
 
@@ -111,6 +114,15 @@ the pone's hand, then the dealer's, then the crib, scoring each as it is shown
 so a win can come mid-count, as it should. Wins and losses are kept in
 `localStorage['cribbage_record']`.
 
+### Drawing
+
+Both games draw through one function, `paint(M)`, from a plain description of
+the screen built by `cpuModel()` or `onlineModel()`: names, scores, whose turn,
+the opponent's cards (`null` for face down), the table or count panel, the
+message, your hand, the action button and the footer. Index 0 is always you.
+`setHTML` only writes an element when its markup changed, so polling does not
+redraw (or steal focus from) anything that is the same.
+
 ### Layout
 
 The play tab is exactly one screen tall (`.container.is-play`). In portrait it
@@ -126,6 +138,82 @@ The two score chips put the name on a small line above the number, so the
 number gets the chip's whole width. It is sized by the screen height (`svh`)
 and the chip's width (`cqi`), dropping a step for both chips once either
 score reaches 100 (`data-digits` on the strip), so three digits always fit.
+
+## Online
+
+Two players on two devices. "Play a friend online" in the Play tab's footer
+opens the lobby: an optional name, **Start a game**, or a code to join. Starting
+shows the game's six-character code and a **Send the link** button (the share
+sheet where there is one, otherwise the clipboard). The link is
+`cribbage.html?join=CODE`, which opens the lobby with the code filled in.
+
+### The server runs the game
+
+`api.php` holds the game, not the phones (the `CRIBBAGE (online, two
+players)` section). It shuffles with `random_int`, deals, keeps both hands and
+the starter, checks every move and scores it. `crView` trims the game to what
+one seat may see: your own cards, how many the other player holds, and their
+hand only once pegging is over and it is counted. The starter stays secret
+until both have discarded. So there is nothing in the page, its storage or its
+network traffic that shows the other hand.
+
+The rules are a PHP port of the page's `ENGINE` block, function for function
+(`crScoreHand`, `crPegScore`, `crPegNeeds` and so on), between `CR-ENGINE:START`
+and `CR-ENGINE:END`. `tools/test-cribbage.mjs` runs 3,000 random hands, 3,000
+pegging plays and 1,000 whole pegging play-outs through both copies (when
+`php` is installed) and fails on any difference. **Change a rule in both
+places**, then run it.
+
+### A game on the server
+
+One `cr_games` row per game. `state` is the whole game as JSON, changed only
+under `SELECT … FOR UPDATE`, so two players acting at once (both discarding)
+cannot overwrite each other. `version` counts changes. The phases are
+`waiting` (one player) → `discard` → `peg` → `count` → `discard` … → `over`.
+
+- Pegging runs on by itself through everything nobody chooses (`crAdvance`):
+  silent passes, the go point, clearing the count, the last card. It stops at
+  a play or a go, which wait for that player. After a go or 31 the cleared pile
+  is kept as `pile`, so the page shows it dimmed until the next card.
+- When pegging ends the server counts all three hands at once (`crCount`),
+  pone, dealer, crib, stopping the moment someone reaches 121. It keeps the
+  scores from before the count in `base`, and the page steps through the
+  counts one at a time, moving the scores up as it goes, as the computer game
+  does.
+- The next hand needs both players to press **Next hand** (`ready`). The same
+  goes for **Rematch** once a game is over; the loser deals first, and `wins`
+  keeps the running tally shown in the footer.
+- `events` lists what the last move did (a card played and its points, a go,
+  the cut, his heels…), and the page puts it into words from your side
+  (`eventsText`).
+- **Leave** tells the other player, who then sees "has left the game"; the
+  game takes no more moves. Games untouched for 60 days are deleted.
+
+Seats have no accounts. `cr_new` and `cr_join` each hand out a random token,
+which the page keeps in `localStorage['cribbage_online']` with the game's code
+and last state, and sends as `X-CR-Token`. The server stores only its SHA-256.
+So a game survives closing the app, but not a move to another device. Making
+games is capped at 20 and joining at 30 per IP per hour (`cr_log`), so codes
+cannot be guessed at speed; codes avoid 0/O and 1/I/L.
+
+### Polling
+
+Shared hosting cannot push to a phone, so the page asks. `cr_state` takes the
+version the page has and answers `{same: true}` if nothing changed. The page
+polls every 2 seconds while the move is the other player's, every 8 while it
+is yours (the other player can still leave), slower after 5 and 30 minutes of
+nothing happening, and backs off on errors. It stops while the page is hidden,
+on the Score tab, in the computer game, and once the other player has left.
+Idle polls set `$an_skip`, so they are not counted in Stats' API table.
+
+Online play needs a connection; the computer game and the scorekeeper still
+work offline. There are no "your turn" notifications when the app is closed.
+
+### Testing it locally
+
+`api.php` needs MySQL. With MariaDB installed, a `.env` pointing at a local
+database, and `php -S` serving a copy of the site, two Playwright browser
+contexts can play each other through the real page and API.
 
 ## Layout (Score tab)
 
@@ -161,5 +249,6 @@ system's own gesture (Esc, back) leaves the mode too.
 - Card faces are drawn in CSS with suit characters (forced to text style with
   `U+FE0E` so they never turn into emoji), so there are no images to load.
 - Has an install button (`triggerInstall`).
-- No network calls at all — this app works offline permanently, not just when
-  the service worker has cached it.
+- The scorekeeper and the computer game make no network calls at all, so they
+  work offline permanently, not just when the service worker has cached them.
+  Only online games talk to `api.php` (`crCall`), at the relative `/api.php`.

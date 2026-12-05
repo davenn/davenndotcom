@@ -210,6 +210,8 @@
 
     <p>Internally that is a flat sequence of guard clauses, not a router. Each one checks the method and the action, does its work, emits JSON and exits. It is the least clever structure available, which is the point — the path any request takes can be read top to bottom with no indirection.</p>
 
+    <p>Online cribbage asks the most of it. Two phones play one game, so the server does the dealing: it shuffles, holds both hands, checks every move against the rules and sends each player only their own cards, which leaves nothing on the phone to peek at. Shared hosting cannot push a message to a phone, so the phone asks instead, every couple of seconds while it waits on the other player, and the answer is a few bytes when nothing has changed. The rules exist twice, in the page for the offline game and in PHP for the online one, and a test plays thousands of random hands through both to keep them in agreement.</p>
+
     <h3>Tables</h3>
 
     <p>Each app's tables carry a short prefix, so one database serves everything without name collisions: <code class="inline">tb_</code> for the tool library, <code class="inline">cp_</code> for the pick pool, <code class="inline">bg_</code> for glucose readings, and so on. A handful of older tables predate the convention and keep their original names, because renaming a live table to satisfy a pattern is a bad trade.</p>

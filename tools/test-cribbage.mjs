@@ -5,8 +5,13 @@
 //
 //   node tools/test-cribbage.mjs [path/to/cribbage.html]
 //
+// Online games are run by a PHP copy of the same rules in api.php (the
+// CR-ENGINE block). When php is installed, random hands and pegging play-outs
+// go through both copies and any disagreement is a failure.
+//
 // Exits 1 on any failure.
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -153,6 +158,74 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
     rnd += r.pts[0] + E.scoreHand(rndHand, starter).total;
   }
   eq('computer outscores random play', cpu > rnd * 1.3, true);
+}
+
+// ── The PHP copy in api.php agrees ──
+{
+  const api = readFileSync(join(here, '..', 'api.php'), 'utf8');
+  const pm = api.match(/\/\/ CR-ENGINE:START\n([\s\S]*?)\/\/ CR-ENGINE:END/);
+  let php = true;
+  try { execFileSync('php', ['-v'], { stdio: 'ignore' }); } catch { php = false; }
+  if (!pm) eq('api.php has a CR-ENGINE block', false, true);
+  else if (!php) console.log('skip: php not installed, PHP engine not compared');
+  else {
+    // Random counted hands, pegging sequences, and whole pegging play-outs
+    // with the moves logged, so PHP can replay them and score each step.
+    const hands = [], seqs = [], outs = [];
+    for (let i = 0; i < 3000; i++) {
+      const d = E.newDeck();
+      hands.push({ hand: d.slice(0, 4), starter: d[4], crib: i % 3 === 0 });
+      const seq = [];
+      for (const c of d) { if (E.sumVal(seq) + E.valOf(c) > 31 || seq.length >= 8) break; seq.push(c); }
+      // Repeated ranks make pairs; force some by reusing ranks often.
+      seqs.push(i % 2 ? seq : seq.map((c, k) => k % 2 ? (c % 13) + 13 * ((Math.floor(c / 13) + 1) % 4) : c).filter((c, k, a) => a.indexOf(c) === k && E.sumVal(a.slice(0, k + 1)) <= 31));
+    }
+    for (let g = 0; g < 1000; g++) {
+      const d = E.newDeck(), pone = g % 2;
+      const P = E.pegStart([d.slice(0, 4), d.slice(4, 8)], pone);
+      const log = [];
+      for (let guard = 0; guard < 100; guard++) {
+        const need = E.pegNeeds(P);
+        if (need.kind === 'end') { log.push({ k: 'end', a: E.pegEndAward(P) }); break; }
+        if (need.kind === 'play') {
+          const opts = P.left[need.p].filter(c => E.valOf(c) + P.count <= 31);
+          const c = opts[Math.floor(Math.random() * opts.length)];
+          log.push({ k: 'play', p: need.p, c, pts: E.pegPlay(P, need.p, c).total });
+        } else if (need.kind === 'go' || need.kind === 'pass') { log.push({ k: need.kind, p: need.p }); E.pegGo(P, need.p); }
+        else { log.push({ k: 'reset', p: need.p, a: E.pegResetAward(P) }); E.pegClear(P); }
+      }
+      outs.push({ h: [d.slice(0, 4), d.slice(4, 8)], pone, log });
+    }
+    const script = pm[1] + `
+      $in = json_decode(stream_get_contents(STDIN), true);
+      $r = ['hands' => [], 'seqs' => [], 'outs' => []];
+      foreach ($in['hands'] as $h) $r['hands'][] = crScoreHand($h['hand'], $h['starter'], $h['crib']);
+      foreach ($in['seqs'] as $s) $r['seqs'][] = $s ? crPegScore($s) : null;
+      foreach ($in['outs'] as $o) {
+        $P = crPegStart($o['h'], $o['pone']); $bad = null;
+        foreach ($o['log'] as $i => $st) {
+          $need = crPegNeeds($P);
+          if ($need['kind'] !== $st['k'] || ($need['p'] ?? null) !== ($st['p'] ?? null)) { $bad = "step $i: $need[kind]"; break; }
+          if ($st['k'] === 'play') { if (crPegPlay($P, $st['p'], $st['c'])['total'] !== $st['pts']) { $bad = "step $i: points"; break; } }
+          elseif ($st['k'] === 'go' || $st['k'] === 'pass') crPegGo($P, $st['p']);
+          elseif ($st['k'] === 'reset') { if (crPegResetAward($P) != ($st['a'] ? ['p' => $st['a']['p'], 'pts' => 1] : null)) { $bad = "step $i: go point"; break; } crPegClear($P); }
+        }
+        $r['outs'][] = $bad;
+      }
+      echo json_encode($r);`;
+    const out = JSON.parse(execFileSync('php', ['-r', script], { input: JSON.stringify({ hands, seqs, outs }), maxBuffer: 1 << 26 }).toString());
+    const handBad = hands.findIndex((h, i) => JSON.stringify(E.scoreHand(h.hand, h.starter, h.crib)) !== JSON.stringify(out.hands[i]));
+    eq('PHP counts 3000 hands the same', handBad < 0 ? 'same' : { case: hands[handBad], php: out.hands[handBad] }, 'same');
+    const seqBad = seqs.findIndex((s, i) => s.length && JSON.stringify(E.pegScore(s)) !== JSON.stringify(out.seqs[i]));
+    eq('PHP scores 3000 pegging plays the same', seqBad < 0 ? 'same' : { seq: seqs[seqBad], php: out.seqs[seqBad] }, 'same');
+    const outBad = out.outs.findIndex(x => x !== null);
+    eq('PHP replays 1000 pegging play-outs the same', outBad < 0 ? 'same' : out.outs[outBad], 'same');
+    // The hand-picked cases above, through PHP too.
+    const fixed = [['5H 5D 5C JS', '5S', false], ['3S 3H 4D 4C', '5S', false], ['2H 4H 6H 8H', 'KS', true], ['2H 4H 6H 8H', 'KH', true], ['JS 2H 7D 9C', 'KS', false]];
+    const fx = JSON.parse(execFileSync('php', ['-r', pm[1] + `echo json_encode(array_map(fn($h) => crScoreHand($h[0], $h[1], $h[2])['total'], json_decode(stream_get_contents(STDIN), true)));`],
+      { input: JSON.stringify(fixed.map(([h, s, c]) => [cards(h), card(s), c])) }).toString());
+    eq('PHP fixed hands', fx, [29, 20, 0, 5, 1]);
+  }
 }
 
 console.log(`${passes} passed, ${fails} failed`);

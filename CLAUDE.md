@@ -64,7 +64,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
-| Cribbage | `cribbage.html` (scorekeeper, plus a game against the computer under the Play tab) | — | local only |
+| Cribbage | `cribbage.html` (scorekeeper; the Play tab has a game against the computer and online games against a friend) | `cr_games` `cr_log` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
 | Legal | `privacy.html`, `terms.html` | — | static |
@@ -84,13 +84,13 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `fn_` Finance, `gf_` Gifts, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `fn_` Finance, `gf_` Gifts, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
   no migration files, so column *changes* to an existing table need a manual
   `ALTER` against the live DB — `CREATE TABLE IF NOT EXISTS` will not apply them.
-- **Auth** is five unrelated schemes, by design:
+- **Auth** is six unrelated schemes, by design:
   - `X-Auth-Token` → two separate implementations that share the header name:
     `authUser()` / `requireAuth()` resolves it against `tb_sessions` (Toolshare
     supports multiple sessions per user), while `ftAuthUser()` /
@@ -104,6 +104,9 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   - `X-XC-PIN` → `xcRequirePin()`, one shared team PIN for every WildcatsXC
     endpoint, checked against `XC_PIN` in `.env` and rate-limited per IP in
     `xc_pin_attempts`. It guards minors' names, so it is never hardcoded
+  - `X-CR-Token` → `crSeat()`, a seat in one online cribbage game: a random
+    token `cr_new` / `cr_join` hand out, stored only as its SHA-256. No
+    accounts; making and joining games is capped per IP in `cr_log`
   - `X-Admin-Secret` → operator-only endpoints (ingest, notify, roster, purge),
     plus Stats and Finance, the owner's two unlisted apps
   - none → the leaderboard and timer apps write unauthenticated, and so do
@@ -341,7 +344,9 @@ daily-salted hash, and city comes from a local GeoLite2 lookup. Keep it that
 way: anything that would identify a person across days, or send visitor data
 to a third party, contradicts `privacy.html`. Separately, a shutdown hook
 counts every `api.php` request into `an_api`, so new endpoints are tracked
-without doing anything. Details are in `docs/apps/stats.md`.
+without doing anything. A branch can set `$an_skip` to leave its request
+out: `cr_state` does for polls that find nothing new, which online cribbage
+sends every few seconds. Details are in `docs/apps/stats.md`.
 
 **Costs.** Every Claude API call logs its token use through `anLogAi()` into
 `an_ai`, and `stats.html` prices it with the table in `anAiPrice()`. **A new

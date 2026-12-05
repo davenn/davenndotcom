@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Cribbage — davenn.com</title>
-<link rel="manifest" href="/manifest-cribbage.json?v=3">
+<link rel="manifest" href="/manifest-cribbage.json?v=4">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -260,7 +260,7 @@ nav .tabs .btn-fs:hover { color: #fff; }
    keeps your hand low, near your thumb, and lets short screens fit. */
 .container.is-play { height: 100vh; height: 100dvh; }
 .container.is-play .view-play { flex: 1; min-height: 0; }
-.view-play .table, .view-play .count-panel { flex: 1 1 auto; min-height: 0; }
+.view-play .table, .view-play .count-panel, .view-play .lobby { flex: 1 1 auto; min-height: 0; }
 @media (orientation: portrait) and (max-height: 700px) {
   .container { padding-top: calc(var(--nav-h) + 36px); padding-bottom: 34px; gap: 10px; }
   .view-play { gap: 8px; }
@@ -330,6 +330,31 @@ nav .tabs .btn-fs:hover { color: #fff; }
 .cp-items { font-family: var(--font-mono); font-size: 11px; color: var(--text2); line-height: 1.5; }
 .cp-items b { color: var(--text); font-weight: 500; }
 
+.pile.dim { opacity: 0.45; }
+
+/* Online lobby: your name, a code to join, or the code to send. */
+.lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.lb-field { display: flex; flex-direction: column; gap: 5px; width: min(260px, 100%); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text3); }
+.lobby input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 8px;
+  border: 1.5px solid var(--surface-border); background: var(--surface); color: var(--text);
+  font-family: var(--font-mono); font-size: 16px; letter-spacing: 0; text-transform: none;
+}
+.lobby input:focus { outline: none; border-color: var(--p0); }
+.lb-or { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+.lb-join { display: flex; gap: 8px; width: min(260px, 100%); }
+.lb-join input { flex: 1; min-width: 0; text-align: center; text-transform: uppercase; letter-spacing: 0.2em; }
+.lb-btn {
+  flex: none; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+  border: 1.5px solid var(--surface-border); background: var(--surface); color: var(--text);
+  font-family: var(--font-disp); font-weight: 700; font-size: 14px;
+}
+.lb-btn:disabled { opacity: 0.4; cursor: default; }
+.lb-code { font-family: var(--font-disp); font-weight: 800; font-size: min(44px, 8svh, 10vw); letter-spacing: 0.12em; color: var(--text); line-height: 1; }
+.ft-btns { display: flex; gap: 12px; flex: none; }
+#pl-foot { gap: 12px; }
+#pl-foot > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .msg { text-align: center; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; color: var(--text2); min-height: 1.4em; }
 .msg b { color: var(--text); font-weight: 500; }
 
@@ -386,7 +411,8 @@ nav .tabs .btn-fs:hover { color: #fff; }
     --hw: min(60px, 15svh); --bw: min(32px, 7.5svh); --tw: min(46px, 11svh);
   }
   .play-left, .play-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-  .table, .count-panel { flex: 1; min-height: 0; }
+  .table, .count-panel, .lobby { flex: 1; min-height: 0; }
+  .lobby { gap: 8px; }
   .hand { flex: 1; min-height: 0; align-items: center; padding-top: 6px; }
   .chip { padding: 4px 10px 6px; gap: 0; }
   .btn-act { padding: 8px; font-size: 14px; }
@@ -498,10 +524,7 @@ html.fs .btn-fs .ic-exit { display: block; }
       <p class="msg" id="pl-msg" aria-live="polite"></p>
       <div class="hand" id="pl-hand" aria-label="Your cards"></div>
       <button class="btn-act" id="pl-act" onclick="playAction()"></button>
-      <div class="foot-row">
-        <button class="btn-newgame" onclick="playNew()">New game</button>
-        <span id="pl-record"></span>
-      </div>
+      <div class="foot-row" id="pl-foot"></div>
     </div>
   </div>
 
@@ -977,7 +1000,7 @@ const board = (() => {
     const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
     const tick = now => {
-      const t = Math.min(1, (now - t0) / dur);
+      const t = Math.max(0, Math.min(1, (now - t0) / dur));   // a frame can be stamped before t0
       if (hop) {
         const dir = score > from ? 1 : -1;
         const k = Math.min(steps - 1, Math.floor(t * steps));
@@ -1140,7 +1163,7 @@ function playDiscard() {
 // One step of pegging; it calls itself (directly or after a pause) until it
 // needs you, or the hand's cards are all played.
 function drive() {
-  if (play.phase !== 'peg' || playTimer) return;
+  if (mode !== 'cpu' || play.phase !== 'peg' || playTimer) return;
   const P = play.peg, need = pegNeeds(P);
   if (need.kind === 'end') {
     const a = pegEndAward(P);
@@ -1184,6 +1207,7 @@ function cpuTurn() {
 }
 
 function tapCard(c) {
+  if (mode === 'online') return onlineTap(c);
   if (play.phase === 'discard') {
     const i = play.sel.indexOf(c);
     if (i >= 0) play.sel.splice(i, 1);
@@ -1219,6 +1243,7 @@ function countStep() {
 }
 
 function playAction() {
+  if (mode === 'online') return onlineAction();
   const ph = play.phase;
   if (ph === 'idle' || ph === 'over') return playNew();
   if (ph === 'discard') return playDiscard();
@@ -1235,53 +1260,102 @@ function playAction() {
 }
 
 // ── Drawing ──
+// Both games, against the computer and online, are drawn by paint() from a
+// plain description of the screen (cpuModel / onlineModel), seen from your
+// side: index 0 is always you, 1 the computer or your opponent.
 const faceHTML = (c, cls = '') =>
   `<span class="card${suitOf(c) === 1 || suitOf(c) === 2 ? ' red' : ''}${cls}"><span class="cr">${RANKS[c % 13]}</span><span class="cs">${SUITS[suitOf(c)]}︎</span></span>`;
 const backHTML = () => '<span class="card back"></span>';
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
-function renderPlay() {
+// The table in the middle: crib, cut and the pegging pile with its count.
+// crib/cut are 'slot' (empty place), 'back' (face down) or a card.
+function tableHTML(t) {
+  const crib = t.crib === 'slot' ? '<span class="slot"></span>' : backHTML();
+  const cut = t.cut === 'slot' ? '<span class="slot"></span>' : t.cut === 'back' ? backHTML() : faceHTML(t.cut);
+  const dot = t.cribOwner == null ? '' : `<span class="dot" style="--c:var(--p${t.cribOwner})" title="${esc(t.cribTitle)}"></span>`;
+  return `
+      <div class="stack">${crib}<span class="crib-lbl">${dot}Crib</span></div>
+      <div class="stack">${cut}<span>${t.cut === 'slot' || t.cut === 'back' ? 'Deck' : 'Cut'}</span></div>
+      <div class="stack stack-count"><div class="pile${t.pileDim ? ' dim' : ''}">${t.pile.map(c => faceHTML(c)).join('') || '<span class="slot" style="width:var(--tw)"></span>'}</div>
+        <span>Count <b>${t.count}</b></span></div>`;
+}
+function countHTML(k, starter) {
+  return `
+      <div class="cp-title">${esc(k.title)}<b>${k.total}</b></div>
+      <div class="cp-cards">${k.cards.map(c => faceHTML(c)).join('')}${faceHTML(starter, ' starter')}</div>
+      <div class="cp-items">${k.items.length ? k.items.map(i => `${i.label} <b>${i.pts}</b>`).join(' &middot; ') : 'No points'}</div>`;
+}
+
+// Only touch the DOM where something changed, so typing in the lobby's boxes
+// is not interrupted by a redraw.
+function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+
+function paint(M) {
+  const strip = document.getElementById('pl-strip');
+  strip.dataset.digits = Math.max(...M.scores.map(n => String(n).length));
+  setHTML(strip, [0, 1].map(i => `
+    <div class="chip${M.turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
+      <span class="who"><span class="dot"></span><span class="nm">${esc(M.names[i])}</span></span>
+      <b>${M.scores[i]}</b>
+    </div>`).join(''));
+
+  const opp = document.getElementById('pl-cpu'), hand = document.getElementById('pl-hand');
+  opp.hidden = hand.hidden = M.hideHands;
+  opp.setAttribute('aria-label', M.names[1] + '’s cards');
+  setHTML(opp, M.opp.map(c => c == null ? backHTML() : faceHTML(c)).join(''));
+
+  const table = document.getElementById('pl-table');
+  table.className = M.table.cls;
+  setHTML(table, M.table.html);
+
+  setHTML(document.getElementById('pl-msg'), M.msg);
+
+  setHTML(hand, M.hand.map(h =>
+    faceHTML(h.c, (h.sel ? ' sel' : '') + (h.dim ? ' dim' : ''))
+      .replace('<span class="card', `<button type="button" aria-label="${cardName(h.c)}"${h.tap ? '' : ' disabled'} onclick="tapCard(${h.c})" class="card`)
+      .replace(/<\/span>$/, '</button>')).join(''));
+
+  const act = document.getElementById('pl-act');
+  act.hidden = !M.act;
+  if (M.act) { act.textContent = M.act.label; act.disabled = !M.act.enabled; }
+
+  setHTML(document.getElementById('pl-foot'), M.foot);
+
+  if (tab === 'play') board.show(M.scores, M.turn);
+}
+
+function renderPlay() { paint(mode === 'online' ? onlineModel() : cpuModel()); }
+
+function cpuModel() {
   const ph = play.phase, P = play.peg;
   const turn = ph === 'peg' && P ? P.turn : -1;
   const need = ph === 'peg' && P ? pegNeeds(P) : null;
-
-  const strip = document.getElementById('pl-strip');
-  strip.dataset.digits = Math.max(...play.scores.map(n => String(n).length));
-  strip.innerHTML = [0, 1].map(i => `
-    <div class="chip${turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
-      <span class="who"><span class="dot"></span><span class="nm">${i === 0 ? 'You' : 'Computer'}</span></span>
-      <b>${play.scores[i]}</b>
-    </div>`).join('');
+  const M = { names: ['You', 'Computer'], scores: play.scores, turn };
 
   // While hands are counted the panel shows the hand in question, so both
   // hand rows step aside for it.
   const counting = !!play.count && (ph === 'count' || ph === 'over');
-  document.getElementById('pl-cpu').hidden = counting;
-  document.getElementById('pl-hand').hidden = counting;
+  M.hideHands = counting;
 
   // The computer's cards stay face down until pegging is over.
   const revealed = ph === 'pegged';
   const cpuCards = ph === 'idle' ? [] : revealed ? play.hands[1] : (P ? P.left[1] : play.hands[1]);
-  document.getElementById('pl-cpu').innerHTML = cpuCards.map(c => revealed ? faceHTML(c) : backHTML()).join('');
+  M.opp = cpuCards.map(c => revealed ? c : null);
 
-  const table = document.getElementById('pl-table');
   if (counting) {
     const k = play.count;
     const title = k.step === 2 ? (k.p === 0 ? 'Your crib' : "The computer's crib") : (k.p === 0 ? 'Your hand' : "The computer's hand");
-    table.className = 'count-panel';
-    table.innerHTML = `
-      <div class="cp-title">${title}<b>${k.total}</b></div>
-      <div class="cp-cards">${k.cards.map(c => faceHTML(c)).join('')}${faceHTML(play.starter, ' starter')}</div>
-      <div class="cp-items">${k.items.length ? k.items.map(i => `${i.label} <b>${i.pts}</b>`).join(' &middot; ') : 'No points'}</div>`;
+    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, play.starter) };
   } else {
-    table.className = 'table';
-    const crib = ph === 'idle' ? '<span class="slot"></span>' : backHTML();
-    const cut = play.starter != null ? faceHTML(play.starter) : (ph === 'idle' ? '<span class="slot"></span>' : backHTML());
-    const seq = P && (ph === 'peg' || ph === 'over') ? P.seq : [];
-    table.innerHTML = `
-      <div class="stack">${crib}<span class="crib-lbl">${ph === 'idle' ? '' : `<span class="dot" style="--c:var(--p${play.dealer})" title="${play.dealer === 0 ? 'Your' : 'The computer\u2019s'} crib"></span>`}Crib</span></div>
-      <div class="stack">${cut}<span>${play.starter != null ? 'Cut' : 'Deck'}</span></div>
-      <div class="stack stack-count"><div class="pile">${seq.map(c => faceHTML(c)).join('') || '<span class="slot" style="width:var(--tw)"></span>'}</div>
-        <span>Count <b>${P && ph !== 'pegged' ? P.count : 0}</b></span></div>`;
+    M.table = { cls: 'table', html: tableHTML({
+      crib: ph === 'idle' ? 'slot' : 'back',
+      cribOwner: ph === 'idle' ? null : play.dealer,
+      cribTitle: play.dealer === 0 ? 'Your crib' : 'The computer’s crib',
+      cut: play.starter != null ? play.starter : (ph === 'idle' ? 'slot' : 'back'),
+      pile: P && (ph === 'peg' || ph === 'over') ? P.seq : [],
+      count: P && ph !== 'pegged' ? P.count : 0,
+    }) };
   }
 
   let msg = play.msg;
@@ -1290,21 +1364,16 @@ function renderPlay() {
     const skunk = play.loserScore < DBL_SKUNK ? ' Double skunk!' : play.loserScore < SKUNK ? ' Skunk!' : '';
     msg = `${play.winner === 0 ? '<b>You win</b>' : '<b>The computer wins</b>'} ${play.scores[play.winner]} to ${play.loserScore}.${skunk}`;
   } else if (need && need.p === 0 && need.kind === 'play' && !playTimer && !play.msg) msg = 'Your play.';
-  document.getElementById('pl-msg').innerHTML = msg;
+  M.msg = msg;
 
   // Your cards: all six to choose from, then what is left while pegging.
   const yours = ph === 'idle' ? [] : (ph === 'peg' || (ph === 'over' && !play.count)) && P ? P.left[0] : play.hands[0];
   const yourPlay = need && need.kind === 'play' && need.p === 0 && !playTimer;
-  document.getElementById('pl-hand').innerHTML = yours.map(c => {
+  M.hand = yours.map(c => {
     const dim = ph === 'peg' && (!yourPlay || valOf(c) + P.count > 31);
-    const sel = ph === 'discard' && play.sel.includes(c);
-    const tappable = ph === 'discard' || (ph === 'peg' && !dim);
-    return faceHTML(c, (sel ? ' sel' : '') + (dim ? ' dim' : ''))
-      .replace('<span class="card', `<button type="button" aria-label="${cardName(c)}"${tappable ? '' : ' disabled'} onclick="tapCard(${c})" class="card`)
-      .replace(/<\/span>$/, '</button>');
-  }).join('');
+    return { c, dim, sel: ph === 'discard' && play.sel.includes(c), tap: ph === 'discard' || (ph === 'peg' && !dim) };
+  });
 
-  const act = document.getElementById('pl-act');
   let label = '', enabled = true;
   if (ph === 'idle') label = 'Deal';
   else if (ph === 'over') label = 'New game';
@@ -1318,13 +1387,349 @@ function renderPlay() {
     if (playTimer && need.kind !== 'play') { enabled = false; label = 'Pegging…'; }
   } else if (ph === 'pegged') label = 'Count the hands';
   else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
-  act.textContent = label;
-  act.disabled = !enabled;
+  M.act = { label, enabled };
 
-  document.getElementById('pl-record').textContent = record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : '';
-
-  if (tab === 'play') board.show(play.scores, turn);
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>`
+    + `<button class="btn-newgame" onclick="setMode('online')">${net ? 'Back to your online game' : 'Play a friend online'}</button></span>`
+    + `<span>${record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : ''}</span>`;
+  return M;
 }
+
+// ── ONLINE (against a friend) ───────────────────────────────────────────────
+// The server (cr_* in api.php) runs online games: it deals, checks every move
+// and only ever sends this device its own cards, so there is nothing to cheat
+// with here. This part draws what it sends and posts your moves. A game is
+// one six-character code; the seat is a token kept in localStorage, so the
+// game survives closing the app but not moving to another device. While it
+// is the other player's move the page polls every two seconds (slower when it
+// is yours, or when nothing has happened for a while, and not at all while
+// the page is hidden). Playing the computer works offline; this does not.
+const ONLINE_KEY = 'cribbage_online', MODE_KEY = 'cribbage_mode', NAME_KEY = 'cribbage_name';
+const CR_API = '/api.php';
+let net = (n => n && n.code && n.token ? n : null)(store.get(ONLINE_KEY));   // { code, token, view }
+let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'online' ? 'online' : 'cpu'; } catch { return 'cpu'; } })();
+let ov = net ? net.view || null : null;         // the last state the server sent
+let oSel = [], oStep = { key: '', step: -1 }, oBusy = false, oNote = '', oFails = 0, oChanged = Date.now();
+let pollTimer = null;
+let lb = { name: (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })(), code: '' };
+
+function setMode(m) {
+  mode = m;
+  try { localStorage.setItem(MODE_KEY, m); } catch {}
+  oNote = '';
+  clearTimeout(playTimer); playTimer = null;   // the computer's game pauses; drive() resumes it
+  renderPlay();
+  if (m === 'cpu') { clearTimeout(pollTimer); drive(); }
+  else poll();
+}
+
+function saveNet() { if (net) net.view = ov; store.set(ONLINE_KEY, net); if (!net) try { localStorage.removeItem(ONLINE_KEY); } catch {} }
+
+async function crCall(action, body, get) {
+  const res = await fetch(`${CR_API}?action=${action}`, {
+    method: get ? 'GET' : 'POST', cache: 'no-store',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, net ? { 'X-CR-Token': net.token } : {}),
+    body: get ? undefined : JSON.stringify(body || {}),
+  });
+  let j = null;
+  try { j = await res.json(); } catch {}
+  if (!res.ok || !j) {
+    const e = new Error((j && j.error) || 'The server did not answer. Try again.');
+    e.status = res.status; e.state = j && j.state;
+    throw e;
+  }
+  return j;
+}
+
+function applyView(v) {
+  if (!v || !v.code) return;
+  if (!ov || v.hand !== ov.hand || v.game !== ov.game) oSel = [];
+  if (!ov || v.v !== ov.v) { oChanged = Date.now(); oNote = ''; }
+  ov = v;
+  saveNet();
+}
+
+// Is the game waiting on the other player (so worth polling quickly)?
+function oppToMove() {
+  if (!ov) return false;
+  const me = ov.me;
+  if (ov.left && ov.left[1 - me]) return false;
+  if (ov.phase === 'waiting') return true;
+  if (ov.phase === 'discard') return ov.tossed[me];
+  if (ov.phase === 'peg') return ov.need && ov.need.p !== me;
+  return ov.ready && ov.ready[me];
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer); pollTimer = null;
+  if (mode !== 'online' || !net || tab !== 'play' || document.hidden) return;
+  if (ov && ov.left && ov.left[1 - ov.me]) return;
+  const idle = Date.now() - oChanged;
+  let ms = oppToMove() ? 2000 : 8000;
+  if (idle > 5 * 60e3) ms = Math.max(ms, 10000);
+  if (idle > 30 * 60e3) ms = 30000;
+  if (oFails) ms = Math.min(30000, 2000 * 2 ** oFails);
+  pollTimer = setTimeout(poll, ms);
+}
+
+async function poll() {
+  clearTimeout(pollTimer); pollTimer = null;
+  if (mode !== 'online' || !net || tab !== 'play' || document.hidden) return;
+  const code = net.code;
+  try {
+    const r = await crCall(`cr_state&code=${encodeURIComponent(code)}&v=${ov ? ov.v : -1}`, null, true);
+    if (!net || net.code !== code) return;
+    if (oFails) { oFails = 0; oNote = ''; }
+    if (!r.same) applyView(r);
+  } catch (e) {
+    if (!net || net.code !== code) return;
+    if (e.status === 401 || e.status === 404) { oNote = e.message; oFails = 0; renderPlay(); return; }
+    oFails++;
+    oNote = 'Can’t reach the server. Trying again…';
+  }
+  renderPlay();
+  schedulePoll();
+}
+
+async function oMove(body) {
+  if (!net || oBusy) return;
+  oBusy = true; oNote = ''; renderPlay();
+  try { applyView(await crCall('cr_move', Object.assign({ code: net.code }, body))); }
+  catch (e) {
+    if (e.state) applyView(e.state);
+    oNote = e.message;
+  }
+  oBusy = false;
+  renderPlay();
+  schedulePoll();
+}
+
+async function onlineStart(joinCode) {
+  if (oBusy) return;
+  const name = lb.name.trim();
+  try { localStorage.setItem(NAME_KEY, name); } catch {}
+  const code = (joinCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (joinCode !== undefined && code.length !== 6) { oNote = 'A game code is six letters and numbers.'; return renderPlay(); }
+  oBusy = true; oNote = ''; renderPlay();
+  try {
+    const r = await crCall(joinCode !== undefined ? 'cr_join' : 'cr_new', { name, code });
+    net = { code: r.state.code, token: r.token };
+    ov = null; oStep = { key: '', step: -1 };
+    applyView(r.state);
+    lb.code = ''; lb.fromLink = false;
+  } catch (e) { oNote = e.message; }
+  oBusy = false;
+  renderPlay();
+  schedulePoll();
+}
+
+function onlineLeave() {
+  if (!net) return setMode('cpu');
+  const live = ov && ov.phase !== 'waiting' && ov.phase !== 'over' && !(ov.left && ov.left[1 - ov.me]);
+  if (live && !confirm(`Leave this game? ${oppName()} will see that you left.`)) return;
+  if (!(ov && ov.left && ov.left[1 - ov.me])) crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
+  net = null; ov = null; oSel = []; oNote = '';
+  saveNet();
+  clearTimeout(pollTimer);
+  renderPlay();
+}
+
+async function onlineShare() {
+  if (!net) return;
+  const url = `${location.origin}/cribbage.html?join=${net.code}`;
+  const text = `Play cribbage with me: ${url} (or enter code ${net.code} under Play).`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with me. Code ${net.code}.`, url }); return; }
+    await navigator.clipboard.writeText(text);
+    oNote = 'Link copied. Send it to your friend.';
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    oNote = `Send your friend this code: ${net.code}`;
+  }
+  renderPlay();
+}
+
+const oppName = () => (ov && ov.names[1 - ov.me]) || 'Opponent';
+
+function onlineTap(c) {
+  if (!ov || oBusy) return;
+  const me = ov.me;
+  if (ov.phase === 'discard' && !ov.tossed[me]) {
+    const i = oSel.indexOf(c);
+    if (i >= 0) oSel.splice(i, 1);
+    else { oSel.push(c); if (oSel.length > 2) oSel.shift(); }
+    return renderPlay();
+  }
+  if (ov.phase === 'peg' && ov.need && ov.need.kind === 'play' && ov.need.p === me && valOf(c) + ov.peg.count <= 31) oMove({ move: 'play', card: c });
+}
+
+function onlineAction() {
+  if (!net) return lb.fromLink ? onlineStart(lb.code) : onlineStart();
+  if (!ov || oBusy) return;
+  const me = ov.me;
+  if (ov.left && ov.left[1 - me]) return onlineLeave();
+  if (ov.phase === 'discard' && !ov.tossed[me] && oSel.length === 2) return oMove({ move: 'discard', cards: oSel.slice() });
+  if (ov.phase === 'peg' && ov.need && ov.need.kind === 'go' && ov.need.p === me) return oMove({ move: 'go' });
+  if (ov.phase === 'count' || ov.phase === 'over') {
+    const last = ov.counts.length - 1;
+    if (oStep.step < last) { oStep.step++; return renderPlay(); }
+    if (!ov.ready[me]) oMove({ move: 'ready' });
+  }
+}
+
+// Each event of the last move, in words, from your side.
+function eventsText(v) {
+  const me = v.me, opp = esc(oppName());
+  const who = p => p === me ? 'you' : opp;
+  const does = (p, verb) => p === me ? `You ${verb}` : `${opp} ${verb}s`;
+  const hasCut = v.events.some(e => e.e === 'cut');
+  return v.events.map(e => {
+    if (e.e === 'toss') return e.p !== me && !hasCut ? `${opp} has put two in the crib.` : '';
+    if (e.e === 'cut') return `Cut: <b>${cardName(e.c)}</b>.`;
+    if (e.e === 'heels') return `His heels, 2 for ${who(e.p)}.`;
+    if (e.e === 'play') return does(e.p, 'play') + ` <b>${cardName(e.c)}</b>` + (e.items.length ? `: ${ptsText(e)}.` : '.');
+    if (e.e === 'go') return does(e.p, 'say') + ' go.';
+    if (e.e === 'gopt') return `Go, 1 for ${who(e.p)}.`;
+    if (e.e === 'last') return `Last card, 1 for ${who(e.p)}.`;
+    return '';
+  }).filter(Boolean).join(' ');
+}
+
+function onlineModel() {
+  const M = { names: ['You', 'Opponent'], scores: [0, 0], turn: -1, hideHands: true, opp: [], hand: [] };
+  const lobbyFoot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button></span><span></span>`;
+
+  // No game yet: start one or join one.
+  if (!net) {
+    M.table = { cls: 'lobby', html: `
+      <label class="lb-field"><span>Your name</span><input id="lb-name" maxlength="16" autocomplete="nickname" placeholder="Optional" value="${esc(lb.name)}" oninput="lb.name = this.value"></label>
+      <div class="lb-or">or join a friend’s game</div>
+      <div class="lb-join"><input id="lb-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
+    M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
+      : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
+    M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
+    M.foot = lobbyFoot;
+    return M;
+  }
+  if (!ov) {
+    M.table = { cls: 'lobby', html: '' };
+    M.msg = esc(oNote) || 'Loading the game…';
+    M.act = null;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span></span>`;
+    return M;
+  }
+
+  const v = ov, me = v.me, op = 1 - me, ph = v.phase, opp = oppName();
+  const L = p => p === me ? 0 : 1;                 // a seat, from your side
+  M.names = ['You', opp];
+  M.scores = [v.scores[me], v.scores[op]];
+  const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span>${wins}</span>`;
+
+  if (ph === 'waiting') {
+    M.table = { cls: 'lobby', html: `
+      <div class="lb-code">${esc(v.code)}</div>
+      <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
+    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Play.';
+    M.act = { label: 'Waiting…', enabled: false };
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="setMode('cpu')">Play the computer</button><button class="btn-newgame" onclick="onlineLeave()">Cancel</button></span><span></span>`;
+    return M;
+  }
+
+  const P = v.peg;
+  const cribOwner = L(v.dealer);
+  const cribTitle = v.dealer === me ? 'Your crib' : `${opp}’s crib`;
+  const oppLeft = v.left[op];
+  let msg = eventsText(v), act = null;
+  const counted = v.counts.length > 0;
+
+  // Counting, after pegging: step -1 shows both hands face up, then one
+  // count at a time; the scores move up as you step through them.
+  const key = v.game + ':' + v.hand;
+  if (oStep.key !== key) oStep = { key, step: -1 };
+  if (counted && v.ready[me]) oStep.step = v.counts.length - 1;
+  const step = counted ? oStep.step : -1;
+  const lastStep = v.counts.length - 1;
+  if (counted && v.base) {
+    const s = v.base.slice();
+    v.counts.slice(0, step + 1).forEach(k => { s[k.p] = Math.min(WIN_SCORE, s[k.p] + k.total); });
+    M.scores = [s[me], s[op]];
+  }
+
+  if (counted && step >= 0) {
+    const k = v.counts[step];
+    const title = k.crib ? (k.p === me ? 'Your crib' : `${opp}’s crib`) : (k.p === me ? 'Your hand' : `${opp}’s hand`);
+    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, v.starter) };
+    msg = '';
+  } else {
+    M.hideHands = false;
+    M.table = { cls: 'table', html: tableHTML({
+      crib: 'back', cribOwner, cribTitle,
+      cut: v.starter != null ? v.starter : 'back',
+      pile: P && !counted ? (P.seq.length ? P.seq : P.pile) : [],
+      pileDim: P && !counted && !P.seq.length,
+      count: P && !counted ? P.count : 0,
+    }) };
+    if (counted) {                                   // pegging is over: hands face up
+      M.opp = v.oppHand;
+      M.hand = v.mine.map(c => ({ c }));
+    } else {
+      M.opp = Array(v.oppLeft).fill(null);
+      const myPlay = ph === 'peg' && v.need && v.need.kind === 'play' && v.need.p === me && !oBusy;
+      M.hand = v.mine.map(c => {
+        if (ph === 'discard') return { c, sel: oSel.includes(c), tap: !v.tossed[me] && !oBusy };
+        const dim = ph === 'peg' && (!myPlay || valOf(c) + P.count > 31);
+        return { c, dim, tap: ph === 'peg' && !dim };
+      });
+    }
+  }
+
+  if (ph === 'discard') {
+    M.turn = -1;
+    if (!v.tossed[me]) {
+      msg = (msg ? msg + ' ' : '') + `${v.dealer === me ? 'Your' : esc(opp) + '’s'} crib. Pick two cards to put in it.`;
+      const left = 2 - oSel.length;
+      act = left ? { label: `Pick ${left} card${left > 1 ? 's' : ''}`, enabled: false }
+                 : { label: v.dealer === me ? 'Put in your crib' : `Put in ${opp}’s crib`, enabled: !oBusy };
+    } else {
+      msg = `Waiting for ${esc(opp)} to put two in the crib.`;
+      act = { label: `${opp} is choosing…`, enabled: false };
+    }
+  } else if (ph === 'peg') {
+    const n = v.need;
+    M.turn = L(n.p);
+    if (n.p === me && n.kind === 'go') act = { label: 'Go', enabled: !oBusy };
+    else if (n.p === me) act = { label: 'Tap a card to play', enabled: false };
+    else act = { label: `${opp}’s turn`, enabled: false };
+    if (!msg) msg = n.p === me ? 'Your play.' : `${esc(opp)} to play.`;
+  } else if (ph === 'count' || ph === 'over') {
+    const atEnd = !counted || step >= lastStep;
+    if (!atEnd) act = { label: step < 0 ? 'Count the hands' : 'Next', enabled: true };
+    else if (ph === 'over') {
+      const lose = v.loser, skunk = lose < DBL_SKUNK ? ' Double skunk!' : lose < SKUNK ? ' Skunk!' : '';
+      msg = `${v.winner === me ? '<b>You win</b>' : `<b>${esc(opp)} wins</b>`} ${v.scores[v.winner]} to ${lose}.${skunk}`;
+      if (v.ready[op] && !v.ready[me]) msg += ` ${esc(opp)} wants a rematch.`;
+      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Rematch', enabled: !oBusy };
+    } else {
+      if (v.ready[op] && !v.ready[me]) msg = `${esc(opp)} is ready for the next hand.`;
+      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Next hand', enabled: !oBusy };
+    }
+  }
+
+  if (oppLeft) {
+    msg = `${esc(opp)} has left the game.`;
+    act = { label: 'Leave this game', enabled: true };
+    M.turn = -1;
+  }
+  M.msg = oNote ? esc(oNote) : msg;
+  M.act = act;
+  return M;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(pollTimer); pollTimer = null; }
+  else if (mode === 'online') poll();
+});
 
 // ── TABS ────────────────────────────────────────────────────────────────────
 // Score keeps a real game's score; Play is the game against the computer. The
@@ -1336,8 +1741,8 @@ function setTab(t) {
   document.getElementById('view-score').hidden = t !== 'score';
   document.getElementById('view-play').hidden = t !== 'play';
   document.querySelector('.container').classList.toggle('is-play', t === 'play');
-  if (t === 'score') render();
-  else { renderPlay(); drive(); }
+  if (t === 'score') { render(); clearTimeout(pollTimer); pollTimer = null; }
+  else { renderPlay(); if (mode === 'cpu') drive(); else poll(); }
 }
 
 // ── FULL SCREEN ─────────────────────────────────────────────────────────────
@@ -1392,6 +1797,24 @@ function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
 
 // ── INIT ──────────────────────────────────────────────────────────────────
+// A link a friend sent (cribbage.html?join=CODE) opens the Play tab's online
+// lobby with the code filled in.
+(() => {
+  let code = null;
+  try { code = new URLSearchParams(location.search).get('join'); } catch {}
+  if (code == null) return;
+  try { history.replaceState(null, '', location.pathname); } catch {}
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  tab = 'play'; mode = 'online';
+  try { localStorage.setItem(MODE_KEY, 'online'); localStorage.setItem('cribbage_tab', 'play'); } catch {}
+  if (!code || (net && net.code === code)) return;
+  if (net) {
+    if (!confirm(`Leave your online game (${net.code}) to join ${code}?`)) return;
+    crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
+    net = null; ov = null; saveNet();
+  }
+  lb.code = code; lb.fromLink = true;
+})();
 board.init(tab === 'play' ? play.scores : state.players.map(p => p.score), -1);
 setTab(tab);
 if (tab === 'score' && state.winner) openWinModal();

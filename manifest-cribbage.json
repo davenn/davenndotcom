@@ -1,7 +1,7 @@
 {
   "name": "Cribbage",
   "short_name": "Cribbage",
-  "description": "Offline cribbage: a peg-board scorekeeper, and a game against the computer",
+  "description": "Cribbage: a peg-board scorekeeper, a game against the computer, and online games with a friend",
   "id": "/cribbage.html",
   "scope": "/cribbage.html",
   "start_url": "/cribbage.html",

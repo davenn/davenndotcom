@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">97 endpoints · 46 tables</p>
+    <p class="counts">101 endpoints · 48 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1633,6 +1633,74 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Cribbage</h2>
+        <div class="op post" id="post-cr_join" data-search="cr_join post cribbage takes the second seat of a game from its code and deals the first hand.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_join</span>
+                <span class="op-sum">Takes the second seat of a game from its code and deals the first hand.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes the second seat of a game from its code and deals the first hand. A game with both seats taken answers 409. Capped at 30 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_move" data-search="cr_move post cribbage one move: discard (cards: the two for the crib), play (card), go, ready">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_move</span>
+                <span class="op-sum">One move: discard (cards: the two for the crib), play (card), go, ready</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One move: discard (cards: the two for the crib), play (card), go, ready (for the next hand, or a rematch once the game is over) or leave. The server checks it is this seat's move and legal, then runs on through anything automatic. Answers the new state, or 409 with the reason and the current state, so the page can catch up.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, move, cards?, card? }  header: X-CR-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_new" data-search="cr_new post cribbage starts an online cribbage game and takes the first seat. answers the game's">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_new</span>
+                <span class="op-sum">Starts an online cribbage game and takes the first seat. Answers the game's</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts an online cribbage game and takes the first seat. Answers the game's six-character code, which the player sends to a friend, and a seat token the page keeps and sends as X-CR-Token from then on. No account: losing the token means losing the seat. Capped at 20 games per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-cr_state" data-search="cr_state get cribbage the game as this seat sees it. the page polls this while it waits on the">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=cr_state</span>
+                <span class="op-sum">The game as this seat sees it. The page polls this while it waits on the</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The game as this seat sees it. The page polls this while it waits on the other player; if the game is still at version N it answers only {v, same: true}, and that poll is left out of the an_api request counts, which polling would otherwise swamp.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N  header: X-CR-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Gifts</h2>
         <div class="op post" id="post-gf_idea_delete" data-search="gf_idea_delete post gifts ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2096,6 +2164,24 @@ KEY idx_ip (ip, created_at)</code></pre>
         <pre><code>movie_id   VARCHAR(20) NOT NULL PRIMARY KEY
 tissues    TINYINT     NOT NULL DEFAULT 0
 watched_at DATETIME    DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <p class="group">Cribbage</p>
+        <h3>cr_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(6)     NOT NULL UNIQUE
+tok0       CHAR(64)    NOT NULL
+tok1       CHAR(64)    DEFAULT NULL
+name0      VARCHAR(16) NOT NULL DEFAULT ''
+name1      VARCHAR(16) NOT NULL DEFAULT ''
+state      MEDIUMTEXT  NOT NULL
+version    INT         NOT NULL DEFAULT 1
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>cr_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
         <p class="group">Finance</p>
         <h3>fn_vault</h3>
         <pre><code>id         TINYINT     NOT NULL PRIMARY KEY
