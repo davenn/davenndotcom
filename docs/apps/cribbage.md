@@ -17,7 +17,7 @@ Each game is kept while you look at the other, so you can switch back and
 forth: the computer's game pauses, and the online one stops polling.
 
 All three use the same peg board around the edge of the screen. The tabs sit
-in the middle of the nav at every size. Below 440px wide the logo shortens to "davenn" and the
+on the right of the nav, just before the theme toggle, at every size. Below 440px wide the logo shortens to "davenn" and the
 install button to its icon, so they fit down to 320px.
 
 **File:** [`cribbage.html`](../../cribbage.html)
@@ -245,11 +245,16 @@ copy. Bump the number whenever the manifest changes.
 
 ## Full screen
 
-The button beside the tabs (`toggleFullscreen`) puts an `fs` class on
+The full-screen button sits in each view's footer, beside New game (or Leave
+and Cancel online, and on its own in the online lobby). The play footer is
+drawn by `paint`, so the button's markup comes from `fsBtnHTML()`, which also
+fills the Score footer's `.fs-slot`; `setFsMode` redraws both so the title
+reads "Exit full screen" while it applies. The button (`toggleFullscreen`)
+puts an `fs` class on
 `<html>`. That hides the site nav and sets `--nav-h` to 0, so the board and
 the page move up into its space, and `board.rebuild` redraws the board for
-the new size. With the nav gone, `setFsMode` moves the tabs (and the button,
-to leave full screen) into the top of the page, and back into the nav after. Where the browser has the Fullscreen API it also asks
+the new size. With the nav gone, `setFsMode` moves the tabs into the top of the
+page, right-aligned, and back into the nav after. Where the browser has the Fullscreen API it also asks
 for real full screen, which hides the browser's own bars. iPhone Safari has no
 such API, so there it only hides the nav. Leaving real full screen with the
 system's own gesture (Esc, back) leaves the mode too.

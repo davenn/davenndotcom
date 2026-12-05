@@ -225,25 +225,23 @@ nav {
 .tab svg { width: 18px; height: 18px; display: block; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
-.tabs .btn-fs { margin: -4px -4px -4px auto; }
+.container > .tabs { justify-content: flex-end; }
 /* The tabs live in the nav, centred between the logo and the theme toggle.
    The nav is always dark, hence fixed colours there. In full screen the nav
    is hidden, so setFsMode moves the tabs into the page, where the themed
    styles above apply. */
-nav .tabs { margin: 0 auto; }
+nav .tabs { margin: 0 16px 0 auto; }
 nav .tab-group { background: rgba(255,255,255,0.08); }
 nav .tab { color: rgba(255,255,255,0.5); padding: 5px 12px; }
 nav .tab:hover { color: #fff; }
 nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
-nav .tabs .btn-fs { color: rgba(255,255,255,0.5); margin: 0; }
-nav .tabs .btn-fs:hover { color: #fff; }
 /* Narrow phones: the logo shortens to "davenn" and the install button to
    its icon, so logo, tabs and toggle fit side by side down to 320px. */
 @media (max-width: 440px) {
   nav { padding: 0 14px; }
   .nav-logo .dc { display: none; }
   .nav-right { gap: 10px; }
-  nav .tabs { gap: 8px; }
+  nav .tabs { gap: 8px; margin-right: 10px; }
   nav .tab { padding: 5px 9px; }
   .btn-install .ib-txt { display: none; }
 }
@@ -353,7 +351,8 @@ nav .tabs .btn-fs:hover { color: #fff; }
 }
 .lb-btn:disabled { opacity: 0.4; cursor: default; }
 .lb-code { font-family: var(--font-disp); font-weight: 800; font-size: min(44px, 8svh, 10vw); letter-spacing: 0.12em; color: var(--text); line-height: 1; }
-.ft-btns { display: flex; gap: 12px; flex: none; }
+.ft-btns { display: flex; align-items: center; gap: 14px; flex: none; }
+.fs-slot { display: contents; }
 #pl-foot { gap: 12px; }
 #pl-foot > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -433,7 +432,7 @@ html.fs { --nav-h: 0px; }
   color: var(--text2); display: flex; transition: color 0.15s;
 }
 .btn-fs:hover { color: var(--text); }
-.btn-fs svg { width: 15px; height: 15px; }
+.btn-fs svg { width: 14px; height: 14px; }
 .btn-fs .ic-exit { display: none; }
 html.fs .btn-fs .ic-enter { display: none; }
 html.fs .btn-fs .ic-exit { display: block; }
@@ -475,10 +474,6 @@ html.fs .btn-fs .ic-exit { display: block; }
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="2.6"/><path d="M2.5 16.5c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5"/><circle cx="14" cy="7.5" r="2.1"/><path d="M13.2 12.1c.3-.1.5-.1.8-.1 2.2 0 3.7 1.7 3.7 4.2"/></svg>
       </button>
     </div>
-    <button class="btn-fs" id="btn-fs" onclick="toggleFullscreen()" title="Full screen" aria-label="Full screen">
-      <svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
-      <svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg>
-    </button>
   </div>
   <div class="nav-right">
     <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
@@ -517,7 +512,7 @@ html.fs .btn-fs .ic-exit { display: block; }
   </div>
 
   <div class="foot-row">
-    <button class="btn-newgame" onclick="newGame()">New game</button>
+    <span class="ft-btns"><button class="btn-newgame" onclick="newGame()">New game</button><span class="fs-slot"></span></span>
     <span>Skunk line at 91</span>
   </div>
 
@@ -1398,7 +1393,7 @@ function cpuModel() {
   else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
   M.act = { label, enabled };
 
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button></span>`
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>${fsBtnHTML()}</span>`
     + `<span>${record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : ''}</span>`;
   return M;
 }
@@ -1615,14 +1610,14 @@ function onlineModel() {
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
     M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
-    M.foot = '';
+    M.foot = `<span class="ft-btns">${fsBtnHTML()}</span><span></span>`;
     return M;
   }
   if (!ov) {
     M.table = { cls: 'lobby', html: '' };
     M.msg = esc(oNote) || 'Loading the game…';
     M.act = null;
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1631,7 +1626,7 @@ function onlineModel() {
   M.names = ['You', opp];
   M.scores = [v.scores[me], v.scores[op]];
   const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button></span><span>${wins}</span>`;
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${fsBtnHTML()}</span><span>${wins}</span>`;
 
   if (ph === 'waiting') {
     M.table = { cls: 'lobby', html: `
@@ -1639,7 +1634,7 @@ function onlineModel() {
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
     M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.';
     M.act = { label: 'Waiting…', enabled: false };
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button></span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1763,16 +1758,24 @@ function setTab(t) {
 // system's own gesture (Esc, back) leaves the mode too.
 const fsDoc = () => document.fullscreenElement || document.webkitFullscreenElement;
 
+// The full-screen button sits in each view's footer, beside New game (or
+// Leave online). The play footer is drawn by paint(), so it is built here.
+function fsBtnHTML() {
+  const t = document.documentElement.classList.contains('fs') ? 'Exit full screen' : 'Full screen';
+  return `<button type="button" class="btn-fs" onclick="toggleFullscreen()" title="${t}" aria-label="${t}">`
+    + '<svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>'
+    + '<svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg></button>';
+}
+
 function setFsMode(on) {
   document.documentElement.classList.toggle('fs', on);
-  // The nav hides in full screen, so the tabs (and this button) move into
-  // the page, and back into the nav after.
+  // The nav hides in full screen, so the tabs move into the top of the page,
+  // and back into the nav after.
   const tabsEl = document.querySelector('.tabs');
   if (on) document.querySelector('.container').prepend(tabsEl);
   else document.querySelector('nav').insertBefore(tabsEl, document.querySelector('.nav-right'));
-  const btn = document.getElementById('btn-fs');
-  btn.title = on ? 'Exit full screen' : 'Full screen';
-  btn.setAttribute('aria-label', btn.title);
+  document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
+  renderPlay();
   board.rebuild();
 }
 
@@ -1824,6 +1827,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', syncAppHeig
   (ev === 'orientationchange' ? window : document).addEventListener(ev, () => setTimeout(syncAppHeight, 120)));
 
 // ── INIT ──────────────────────────────────────────────────────────────────
+document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
 // A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
 // the code filled in.
 (() => {
