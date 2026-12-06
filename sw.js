@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v107';
+const CACHE = 'davenn-v108';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -71,4 +71,38 @@ self.addEventListener('fetch', e => {
       return res;
     }))
   );
+});
+
+// Push notifications (Cribbage's turn notifications, sent by api.php). The
+// payload is { title, body, tag, url }. Nothing is shown while the page it
+// belongs to is open on screen: the player can already see it's their turn.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {}
+  const url = new URL(d.url || '/', self.location.origin);
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (wins.some(c => c.visibilityState === 'visible' && new URL(c.url).pathname === url.pathname)) return;
+    await self.registration.showNotification(d.title || 'davenn.com', {
+      body: d.body || '',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      icon: '/icons/cribbage-192.png',
+      badge: '/icons/cribbage-badge.png',
+      data: { url: url.href },
+    });
+  })());
+});
+
+// Tapping a notification brings the app's window forward if it's open,
+// otherwise opens the page it points at.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(c => new URL(c.url).pathname === url.pathname);
+    if (win) { await win.focus(); if ('navigate' in win) return win.navigate(url.href).catch(() => {}); return; }
+    return self.clients.openWindow(url.href);
+  })());
 });

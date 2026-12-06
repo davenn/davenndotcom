@@ -64,7 +64,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
-| Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
+| Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
 | Legal | `privacy.html`, `terms.html` | — | static |
@@ -318,6 +318,11 @@ against a local env file.
 - **ESPN** (`site.api.espn.com`, `cdn.espn.com`) — unofficial, unauthenticated
   scores and schedule feed for Confidence Pool. It breaks without notice;
   `?action=cp_diag` probes the outbound path from the web host itself.
+- **Web Push services** (Google FCM, Mozilla, Apple, Microsoft) — online
+  Cribbage's turn notifications. `crPushSeat` POSTs encrypted messages
+  straight to the endpoint each browser gave, only on the hosts
+  `crPushHostOk` allows. The VAPID key is generated on first use and kept in
+  `cr_vapid`, not `.env`, so there is nothing to configure.
 - **MileSplit** (`*.milesplit.com`) — WildcatsXC's `xc_milesplit` imports one
   meet from a link a coach pastes, through the same unofficial, unauthenticated
   performances API MileSplit's own results page loads. In the app it is **one

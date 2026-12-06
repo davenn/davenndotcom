@@ -433,6 +433,15 @@ html.fs { --nav-h: 0px; }
   color: var(--text2); display: flex; transition: color 0.15s;
 }
 .btn-fs:hover { color: var(--text); }
+/* The bell (turn notifications), in the online footer. Filled while on. */
+.btn-bell {
+  background: none; border: none; cursor: pointer; padding: 4px; margin: -4px;
+  color: var(--text2); display: flex; transition: color 0.15s;
+}
+.btn-bell:hover { color: var(--text); }
+.btn-bell svg { width: 15px; height: 15px; }
+.btn-bell.on { color: var(--text); }
+.btn-bell.on svg path:first-child { fill: currentColor; }
 .btn-fs svg { width: 14px; height: 14px; }
 .btn-fs .ic-exit { display: none; }
 html.fs .btn-fs .ic-enter { display: none; }
@@ -1088,6 +1097,7 @@ function newGame() {
 // `drive` picks pegging up again from whatever state it finds.
 const PLAY_KEY = 'cribbage_play', RECORD_KEY = 'cribbage_record';
 const store = {
+  getRaw(k) { try { return localStorage.getItem(k); } catch { return null; } },
   get(k) { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : null; } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
@@ -1520,6 +1530,8 @@ async function onlineStart(joinCode) {
     net = { code: r.state.code, token: r.token };
     ov = null; oStep = { key: '', step: -1 };
     applyView(r.state);
+    // Turned notifications on in an earlier game: carry on in this one.
+    if (pushOK() && Notification.permission === 'granted' && store.getRaw(PUSH_KEY) === '1') pushSubscribe().then(renderPlay, () => {});
     lb.code = ''; lb.fromLink = false;
   } catch (e) { oNote = e.message; }
   oBusy = false;
@@ -1581,6 +1593,65 @@ function onlineAction() {
   }
 }
 
+// ── Turn notifications ──
+// The bell in the online footer subscribes this browser to web push for the
+// seat (cr_push). The server then sends a notification when the other
+// player's move leaves something for you to do; sw.js shows it, unless this
+// page is open on screen. Turning it on once is remembered
+// (cribbage_push), so later games subscribe by themselves.
+const PUSH_KEY = 'cribbage_push';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => !!(net && net.push) && Notification.permission === 'granted';
+let pushKey = null;
+
+function bellHTML() {
+  if (!pushOK() || !net) return '';
+  const on = pushOn(), t = on ? 'Turn notifications are on' : 'Notify me when it’s my turn';
+  return `<button type="button" class="btn-bell${on ? ' on' : ''}" onclick="togglePush()" title="${t}" aria-label="${t}" aria-pressed="${on}">`
+    + '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M8 1.8a3.9 3.9 0 0 0-3.9 3.9v2.6L2.7 11.2h10.6l-1.4-2.9V5.7A3.9 3.9 0 0 0 8 1.8z"/><path d="M6.4 13.3a1.7 1.7 0 0 0 3.2 0"/></svg></button>';
+}
+
+async function pushSubscribe() {
+  if (!net) return;
+  if (!pushKey) pushKey = (await crCall('cr_push_key', null, true)).key;
+  const b64 = pushKey.replace(/-/g, '+').replace(/_/g, '/');
+  const appKey = Uint8Array.from(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)), ch => ch.charCodeAt(0));
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (sub && !(had && had.length === appKey.length && had.every((x, i) => x === appKey[i]))) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+  await crCall('cr_push', { code: net.code, sub: sub.toJSON() });
+  net.push = true;
+  saveNet();
+}
+
+async function togglePush() {
+  if (!net || !pushOK()) return;
+  if (pushOn()) {
+    net.push = false; saveNet();
+    try { localStorage.setItem(PUSH_KEY, '0'); } catch {}
+    oNote = 'Turn notifications are off.';
+    renderPlay();
+    crCall('cr_push', { code: net.code, off: true }).catch(() => {});
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    oNote = 'Notifications are blocked for this site. Allow them in your browser’s site settings, then tap the bell again.';
+    return renderPlay();
+  }
+  if (await Notification.requestPermission() !== 'granted') { oNote = 'Notifications were not allowed.'; return renderPlay(); }
+  try {
+    await pushSubscribe();
+    try { localStorage.setItem(PUSH_KEY, '1'); } catch {}
+    oNote = 'You’ll get a notification when it’s your turn.';
+  } catch (e) {
+    oNote = 'Couldn’t turn on notifications: ' + (e.message || 'unknown error') + '.';
+  }
+  renderPlay();
+}
+
 // Each event of the last move, in words, from your side.
 function eventsText(v) {
   const me = v.me, opp = esc(oppName());
@@ -1618,7 +1689,7 @@ function onlineModel() {
     M.table = { cls: 'lobby', html: '' };
     M.msg = esc(oNote) || 'Loading the game…';
     M.act = null;
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${fsBtnHTML()}</span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1627,15 +1698,16 @@ function onlineModel() {
   M.names = ['You', opp];
   M.scores = [v.scores[me], v.scores[op]];
   const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${fsBtnHTML()}</span><span>${wins}</span>`;
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span>${wins}</span>`;
 
   if (ph === 'waiting') {
     M.table = { cls: 'lobby', html: `
       <div class="lb-code">${esc(v.code)}</div>
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
-    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.';
+    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.'
+      + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
     M.act = { label: 'Waiting…', enabled: false };
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${fsBtnHTML()}</span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1848,8 +1920,15 @@ document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
 // A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
 // the code filled in.
 (() => {
-  let code = null;
-  try { code = new URLSearchParams(location.search).get('join'); } catch {}
+  let code = null, go = null;
+  try { const q = new URLSearchParams(location.search); code = q.get('join'); go = q.get('go'); } catch {}
+  // A turn notification opens cribbage.html?go=online: straight to the game.
+  if (go === 'online' && code == null) {
+    try { history.replaceState(null, '', location.pathname); } catch {}
+    tab = 'play'; mode = 'online';
+    try { localStorage.setItem(MODE_KEY, 'online'); localStorage.setItem('cribbage_tab', 'play'); } catch {}
+    return;
+  }
   if (code == null) return;
   try { history.replaceState(null, '', location.pathname); } catch {}
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);

@@ -210,7 +210,7 @@
 
     <p>Internally that is a flat sequence of guard clauses, not a router. Each one checks the method and the action, does its work, emits JSON and exits. It is the least clever structure available, which is the point — the path any request takes can be read top to bottom with no indirection.</p>
 
-    <p>Online cribbage asks the most of it. Two phones play one game, so the server does the dealing: it shuffles, holds both hands, checks every move against the rules and sends each player only their own cards, which leaves nothing on the phone to peek at. Shared hosting cannot push a message to a phone, so the phone asks instead, every couple of seconds while it waits on the other player, and the answer is a few bytes when nothing has changed. The rules exist twice, in the page for the offline game and in PHP for the online one, and a test plays thousands of random hands through both to keep them in agreement.</p>
+    <p>Online cribbage asks the most of it. Two phones play one game, so the server does the dealing: it shuffles, holds both hands, checks every move against the rules and sends each player only their own cards, which leaves nothing on the phone to peek at. While the game is open on screen, the phone asks for news every couple of seconds while it waits on the other player, and the answer is a few bytes when nothing has changed. Once the screen is off, the server sends a standard Web Push notification instead, encrypted on the server so the browser's push service carries it without being able to read it. The rules exist twice, in the page for the offline game and in PHP for the online one, and a test plays thousands of random hands through both to keep them in agreement.</p>
 
     <h3>Tables</h3>
 

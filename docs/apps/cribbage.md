@@ -216,7 +216,8 @@ cannot be guessed at speed; codes avoid 0/O and 1/I/L.
 
 ### Polling
 
-Shared hosting cannot push to a phone, so the page asks. `cr_state` takes the
+While the page is open it asks rather than waits to be told (turn
+notifications, below, are for when it is closed). `cr_state` takes the
 version the page has and answers `{same: true}` if nothing changed. The page
 polls every 2 seconds while the move is the other player's, every 8 while it
 is yours (the other player can still leave), slower after 5 and 30 minutes of
@@ -225,7 +226,51 @@ on the Score tab, in the computer game, and once the other player has left.
 Idle polls set `$an_skip`, so they are not counted in Stats' API table.
 
 Online play needs a connection; the computer game and the scorekeeper still
-work offline. There are no "your turn" notifications when the app is closed.
+work offline.
+
+### Turn notifications
+
+The bell in the online footer turns on a notification for when the game
+needs you while the app is closed or the screen is off: it's your play, your
+discard, a new hand, the counts to agree to, or the other player joined,
+won, asked for a rematch or left. It is standard Web Push, with no
+third-party library or account.
+
+- **Subscribing.** The page fetches the site's public key (`cr_push_key`),
+  asks the browser to subscribe (`userVisibleOnly`) and sends the
+  subscription to `cr_push` with the seat's token. One subscription per seat
+  per game, in `cr_push`; tapping the bell again sends `off` and deletes it.
+  `localStorage['cribbage_push']` remembers the choice, so starting or
+  joining the next game subscribes again without asking.
+- **The key.** The VAPID key pair is made on first use and kept in
+  `cr_vapid` (the private key as PEM). Nothing to configure. Replacing that
+  row breaks every existing subscription until each player taps the bell
+  again; the page notices a changed key and resubscribes when it does.
+- **Sending.** After `cr_join` and `cr_move` have answered, `crNotify` asks
+  `crTurnMessage` what the move means for the other seat. It returns `null`
+  when nothing is new for them (so one push per turn, not per card of an
+  opponent's run of plays), otherwise one line such as "Ann played 7♣:
+  fifteen for 2. Your turn." `crPushSeat` encrypts it (RFC 8291 `aes128gcm`,
+  done with `openssl` and `hash_hkdf`), signs a VAPID JWT (ES256) and POSTs
+  it. `fastcgi_finish_request` (or LiteSpeed's equivalent) runs first where the server has it, so a slow
+  push service never holds up the mover. A 404 or 410 from the service
+  deletes the subscription.
+- **Where it may go.** `crPushHostOk` only allows HTTPS endpoints on the
+  known push services (Google FCM, Mozilla, Apple, Microsoft), so a made-up
+  subscription cannot make the server POST somewhere else.
+- **Showing it.** `sw.js` has the `push` and `notificationclick` handlers.
+  Nothing is shown if a Cribbage window is visible, since the player can
+  already see the move. Each game uses one tag, so a newer notification
+  replaces the older one. Tapping it focuses the app (or opens it) at
+  `cribbage.html?go=online`.
+- Leaving a game deletes your subscription, and games' rows go when the game
+  is deleted after 60 days.
+
+On iPhone, Web Push only works in the installed app (Add to Home Screen), so
+the bell does not appear in Safari itself. `tools/test-cribbage.mjs` checks
+the encryption and the JWT by decrypting and verifying PHP's output in Node;
+the real push services cannot be reached from a test, so the last step is
+tapping the bell on a phone.
 
 ### Testing it locally
 

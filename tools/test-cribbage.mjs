@@ -228,5 +228,63 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
   }
 }
 
+// ── Turn notifications: PHP's web-push encryption and signing ──
+// api.php encrypts each push (RFC 8291) and signs it (VAPID, RFC 8292) with
+// openssl by hand, so check both against Node's own crypto: decrypt what PHP
+// encrypted, and verify the JWT it signed.
+{
+  const api = readFileSync(join(here, '..', 'api.php'), 'utf8');
+  const pm = api.match(/\/\/ CR-PUSH:START\n([\s\S]*?)\/\/ CR-PUSH:END/);
+  let php = true;
+  try { execFileSync('php', ['-v'], { stdio: 'ignore' }); } catch { php = false; }
+  if (!pm) eq('api.php has a CR-PUSH block', false, true);
+  else if (!php) console.log('skip: php not installed, push encryption not checked');
+  else {
+    const crypto = await import('node:crypto');
+    const b64u = b => Buffer.from(b).toString('base64url');
+    // A browser's subscription keys.
+    const ua = crypto.createECDH('prime256v1'); ua.generateKeys();
+    const auth = crypto.randomBytes(16);
+    const payload = JSON.stringify({ title: 'Cribbage', body: 'Bob played 7♥: fifteen for 2. Your turn.' });
+    const out = JSON.parse(execFileSync('php', ['-r', pm[1] + `
+      $in = json_decode(stream_get_contents(STDIN), true);
+      $k = crP256New(); openssl_pkey_export($k, $pem);
+      echo json_encode([
+        'body' => base64_encode(crPushEncrypt($in['payload'], $in['p256dh'], $in['auth'])),
+        'jwt' => crVapidJwt($pem, 'https://fcm.googleapis.com', 'https://davenn.com', 1700000000),
+        'pub' => crB64u(crP256Raw($k)),
+        'hosts' => array_map('crPushHostOk', $in['hosts']),
+      ]);`], { input: JSON.stringify({ payload, p256dh: b64u(ua.getPublicKey()), auth: b64u(auth),
+        hosts: ['https://fcm.googleapis.com/fcm/send/abc', 'https://web.push.apple.com/x', 'https://updates.push.services.mozilla.com/wpush/v2/x',
+                'http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://fcm.googleapis.com.evil.example/x', 'https://localhost/x'] }) }).toString());
+
+    // Decrypt as a browser would (RFC 8291 / 8188).
+    const body = Buffer.from(out.body, 'base64');
+    const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+    const shared = ua.computeSecret(asPub);
+    const hkdf = (ikm, salt, info, len) => Buffer.from(crypto.hkdfSync('sha256', ikm, salt, info, len));
+    const ikm = hkdf(shared, auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), asPub]), 32);
+    const cek = hkdf(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+    const nonce = hkdf(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12);
+    let plain = null;
+    try {
+      const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+      d.setAuthTag(ct.subarray(ct.length - 16));
+      plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+    } catch (e) { plain = Buffer.from('decrypt failed: ' + e.message); }
+    eq('push record size and key id', [body.readUInt32BE(16), idlen], [4096, 65]);
+    eq('push payload decrypts', plain.subarray(0, -1).toString(), payload);
+    eq('push payload ends with the last-record delimiter', plain[plain.length - 1], 2);
+
+    // Verify the VAPID JWT with the public key PHP reported.
+    const [h, c, sig] = out.jwt.split('.');
+    const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64u(Buffer.from(out.pub, 'base64url').subarray(1, 33)), y: b64u(Buffer.from(out.pub, 'base64url').subarray(33)) }, format: 'jwk' });
+    const ok = crypto.verify('sha256', Buffer.from(h + '.' + c), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url'));
+    eq('VAPID JWT verifies', ok, true);
+    eq('VAPID JWT claims', JSON.parse(Buffer.from(c, 'base64url')), { aud: 'https://fcm.googleapis.com', exp: 1700000000 + 43200, sub: 'https://davenn.com' });
+    eq('only known push services are allowed', out.hosts, [true, true, true, false, false, false, false, false]);
+  }
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">101 endpoints · 48 tables</p>
+    <p class="counts">103 endpoints · 50 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1657,7 +1657,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">One move: discard (cards: the two for the crib), play (card), go, ready (for the next hand, or a rematch once the game is over) or leave. The server checks it is this seat's move and legal, then runs on through anything automatic. Answers the new state, or 409 with the reason and the current state, so the page can catch up.</p>
+                <p class="op-desc">One move: discard (cards: the two for the crib), play (card), go, ready (for the next hand, or a rematch once the game is over) or leave. The server checks it is this seat's move and legal, then runs on through anything automatic. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then, if the move hands the other player something to do, sends them a turn notification (crNotify).</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
                 <h4>Takes</h4>
@@ -1677,6 +1677,34 @@
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_push" data-search="cr_push post cribbage header: x-cr-token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_push</span>
+                <span class="op-sum">header: X-CR-Token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">header: X-CR-Token Turns turn notifications on or off for this seat of a game. The subscription must point at a known push service. One per seat; a new one replaces the old.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-cr_push_key" data-search="cr_push_key get cribbage the site's vapid public key, which the page passes to the browser when it">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=cr_push_key</span>
+                <span class="op-sum">The site's VAPID public key, which the page passes to the browser when it</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The site's VAPID public key, which the page passes to the browser when it subscribes to turn notifications. Public by design. 503 if this host cannot make the key.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
             </div>
         </div>
         <div class="op get" id="get-cr_state" data-search="cr_state get cribbage the game as this seat sees it. the page polls this while it waits on the">
@@ -2182,6 +2210,18 @@ ip         VARCHAR(45) NOT NULL
 kind       VARCHAR(8)  NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip (ip, kind, created_at)</code></pre>
+        <h3>cr_push</h3>
+        <pre><code>game_id    INT           NOT NULL
+seat       TINYINT       NOT NULL
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (game_id, seat)</code></pre>
+        <h3>cr_vapid</h3>
+        <pre><code>id         TINYINT  NOT NULL PRIMARY KEY
+pem        TEXT     NOT NULL
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP</code></pre>
         <p class="group">Finance</p>
         <h3>fn_vault</h3>
         <pre><code>id         TINYINT     NOT NULL PRIMARY KEY

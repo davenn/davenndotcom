@@ -400,6 +400,31 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS cr_log (
     KEY idx_ip (ip, kind, created_at)
 )");
 
+// Turn notifications for online cribbage: one browser push subscription per
+// seat of a game, given by cr_push. endpoint is the push service's address
+// for that browser (only known push services are accepted); p256dh and auth
+// are the keys messages are encrypted to. Deleted with the seat's game, when
+// the player turns notifications off or leaves, and when the push service
+// says the subscription is gone.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_push (
+    game_id    INT           NOT NULL,
+    seat       TINYINT       NOT NULL,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, seat)
+)");
+
+// The site's VAPID key pair for web push (one row, id 1), made on first use
+// by crVapid(). The public half is handed to browsers; the private half signs
+// each push so push services know it came from this site.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_vapid (
+    id         TINYINT  NOT NULL PRIMARY KEY,
+    pem        TEXT     NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
 // Which Movie List films Cali has watched, one row each, and how many tissues
 // each took (0 = not rated yet). movie_id is the page's id: a built-in's short
 // id ('dps') or 'ml' + an ml_movies id. There is one list, shared by every
@@ -5525,6 +5550,7 @@ if ($method === 'POST' && $action === 'cr_new') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
     crLimit($pdo, 'new', 20);
     $pdo->exec("DELETE FROM cr_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
+    $pdo->exec("DELETE FROM cr_push WHERE game_id NOT IN (SELECT id FROM cr_games)");
     $token = bin2hex(random_bytes(16));
     $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
     for ($try = 0; ; $try++) {
@@ -5564,8 +5590,10 @@ if ($method === 'POST' && $action === 'cr_join') {
     $pdo->prepare("UPDATE cr_games SET tok1 = ?, name1 = ?, state = ?, version = version + 1 WHERE id = ?")
         ->execute([hash('sha256', $token), $name, json_encode($S), $row['id']]);
     $pdo->commit();
+    $before = json_decode($row['state'], true);
     $row = array_merge($row, ['tok1' => '', 'name1' => $name, 'state' => json_encode($S), 'version' => $row['version'] + 1]);
     echo json_encode(['token' => $token, 'state' => crView($row, 1)]);
+    crNotify($pdo, $row, $before, $S, 1);
     exit;
 }
 
@@ -5594,7 +5622,8 @@ if ($method === 'GET' && $action === 'cr_state') {
 // (for the next hand, or a rematch once the game is over) or leave. The
 // server checks it is this seat's move and legal, then runs on through
 // anything automatic. Answers the new state, or 409 with the reason and the
-// current state, so the page can catch up.
+// current state, so the page can catch up. Then, if the move hands the other
+// player something to do, sends them a turn notification (crNotify).
 if ($method === 'POST' && $action === 'cr_move') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
     $pdo->beginTransaction();
@@ -5604,6 +5633,7 @@ if ($method === 'POST' && $action === 'cr_move') {
     if (!$row) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'That game no longer exists.']); exit; }
     $me = crSeat($row);
     $S = json_decode($row['state'], true);
+    $before = $S;
     $err = crMove($S, $me, $b);
     if ($err !== null) {
         $pdo->rollBack();
@@ -5613,7 +5643,228 @@ if ($method === 'POST' && $action === 'cr_move') {
     $row['version'] = (int)$row['version'] + 1;
     $pdo->prepare("UPDATE cr_games SET state = ?, version = ? WHERE id = ?")->execute([$row['state'], $row['version'], $row['id']]);
     $pdo->commit();
+    if (($b['move'] ?? '') === 'leave') $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
     echo json_encode(crView($row, $me));
+    crNotify($pdo, $row, $before, $S, $me);
+    exit;
+}
+
+// ── Turn notifications (Web Push) ──
+// A player can ask to be told when it is their move while the app is closed.
+// The page subscribes through the browser's push service and hands the
+// subscription to cr_push; after each move the server sends the other player
+// a short encrypted message (RFC 8291), signed with this site's VAPID key
+// (RFC 8292). Both are done here with openssl, since there is no library to
+// install. The VAPID key pair is made on first use and kept in cr_vapid.
+// Messages only ever go to the known push services (crPushHostOk), never to
+// an address a page could choose.
+
+// CR-PUSH:START
+function crB64u(string $bin): string { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
+function crB64uDec(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
+
+// An uncompressed P-256 point (65 bytes) as an OpenSSL public key.
+function crP256Public(string $raw) {
+    $der = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $raw;
+    return openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n");
+}
+// A P-256 key's public half as the 65-byte uncompressed point.
+function crP256Raw($key): string {
+    $ec = openssl_pkey_get_details($key)['ec'];
+    return "\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT);
+}
+function crP256New() {
+    return openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+}
+
+// The VAPID JWT for one push service origin, signed ES256 with $pem.
+function crVapidJwt(string $pem, string $aud, string $sub, int $now): string {
+    $seg = crB64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256'])) . '.' . crB64u(json_encode(['aud' => $aud, 'exp' => $now + 12 * 3600, 'sub' => $sub]));
+    openssl_sign($seg, $der, $pem, OPENSSL_ALGO_SHA256);
+    // DER (SEQUENCE of two INTEGERs) to the raw r||s that JWS wants.
+    $o = 3 + (ord($der[1]) & 0x80 ? ord($der[1]) & 0x7f : 0);
+    $rl = ord($der[$o]); $r = substr($der, $o + 1, $rl);
+    $o += 1 + $rl + 1;
+    $sl = ord($der[$o]); $s = substr($der, $o + 1, $sl);
+    $fix = fn($n) => str_pad(ltrim($n, "\0"), 32, "\0", STR_PAD_LEFT);
+    return $seg . '.' . crB64u($fix($r) . $fix($s));
+}
+
+// Encrypt a payload for one subscription (aes128gcm, RFC 8291). $p256dh and
+// $auth are the subscription's keys, base64url as the browser gives them.
+function crPushEncrypt(string $payload, string $p256dh, string $auth): ?string {
+    $ua = crB64uDec($p256dh); $secret = crB64uDec($auth);
+    if (strlen($ua) !== 65 || strlen($secret) !== 16) return null;
+    $as = crP256New(); $uaKey = crP256Public($ua);
+    if (!$as || !$uaKey) return null;
+    $shared = openssl_pkey_derive($uaKey, $as, 32);
+    if ($shared === false) return null;
+    $asRaw = crP256Raw($as);
+    $ikm   = hash_hkdf('sha256', $shared, 32, "WebPush: info\0" . $ua . $asRaw, $secret);
+    $salt  = random_bytes(16);
+    $cek   = hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt);
+    $nonce = hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt);
+    $ct = openssl_encrypt($payload . "\x02", 'aes-128-gcm', $cek, OPENSSL_RAW_DATA, $nonce, $tag);
+    if ($ct === false) return null;
+    return $salt . pack('N', 4096) . chr(65) . $asRaw . $ct . $tag;
+}
+
+// Only the browsers' own push services: Google (Chrome, Android), Mozilla,
+// Apple and Microsoft. Anything else is refused, so the server can never be
+// made to post to an address of a page's choosing.
+function crPushHostOk(string $url): bool {
+    $p = parse_url($url);
+    if (($p['scheme'] ?? '') !== 'https' || isset($p['port']) || isset($p['user'])) return false;
+    return (bool)preg_match('/^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]*\.push\.apple\.com|[a-z0-9.-]*\.notify\.windows\.com)$/i', $p['host'] ?? '');
+}
+// CR-PUSH:END
+
+// This site's VAPID key pair, made the first time it is needed. Null if the
+// host's openssl cannot make EC keys.
+function crVapid(PDO $pdo): ?array {
+    static $v = null;
+    if ($v) return $v;
+    $pem = $pdo->query("SELECT pem FROM cr_vapid WHERE id = 1")->fetchColumn();
+    if (!$pem) {
+        $k = crP256New();
+        if (!$k || !openssl_pkey_export($k, $out)) return null;
+        $pdo->prepare("INSERT IGNORE INTO cr_vapid (id, pem) VALUES (1, ?)")->execute([$out]);
+        $pem = $pdo->query("SELECT pem FROM cr_vapid WHERE id = 1")->fetchColumn();
+    }
+    $key = openssl_pkey_get_private($pem);
+    if (!$key) return null;
+    return $v = ['pem' => $pem, 'public' => crB64u(crP256Raw($key))];
+}
+
+// Send one notification to a seat, if it has a subscription. A subscription
+// the push service says is gone (404, 410) is deleted.
+function crPushSeat(PDO $pdo, int $gameId, int $seat, array $msg): void {
+    $st = $pdo->prepare("SELECT * FROM cr_push WHERE game_id = ? AND seat = ?");
+    $st->execute([$gameId, $seat]);
+    $sub = $st->fetch();
+    if (!$sub || !crPushHostOk($sub['endpoint'])) return;
+    $vapid = crVapid($pdo);
+    if (!$vapid) return;
+    $body = crPushEncrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), $sub['p256dh'], $sub['auth']);
+    if ($body === null) return;
+    $p = parse_url($sub['endpoint']);
+    $jwt = crVapidJwt($vapid['pem'], 'https://' . $p['host'], 'https://davenn.com', time());
+    $ch = curl_init($sub['endpoint']);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 6,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: vapid t=' . $jwt . ', k=' . $vapid['public'],
+            'Content-Encoding: aes128gcm', 'Content-Type: application/octet-stream',
+            'TTL: 86400', 'Urgency: high', 'Topic: ' . preg_replace('/[^A-Za-z0-9_-]/', '', $msg['tag'] ?? 'cr'),
+        ],
+    ]);
+    curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code === 404 || $code === 410) {
+        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$gameId, $seat]);
+    }
+}
+
+// Does this seat have something to do? (Its move, its discard, or the counts
+// and the next hand or rematch to agree to.)
+function crNeeds(array $S, int $t): bool {
+    if (!empty($S['left'][0]) || !empty($S['left'][1])) return false;
+    $ph = $S['phase'];
+    if ($ph === 'discard') return !$S['tossed'][$t];
+    if ($ph === 'peg') return (crPegNeeds($S['peg'])['p'] ?? -1) === $t;
+    if ($ph === 'count' || $ph === 'over') return !$S['ready'][$t];
+    return false;
+}
+
+function crCardName(int $c): string {
+    return ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][$c % 13] . ['♠', '♥', '♦', '♣'][intdiv($c, 13)];
+}
+
+// After seat $mover's move, the words to tell the other seat, or null when
+// there is nothing new for it to do. $before is the game before the move.
+function crTurnMessage(?array $before, array $S, int $mover, string $name): ?string {
+    $t = 1 - $mover;
+    $who = $name !== '' ? $name : 'Your opponent';
+    $events = $S['events'] ?? [];
+    $kinds = array_column($events, 'e');
+    if (in_array('left', $kinds, true)) return "$who left the game.";
+    if ($before && $before['phase'] === 'waiting') return "$who joined your game. Pick two cards for the crib.";
+    if ($S['phase'] === 'over' && in_array('ready', $kinds, true)) return "$who wants a rematch.";
+    if (!crNeeds($S, $t)) return null;
+    $newHand = $before && $before['hand'] !== $S['hand'];
+    if ($before && crNeeds($before, $t) && !$newHand && $before['phase'] === $S['phase']) return null;
+
+    if ($S['phase'] === 'over') {
+        $w = $S['winner'];
+        return ($w === $t ? 'You won ' : "$who won ") . $S['scores'][$w] . ' to ' . $S['loser'] . '.';
+    }
+    if ($S['phase'] === 'discard') return 'New hand. Pick two cards for the crib.';
+    $parts = [];
+    foreach ($events as $e) {
+        if ($e['e'] === 'play' && $e['p'] === $mover) {
+            $pts = implode(', ', array_map(fn($i) => strtolower($i['label']) . ' for ' . $i['pts'], $e['items']));
+            $parts[] = "$who played " . crCardName($e['c']) . ($pts ? ": $pts." : '.');
+        } elseif ($e['e'] === 'go' && $e['p'] === $mover) $parts[] = "$who says go.";
+        elseif ($e['e'] === 'cut') $parts[] = 'Cut: ' . crCardName($e['c']) . '.';
+    }
+    if ($S['phase'] === 'count') $parts[] = 'Pegging is over. Count the hands.';
+    else $parts[] = crPegNeeds($S['peg'])['kind'] === 'go' ? 'You can’t play: say go.' : 'Your turn.';
+    return implode(' ', $parts);
+}
+
+// Tell the other seat what the move means for it, if anything. Runs after
+// the answer has gone to the mover where PHP-FPM allows, so a slow push
+// service never holds up the move.
+function crNotify(PDO $pdo, array $row, ?array $before, array $S, int $mover): void {
+    $text = crTurnMessage($before, $S, $mover, $mover ? $row['name1'] : $row['name0']);
+    if ($text === null) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    try {
+        crPushSeat($pdo, (int)$row['id'], 1 - $mover, ['title' => 'Cribbage', 'body' => $text, 'tag' => 'cr' . $row['code'], 'url' => '/cribbage.html?go=online']);
+    } catch (Throwable $e) {}
+}
+
+// GET ?action=cr_push_key
+// The site's VAPID public key, which the page passes to the browser when it
+// subscribes to turn notifications. Public by design. 503 if this host
+// cannot make the key.
+if ($method === 'GET' && $action === 'cr_push_key') {
+    $v = crVapid($pdo);
+    if (!$v) { http_response_code(503); echo json_encode(['error' => 'Notifications are not available.']); exit; }
+    echo json_encode(['key' => $v['public']]);
+    exit;
+}
+
+// POST ?action=cr_push  body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
+// header: X-CR-Token
+// Turns turn notifications on or off for this seat of a game. The
+// subscription must point at a known push service. One per seat; a new one
+// replaces the old.
+if ($method === 'POST' && $action === 'cr_push') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ?");
+    $st->execute([crCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { http_response_code(404); echo json_encode(['error' => 'That game no longer exists.']); exit; }
+    $me = crSeat($row);
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        http_response_code(400); echo json_encode(['error' => 'That is not a push subscription this site can use.']); exit;
+    }
+    $pdo->prepare("REPLACE INTO cr_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
     exit;
 }
 
