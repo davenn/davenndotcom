@@ -148,5 +148,8 @@ as `movielist_view`.
 - "Pick one for me" draws from unwatched films (all of them once everything is
   watched), switches the filter if the pick would be hidden, then scrolls to and
   highlights the card. A newly added movie gets the same treatment.
-- The poster column is 120px (92px below 480px) and stretches to the card's
-  full height, cropped with `object-fit: cover`.
+- The poster column is 120px and stretches to the card's full height,
+  cropped with `object-fit: cover`. Below 480px (a portrait phone) the column
+  is 112px and the whole poster shows at 2:3 at its top, with the column's
+  background below it: a card there is far taller than a poster that wide,
+  so filling the column cropped away about half the poster's width.

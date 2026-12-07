@@ -230,7 +230,12 @@
 
     @media (max-width: 480px) {
         .btn-pick { margin-left: 0; }
-        .card { grid-template-columns: 92px 1fr; }
+        /* On a portrait phone the card is much taller than a 2:3 poster in a
+           narrow column, so filling the column cropped away half the poster's
+           width. Here the whole poster shows, sized to the column, at the top. */
+        .card { grid-template-columns: 112px 1fr; }
+        .poster { align-items: flex-start; padding-top: 48px; }
+        .poster img { bottom: auto; height: auto; aspect-ratio: 2 / 3; }
         .body { padding: 13px 12px 14px; }
         .title { font-size: 15.5px; }
         .vibe { font-size: 13.5px; }
@@ -449,7 +454,7 @@
         }
         return '<img src="' + POSTER_BASE + 'w342/' + p + '" ' +
             'srcset="' + POSTER_BASE + 'w185/' + p + ' 185w, ' + POSTER_BASE + 'w342/' + p + ' 342w" ' +
-            'sizes="(max-width: 480px) 92px, 120px" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+            'sizes="(max-width: 480px) 112px, 120px" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
     }
 
     // Added movies may have no scores yet; they sort below every scored one.
