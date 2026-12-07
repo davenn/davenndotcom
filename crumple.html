@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Crumple — davenn.com</title>
+<meta name="description" content="Flick a crumpled paper ball into the bin. Read the wind, keep the streak alive.">
+<link rel="manifest" href="/manifest-crumple.json">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crumple">
+<link rel="apple-touch-icon" href="/icons/crumple.svg">
+<script>
+// Theme stamp before first paint: saved choice, else the system preference.
+(function () {
+  var t;
+  try { t = localStorage.getItem('crumple_theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') {
+    t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root, [data-theme="light"] {
+  --page:           #f5f4f0;
+  --surface:        #ffffff;
+  --surface-2:      #f0efe9;
+  --border:         #e0ddd4;
+  --text-primary:   #111110;
+  --text-secondary: #555;
+  --text-muted:     #9a978e;
+  --accent:         #111110;
+  --nav-bg:         #111110;
+  /* scene — read by the canvas */
+  --wall:           #f5f4f0;
+  --floor-far:      #e4e1d8;
+  --floor-near:     #d3cfc3;
+  --floor-line:     rgba(0,0,0,0.07);
+  --bin:            #4a4a48;
+  --bin-hi:         #6c6c69;
+  --bin-rim:        #2b2b2a;
+  --bin-inside:     #1c1c1b;
+  --paper:          #ffffff;
+  --paper-shade:    #d9d5ca;
+  --paper-line:     #a9a497;
+  --shadow:         rgba(0,0,0,0.22);
+  --wind:           rgba(0,0,0,0.16);
+  --miss-mark:      rgba(0,0,0,0.28);
+}
+
+[data-theme="dark"] {
+  --page:           #0a0a0a;
+  --surface:        #121212;
+  --surface-2:      #1a1a1a;
+  --border:         #2a2a2a;
+  --text-primary:   #f0f0f0;
+  --text-secondary: #888;
+  --text-muted:     #555;
+  --accent:         #e8ff47;
+  --nav-bg:         #000;
+  --wall:           #0a0a0a;
+  --floor-far:      #121212;
+  --floor-near:     #1f1f1f;
+  --floor-line:     rgba(255,255,255,0.05);
+  --bin:            #3b3b3b;
+  --bin-hi:         #5a5a5a;
+  --bin-rim:        #7a7a7a;
+  --bin-inside:     #050505;
+  --paper:          #f2f0e8;
+  --paper-shade:    #c9c5b8;
+  --paper-line:     #9d988a;
+  --shadow:         rgba(0,0,0,0.55);
+  --wind:           rgba(255,255,255,0.13);
+  --miss-mark:      rgba(255,255,255,0.3);
+}
+
+:root {
+  --font-disp: 'Barlow Condensed', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --nav-h: 52px;
+}
+
+html, body {
+  height: 100%; overflow: hidden; background: var(--page); color: var(--text-primary);
+  font-family: var(--font-mono); -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h);
+  background: var(--nav-bg); border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1.5rem; z-index: 200;
+}
+.nav-logo { font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; }
+.nav-logo strong { color: #fff; }
+.theme-toggle { width: 44px; height: 24px; cursor: pointer; background: none; border: none; padding: 0; }
+.theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
+[data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+.theme-toggle-thumb { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; transition: transform 0.2s, background 0.2s; }
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
+[data-theme="dark"]  .theme-toggle-thumb { transform: translateX(0); background: #666; }
+
+/* ── STAGE ── */
+#stage {
+  position: fixed; top: var(--nav-h); left: 0; right: 0; bottom: 0;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+#stage.dragging { cursor: grabbing; }
+canvas { display: block; width: 100%; height: 100%; }
+
+/* ── HUD ── */
+.hud { position: absolute; pointer-events: none; }
+.hud-score { top: 16px; left: 18px; }
+.score-num {
+  font-family: var(--font-disp); font-weight: 800; font-size: 64px; line-height: 0.9;
+  color: var(--text-primary); transition: transform 0.15s;
+}
+.score-num.bump { transform: scale(1.18); }
+.score-label, .best-label {
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary);
+}
+.best-label { margin-top: 8px; color: var(--text-muted); }
+
+.hud-wind { top: 18px; left: 50%; transform: translateX(-50%); text-align: center; }
+.wind-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.wind-val {
+  margin-top: 4px; font-size: 15px; color: var(--text-primary);
+  display: flex; align-items: center; gap: 8px; justify-content: center; white-space: nowrap;
+}
+.wind-arrow { display: inline-block; font-size: 18px; line-height: 1; transition: transform 0.3s; }
+
+.spots {
+  position: absolute; top: 16px; right: 16px; display: flex;
+  border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface);
+}
+.spot-btn {
+  font-family: var(--font-mono); font-size: 12px; padding: 7px 11px; border: none; cursor: pointer;
+  background: none; color: var(--text-secondary);
+}
+.spot-btn + .spot-btn { border-left: 1px solid var(--border); }
+.spot-btn.active { background: var(--text-primary); color: var(--page); }
+.spot-btn:disabled { cursor: default; }
+
+.flash {
+  top: 34%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+  font-family: var(--font-disp); font-weight: 800; font-size: clamp(40px, 11vw, 72px);
+  letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;
+  opacity: 0; transition: opacity 0.18s, transform 0.18s;
+}
+.flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.flash.make { color: var(--accent); }
+.flash.miss { color: var(--text-secondary); }
+.flash-sub {
+  display: block; text-align: center; font-family: var(--font-mono); font-weight: 400;
+  font-size: 11px; letter-spacing: 0.12em; color: var(--text-muted); margin-top: 6px;
+}
+
+.hint {
+  bottom: 22px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted);
+  white-space: nowrap; transition: opacity 0.4s;
+}
+.hint.gone { opacity: 0; }
+
+@media (max-width: 520px) {
+  .hud-wind { top: 92px; }
+  .score-num { font-size: 52px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
+  <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">
+    <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
+  </button>
+</nav>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <div class="hud hud-score">
+    <div class="score-label">Streak</div>
+    <div class="score-num" id="streak">0</div>
+    <div class="best-label">Best <span id="best">0</span></div>
+  </div>
+
+  <div class="hud hud-wind">
+    <div class="wind-label">Wind</div>
+    <div class="wind-val"><span class="wind-arrow" id="wind-arrow">→</span><span id="wind-num">0.0 mph</span></div>
+  </div>
+
+  <div class="spots" id="spots" role="group" aria-label="Distance">
+    <button class="spot-btn" data-spot="0">3m</button>
+    <button class="spot-btn" data-spot="1">5m</button>
+    <button class="spot-btn" data-spot="2">8m</button>
+  </div>
+
+  <div class="hud flash" id="flash"></div>
+  <div class="hud hint" id="hint">Flick up to throw</div>
+</div>
+
+<script>
+// ── THEME ─────────────────────────────────────────────────────────────────────
+function getTheme() { return document.documentElement.getAttribute('data-theme') || 'dark'; }
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('toggle-icon').textContent = t === 'dark' ? '🌙' : '☀️';
+  try { localStorage.setItem('crumple_theme', t); } catch (e) {}
+  readColors();
+}
+function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
+
+let C = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['wall','floor-far','floor-near','floor-line','bin','bin-hi','bin-rim','bin-inside',
+   'paper','paper-shade','paper-line','shadow','wind','miss-mark','accent']
+    .forEach(k => { C[k] = cs.getPropertyValue('--' + k).trim(); });
+}
+
+// ── WORLD ─────────────────────────────────────────────────────────────────────
+// Metres. x is left/right, y is up, z is away from the thrower. The camera sits
+// behind and above the hand; projection is a plain pinhole with no pitch, so the
+// horizon is a fixed line on screen.
+const G        = 9.8;
+const BALL_R   = 0.07;
+const RIM_Y    = 0.42;      // bin height
+const RIM_R    = 0.24;      // bin mouth radius — generous, as wastebaskets go
+const BASE_R   = 0.19;      // bin tapers to this at the floor
+const START    = { x: 0, y: 0.85, z: 0.2 };
+const CAM      = { y: 1.5, z: -1.0 };
+const LAUNCH   = 0.86;      // fixed elevation, radians (~49°). Power and aim come from the flick.
+const V_MIN    = 3.6, V_SPAN = 7.2;   // speed = V_MIN + V_SPAN × (swipe length ÷ stage height)
+const AIM_GAIN = 0.5;       // heading = AIM_GAIN × swipe angle, so small wobbles stay small
+const WIND_ACC = 0.09;      // m/s² of sideways push per mph
+
+const SPOTS = [
+  { d: 3, wind: 3 },
+  { d: 5, wind: 5 },
+  { d: 8, wind: 7 },
+];
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const stage = document.getElementById('stage');
+let W = 0, H = 0, F = 0, HOR = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = stage.clientWidth; H = stage.clientHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  HOR = H * 0.30;
+  F   = Math.min(H, W * 1.6) * 0.96;
+}
+
+function proj(x, y, z) {
+  const d = Math.max(0.05, z - CAM.z);
+  return { x: W / 2 + F * x / d, y: HOR + F * (CAM.y - y) / d, s: F / d };
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let spot = 0;
+let wind = 0;               // mph, positive blows to the right
+let streak = 0;
+let best = [0, 0, 0];
+let phase = 'ready';        // ready → flying → done → ready
+let ball, flight, lastMiss = null, throws = 0;
+
+try {
+  const b = JSON.parse(localStorage.getItem('crumple_best') || 'null');
+  if (Array.isArray(b)) best = [0, 1, 2].map(i => Math.max(0, b[i] | 0));
+  const s = parseInt(localStorage.getItem('crumple_spot'), 10);
+  if (s >= 0 && s < SPOTS.length) spot = s;
+} catch (e) {}
+
+function binPos() { return { x: 0, z: SPOTS[spot].d }; }
+
+function newBall() {
+  ball = { x: START.x, y: START.y, z: START.z, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0 };
+  flight = null;
+  phase = 'ready';
+}
+
+function newWind() {
+  const max = SPOTS[spot].wind;
+  // One throw in six is calm, the rest anywhere up to the spot's maximum.
+  wind = Math.random() < 1 / 6 ? 0 : (Math.random() * 2 - 1) * max;
+  wind = Math.round(wind * 10) / 10;
+  if (Object.is(wind, -0)) wind = 0;
+  const arrow = document.getElementById('wind-arrow');
+  arrow.textContent = wind === 0 ? '·' : '→';
+  arrow.style.transform = wind < 0 ? 'scaleX(-1)' : 'none';
+  document.getElementById('wind-num').textContent = Math.abs(wind).toFixed(1) + ' mph';
+}
+
+function renderScore(bump) {
+  document.getElementById('streak').textContent = streak;
+  document.getElementById('best').textContent = best[spot];
+  if (bump) {
+    const el = document.getElementById('streak');
+    el.classList.add('bump');
+    setTimeout(() => el.classList.remove('bump'), 150);
+  }
+}
+
+function setSpot(i) {
+  if (phase === 'flying') return;
+  spot = i;
+  try { localStorage.setItem('crumple_spot', String(i)); } catch (e) {}
+  document.querySelectorAll('.spot-btn').forEach(b => b.classList.toggle('active', +b.dataset.spot === i));
+  streak = 0; lastMiss = null;
+  renderScore();
+  newWind();
+  newBall();
+}
+
+document.querySelectorAll('.spot-btn').forEach(b =>
+  b.addEventListener('click', e => { e.stopPropagation(); setSpot(+b.dataset.spot); }));
+document.getElementById('spots').addEventListener('pointerdown', e => e.stopPropagation());
+
+// ── INPUT ─────────────────────────────────────────────────────────────────────
+// The flick is measured from the lowest point of the drag to the release point,
+// so a little downward wind-up before the throw does not eat into the power.
+let drag = null;
+
+stage.addEventListener('pointerdown', e => {
+  if (phase !== 'ready') return;
+  stage.setPointerCapture(e.pointerId);
+  const p = pt(e);
+  drag = { id: e.pointerId, low: p, trail: [{ ...p, t: performance.now() }] };
+  stage.classList.add('dragging');
+});
+
+stage.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const p = pt(e);
+  if (p.y > drag.low.y) drag.low = p;
+  drag.trail.push({ ...p, t: performance.now() });
+  if (drag.trail.length > 40) drag.trail.shift();
+});
+
+function endDrag(e, cancel) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const p = pt(e), d = drag;
+  drag = null;
+  stage.classList.remove('dragging');
+  if (cancel) return;
+  const dx = p.x - d.low.x, dy = d.low.y - p.y;
+  if (dy < 24) return;                  // too small to be a throw
+  throwBall(Math.min(1.1, dy / H), Math.atan2(dx, dy));
+}
+stage.addEventListener('pointerup', e => endDrag(e, false));
+stage.addEventListener('pointercancel', e => endDrag(e, true));
+
+function pt(e) {
+  const r = stage.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+// power: 0..1 of the stage height; angle: radians off straight-up, + is right.
+function throwBall(power, angle) {
+  const v = V_MIN + V_SPAN * power;
+  const head = Math.max(-0.6, Math.min(0.6, angle * AIM_GAIN));
+  const vh = v * Math.cos(LAUNCH);
+  ball.vx = vh * Math.sin(head);
+  ball.vz = vh * Math.cos(head);
+  ball.vy = v * Math.sin(LAUNCH);
+  ball.spin = (6 + Math.random() * 6) * (Math.random() < 0.5 ? -1 : 1);
+  flight = { t: 0, touched: false, floorAt: null, firstFloor: null, inside: false, settled: 0 };
+  phase = 'flying';
+  throws++;
+  if (throws === 1) document.getElementById('hint').classList.add('gone');
+}
+
+// ── PHYSICS ───────────────────────────────────────────────────────────────────
+function wallR(y) { return BASE_R + (RIM_R - BASE_R) * Math.max(0, Math.min(1, y / RIM_Y)); }
+
+function step(dt) {
+  const b = ball, f = flight, bin = binPos();
+  b.vx += WIND_ACC * wind * dt * (b.y > 0.05 ? 1 : 0);
+  b.vy -= G * dt;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+  b.rot += b.spin * dt;
+  f.t += dt;
+
+  const hx = b.x - bin.x, hz = b.z - bin.z;
+  const hd = Math.hypot(hx, hz) || 1e-6;
+
+  // Rim: a thin ring. Collide with the nearest point on it.
+  {
+    const qx = bin.x + RIM_R * hx / hd, qz = bin.z + RIM_R * hz / hd;
+    const nx = b.x - qx, ny = b.y - RIM_Y, nz = b.z - qz;
+    const dist = Math.hypot(nx, ny, nz);
+    const reach = BALL_R + 0.012;
+    if (dist < reach && dist > 1e-6) {
+      const ux = nx / dist, uy = ny / dist, uz = nz / dist;
+      b.x += ux * (reach - dist); b.y += uy * (reach - dist); b.z += uz * (reach - dist);
+      const vn = b.vx * ux + b.vy * uy + b.vz * uz;
+      if (vn < 0) {
+        const e = 0.42, fr = 0.86;
+        b.vx = (b.vx - vn * ux) * fr - e * vn * ux;
+        b.vy = (b.vy - vn * uy) * fr - e * vn * uy;
+        b.vz = (b.vz - vn * uz) * fr - e * vn * uz;
+        b.spin *= -0.7;
+        if (!f.touched) tick(1);
+        f.touched = true;
+      }
+    }
+  }
+
+  // Walls: below the rim the bin is a tapered cylinder, hit from inside or out.
+  if (b.y < RIM_Y && b.y > 0) {
+    const wr = wallR(b.y);
+    const rx = hx / hd, rz = hz / hd;
+    const vr = b.vx * rx + b.vz * rz;
+    if (hd > wr - 0.002 && hd < wr + BALL_R) {           // outside, touching
+      b.x = bin.x + rx * (wr + BALL_R); b.z = bin.z + rz * (wr + BALL_R);
+      if (vr < 0) { b.vx -= 1.5 * vr * rx; b.vz -= 1.5 * vr * rz; f.touched = true; }
+    } else if (hd <= wr - 0.002 && hd > wr - BALL_R) {   // inside, touching
+      b.x = bin.x + rx * (wr - BALL_R); b.z = bin.z + rz * (wr - BALL_R);
+      if (vr > 0) { b.vx -= 1.5 * vr * rx; b.vz -= 1.5 * vr * rz; }
+    }
+  }
+
+  const nowIn = Math.hypot(b.x - bin.x, b.z - bin.z) < wallR(b.y) && b.y < RIM_Y - BALL_R * 0.5;
+  if (nowIn && !f.inside) { f.inside = true; resolve(true); }
+
+  // Floor (inside the bin, its base).
+  if (b.y < BALL_R) {
+    b.y = BALL_R;
+    if (!f.inside && !f.firstFloor) f.firstFloor = { x: b.x, z: b.z };
+    if (b.vy < 0) b.vy = -b.vy * (f.inside ? 0.15 : 0.32);
+    b.vx *= 0.8; b.vz *= 0.8; b.spin *= 0.7;
+    if (Math.abs(b.vy) < 0.4) b.vy = 0;
+    if (f.floorAt == null) f.floorAt = f.t;
+  }
+
+  if (phase === 'flying' && !f.inside) {
+    const gone = f.floorAt != null && f.t - f.floorAt > 0.45;
+    if (gone || f.t > 4 || b.z > bin.z + 6 || b.z < -0.5) resolve(false);
+  }
+}
+
+// ── SCORING ───────────────────────────────────────────────────────────────────
+let doneTimer = null;
+
+function resolve(made) {
+  if (phase !== 'flying') return;
+  phase = 'done';
+  const bin = binPos();
+  if (made) {
+    streak++;
+    lastMiss = null;
+    if (streak > best[spot]) {
+      best[spot] = streak;
+      try { localStorage.setItem('crumple_best', JSON.stringify(best)); } catch (e) {}
+    }
+    renderScore(true);
+    const sw = !flight.touched;
+    flash(sw ? 'Swish' : 'In', streak === best[spot] && streak > 1 ? 'new best' : (sw ? '' : 'off the rim'), true);
+    tick(sw ? 2 : 3);
+    if (navigator.vibrate) navigator.vibrate(18);
+  } else {
+    const at = flight.firstFloor || { x: ball.x, z: ball.z };
+    lastMiss = at;
+    const dx = at.x - bin.x, dz = at.z - bin.z;
+    let word;
+    if (flight.touched && Math.hypot(dx, dz) < 0.9) word = 'Rimmed out';
+    else if (Math.abs(dx) > Math.abs(dz)) word = dx < 0 ? 'Wide left' : 'Wide right';
+    else word = dz < 0 ? 'Short' : 'Long';
+    const lost = streak;
+    streak = 0;
+    renderScore();
+    flash(word, lost > 1 ? 'streak of ' + lost + ' over' : '', false);
+  }
+  clearTimeout(doneTimer);
+  doneTimer = setTimeout(() => { newWind(); newBall(); }, made ? 1100 : 1000);
+}
+
+let flashTimer = null;
+function flash(word, sub, make) {
+  const el = document.getElementById('flash');
+  el.className = 'hud flash ' + (make ? 'make' : 'miss');
+  el.innerHTML = '';
+  el.append(word);
+  if (sub) { const s = document.createElement('span'); s.className = 'flash-sub'; s.textContent = sub; el.append(s); }
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => el.classList.remove('show'), 850);
+}
+
+// ── SOUND ─────────────────────────────────────────────────────────────────────
+// Tiny synthesized clicks, made on demand. Browsers keep audio locked until a
+// gesture, and the first flick is one, so nothing plays before the player acts.
+let ac = null;
+function tick(kind) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    const f = kind === 1 ? 1500 : kind === 2 ? 220 : 180;
+    o.type = kind === 1 ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.12);
+    g.gain.setValueAtTime(kind === 1 ? 0.05 : 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(ac.destination);
+    o.start(t); o.stop(t + 0.18);
+  } catch (e) {}
+}
+
+// ── DRAWING ───────────────────────────────────────────────────────────────────
+// The crumpled ball is a fixed jagged outline with a few creases, generated once
+// and rotated as it flies.
+const PAPER = (() => {
+  const pts = [], creases = [];
+  const n = 13;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+    const r = 0.86 + rnd() * 0.2;
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, b = a + 1.2 + rnd() * 1.8;
+    const r1 = 0.2 + rnd() * 0.6, r2 = 0.3 + rnd() * 0.6;
+    const mid = [(rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.5];
+    creases.push([[Math.cos(a) * r1, Math.sin(a) * r1], mid, [Math.cos(b) * r2, Math.sin(b) * r2]]);
+  }
+  return { pts, creases };
+})();
+
+function drawPaper(x, y, r, rot) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot); ctx.scale(r, r);
+  ctx.beginPath();
+  PAPER.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  ctx.closePath();
+  const g = ctx.createRadialGradient(-0.35, -0.4, 0.1, 0, 0, 1.1);
+  g.addColorStop(0, C.paper); g.addColorStop(1, C['paper-shade']);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 1.2 / r; ctx.strokeStyle = C['paper-line']; ctx.stroke();
+  ctx.lineWidth = 0.9 / r;
+  ctx.beginPath();
+  PAPER.creases.forEach(c => { ctx.moveTo(c[0][0], c[0][1]); ctx.lineTo(c[1][0], c[1][1]); ctx.lineTo(c[2][0], c[2][1]); });
+  ctx.stroke();
+  ctx.restore();
+}
+
+function ellipseAt(x, y, z, r) {
+  // A horizontal circle of radius r at height y, projected: centre and radii.
+  const c = proj(x, y, z), fr = proj(x, y, z - r), bk = proj(x, y, z + r);
+  return { cx: c.x, cy: (fr.y + bk.y) / 2, rx: r * c.s, ry: Math.max(0.5, (fr.y - bk.y) / 2) };
+}
+
+function drawScene() {
+  // Wall and floor
+  ctx.fillStyle = C.wall; ctx.fillRect(0, 0, W, H);
+  const fg = ctx.createLinearGradient(0, HOR, 0, H);
+  fg.addColorStop(0, C['floor-far']); fg.addColorStop(1, C['floor-near']);
+  ctx.fillStyle = fg; ctx.fillRect(0, HOR, W, H - HOR);
+
+  // Floorboards running away from the thrower, and a line at every metre.
+  ctx.strokeStyle = C['floor-line']; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = -6; x <= 6; x += 0.6) {
+    const a = proj(x, 0, 0.0), b = proj(x, 0, 40);
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  }
+  for (let z = 1; z <= 12; z++) {
+    const p = proj(0, 0, z);
+    ctx.moveTo(0, p.y); ctx.lineTo(W, p.y);
+  }
+  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, HOR + 0.5); ctx.lineTo(W, HOR + 0.5); ctx.stroke();
+
+  const bin = binPos();
+  const b = ball;
+
+  // Last miss: a faint × where it first landed, so the next throw can adjust.
+  if (lastMiss && phase === 'ready') {
+    const m = proj(lastMiss.x, 0, lastMiss.z), k = Math.max(3, 0.06 * m.s);
+    ctx.strokeStyle = C['miss-mark']; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(m.x - k, m.y - k * 0.4); ctx.lineTo(m.x + k, m.y + k * 0.4);
+    ctx.moveTo(m.x + k, m.y - k * 0.4); ctx.lineTo(m.x - k, m.y + k * 0.4);
+    ctx.stroke();
+  }
+
+  // Ball shadow on the floor (the bin covers it when the ball is inside).
+  {
+    const e = ellipseAt(b.x, 0, b.z, BALL_R * Math.max(0.5, 1.1 - b.y * 0.25));
+    ctx.fillStyle = C.shadow;
+    ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Bin shadow
+  {
+    const e = ellipseAt(bin.x + 0.05, 0, bin.z + 0.05, BASE_R * 1.25);
+    ctx.fillStyle = C.shadow;
+    ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const top = ellipseAt(bin.x, RIM_Y, bin.z, RIM_R);
+  const bot = ellipseAt(bin.x, 0, bin.z, BASE_R);
+
+  // Inside of the mouth, and the far half of the rim.
+  ctx.fillStyle = C['bin-inside'];
+  ctx.beginPath(); ctx.ellipse(top.cx, top.cy, top.rx, top.ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = C['bin-rim']; ctx.lineWidth = Math.max(1.5, 0.02 * proj(0, 0, bin.z).s);
+  ctx.beginPath(); ctx.ellipse(top.cx, top.cy, top.rx, top.ry, 0, Math.PI, Math.PI * 2); ctx.stroke();
+
+  const hd = Math.hypot(b.x - bin.x, b.z - bin.z);
+  const behind = b.z > bin.z || (hd < RIM_R && b.y < RIM_Y + BALL_R);
+  if (behind) drawBall();
+
+  // Bin body: the near half, from rim to base.
+  const body = ctx.createLinearGradient(top.cx - top.rx, 0, top.cx + top.rx, 0);
+  body.addColorStop(0, C.bin); body.addColorStop(0.35, C['bin-hi']); body.addColorStop(1, C.bin);
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(top.cx - top.rx, top.cy);
+  ctx.lineTo(bot.cx - bot.rx, bot.cy);
+  ctx.ellipse(bot.cx, bot.cy, bot.rx, bot.ry, 0, Math.PI, 0, true);
+  ctx.lineTo(top.cx + top.rx, top.cy);
+  ctx.ellipse(top.cx, top.cy, top.rx, top.ry, 0, 0, Math.PI, false);
+  ctx.closePath();
+  ctx.fill();
+  // Vertical ribs, for shape
+  ctx.strokeStyle = C['bin-inside']; ctx.globalAlpha = 0.18; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 1; i < 8; i++) {
+    const a = Math.PI * (i / 8);
+    ctx.moveTo(top.cx - Math.cos(a) * top.rx, top.cy + Math.sin(a) * top.ry);
+    ctx.lineTo(bot.cx - Math.cos(a) * bot.rx, bot.cy + Math.sin(a) * bot.ry);
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  // Near half of the rim
+  ctx.strokeStyle = C['bin-rim'];
+  ctx.beginPath(); ctx.ellipse(top.cx, top.cy, top.rx, top.ry, 0, 0, Math.PI); ctx.stroke();
+
+  if (!behind) drawBall();
+
+  // The flick, while dragging
+  if (drag && drag.trail.length > 1) {
+    ctx.strokeStyle = C.wind; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    drag.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.stroke();
+  }
+}
+
+function drawBall() {
+  const b = ball, p = proj(b.x, b.y, b.z);
+  drawPaper(p.x, p.y, BALL_R * p.s, b.rot);
+}
+
+// Wind streaks: drift across the upper half at a speed that follows the wind.
+const STREAKS = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), len: 0.4 + Math.random() * 0.8, sp: 0.6 + Math.random() * 0.8 }));
+function drawWind(dt) {
+  const a = Math.min(1, Math.abs(wind) / 7);
+  if (a === 0) return;
+  const dir = Math.sign(wind);
+  const n = Math.round(STREAKS.length * (0.3 + 0.7 * a));
+  ctx.strokeStyle = C.wind; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const s = STREAKS[i];
+    s.x += dir * dt * s.sp * (0.08 + 0.22 * a);
+    if (s.x > 1.1) { s.x = -0.1; s.y = Math.random(); }
+    if (s.x < -0.1) { s.x = 1.1; s.y = Math.random(); }
+    const x = s.x * W, y = 70 + s.y * (H * 0.55), l = s.len * (14 + 40 * a);
+    ctx.moveTo(x, y); ctx.lineTo(x - dir * l, y);
+  }
+  ctx.stroke();
+}
+
+// ── LOOP ──────────────────────────────────────────────────────────────────────
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (phase === 'flying' || (phase === 'done' && flight)) {
+    const n = Math.ceil(dt / (1 / 240));
+    for (let i = 0; i < n; i++) step(dt / n);
+  }
+  drawScene();
+  drawWind(dt);
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+applyTheme(getTheme());
+resize();
+setSpot(spot);
+requestAnimationFrame(frame);
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+
+</body>
+</html>

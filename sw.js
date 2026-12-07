@@ -8,6 +8,7 @@ const SHELL = [
   '/pomodoro.html',
   '/pomodoro-cast.html',
   '/reactiontest.html',
+  '/crumple.html',
   '/flighttracker.html',
   '/dailytasks.html',
   '/diyprojects.html',
