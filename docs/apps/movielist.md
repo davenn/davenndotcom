@@ -149,7 +149,9 @@ as `movielist_view`.
   watched), switches the filter if the pick would be hidden, then scrolls to and
   highlights the card. A newly added movie gets the same treatment.
 - The poster column is 120px and stretches to the card's full height,
-  cropped with `object-fit: cover`. Below 480px (a portrait phone) the column
-  is 112px and the whole poster shows at 2:3 at its top, with the column's
-  background below it: a card there is far taller than a poster that wide,
-  so filling the column cropped away about half the poster's width.
+  cropped with `object-fit: cover`. Below 480px (a portrait phone) a column
+  beside all the text either cropped the poster hard or left a gap under it,
+  so there the card changes shape: the whole poster (100px, 2:3) sits
+  top-left with the title, tissues and scores beside it, and the vibe, tags
+  and actions run the full width below. `.body` is `display: contents` there,
+  so its children are placed on the card's own grid.
