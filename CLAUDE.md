@@ -33,7 +33,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
 | `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
-| `secretsanta.html` | The family Secret Santa. **Unlisted**, `noindex`, shared by link; name + 4-digit PIN sign-in |
+| `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
@@ -69,7 +69,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
-| Secret Santa (unlisted) | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
+| Secret Santa | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
 | Legal | `privacy.html`, `terms.html` | — | static |
 | Finance | `finance.html` | `fn_vault` | `X-Admin-Secret` (the Stats secret; the vault is also encrypted in the browser with a key derived from it) |
 | Stats | `stats.html`, plus the beacon on every page | `an_hits` `an_daily` `an_salt` `an_api` `an_ai` `an_fixed_costs` `an_cache` | `X-Admin-Secret` to read; beacon open |

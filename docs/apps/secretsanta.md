@@ -1,4 +1,4 @@
-# Secret Santa (unlisted)
+# Secret Santa
 
 The family gift exchange, built to replace Elfster for relatives who found its
 ads and menus hard to use. People sign up with a name and a 4-digit PIN, the
@@ -10,11 +10,10 @@ text, 54px buttons, and a bottom tab bar once signed in.
 **Tables:** `ss_people`, `ss_state`, `ss_msgs`, `ss_push`, `ss_tries`
 **Auth:** name + 4-digit PIN, which hands the device the person's token (`X-SS-Token`)
 
-## Unlisted
+## On the home grid, out of search
 
-Like Gifts it is not on the home grid and carries `noindex, nofollow`; it is
-shared with the family by link. The home view lists everyone's first name,
-which is why it stays out of search.
+It has a card on the home grid, but carries `noindex, nofollow`: the home
+view lists everyone's first name, which is why it stays out of search.
 
 ## Accounts
 
