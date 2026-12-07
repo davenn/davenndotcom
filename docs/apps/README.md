@@ -26,6 +26,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Cali's Movie List | [movielist.md](movielist.md) | added movies, Claude drafting |
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |
+| Secret Santa | [secretsanta.md](secretsanta.md) | sign up, the draw, anonymous chats, notices |
 | Stats (unlisted) | [stats.md](stats.md) | page views, API usage, city lookup |
 | Finance (unlisted) | [finance.md](finance.md) | one encrypted vault |
 

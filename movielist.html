@@ -230,13 +230,30 @@
 
     @media (max-width: 480px) {
         .btn-pick { margin-left: 0; }
-        /* On a portrait phone the card is much taller than a 2:3 poster in a
-           narrow column, so filling the column cropped away half the poster's
-           width. Here the whole poster shows, sized to the column, at the top. */
-        .card { grid-template-columns: 112px 1fr; }
-        .poster { align-items: flex-start; padding-top: 48px; }
-        .poster img { bottom: auto; height: auto; aspect-ratio: 2 / 3; }
-        .body { padding: 13px 12px 14px; }
+        /* On a portrait phone a poster column beside all the text either
+           crops the poster hard or leaves a gap under it. Instead the whole
+           poster sits top-left with the title, tissues and scores beside it,
+           and the vibe, tags and actions run the full width below. The body's
+           children join the card's grid directly (display: contents). */
+        .card {
+            grid-template-columns: 100px 1fr;
+            grid-template-rows: auto auto auto 1fr auto auto auto;
+            padding: 12px 12px 14px;
+        }
+        .poster {
+            grid-column: 1; grid-row: 1 / 5; align-self: start;
+            min-height: 0; aspect-ratio: 2 / 3; border: none; border-radius: 8px; overflow: hidden;
+        }
+        .rank { top: 6px; left: 6px; }
+        .body { display: contents; }
+        .title-row, .tissues, .scores { grid-column: 2; margin-left: 12px; }
+        .title-row { grid-row: 1; padding-top: 1px; }
+        .tissues { grid-row: 2; }
+        .scores { grid-row: 3; flex-direction: column; align-items: flex-start; gap: 5px; }
+        .vibe, .tags, .actions { grid-column: 1 / -1; }
+        .vibe { grid-row: 5; margin-top: 12px; }
+        .tags { grid-row: 6; }
+        .actions { grid-row: 7; }
         .title { font-size: 15.5px; }
         .vibe { font-size: 13.5px; }
         .check { top: 11px; right: 11px; }
@@ -454,7 +471,7 @@
         }
         return '<img src="' + POSTER_BASE + 'w342/' + p + '" ' +
             'srcset="' + POSTER_BASE + 'w185/' + p + ' 185w, ' + POSTER_BASE + 'w342/' + p + ' 342w" ' +
-            'sizes="(max-width: 480px) 112px, 120px" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+            'sizes="(max-width: 480px) 100px, 120px" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
     }
 
     // Added movies may have no scores yet; they sort below every scored one.

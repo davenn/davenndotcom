@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">103 endpoints · 50 tables</p>
+    <p class="counts">110 endpoints · 55 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1819,6 +1819,116 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Secret Santa</h2>
+        <div class="op get" id="get-ss_home" data-search="ss_home get secret santa the front page: whether the names have been drawn, everyone who has">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=ss_home</span>
+                <span class="op-sum">The front page: whether the names have been drawn, everyone who has</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The front page: whether the names have been drawn, everyone who has signed up (names only, in sign-up order), and the organizer's notice.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_interests" data-search="ss_interests post secret santa saves &quot;my current interests and gift ideas&quot;, which their secret santa sees.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_interests</span>
+                <span class="op-sum">Saves &quot;My current interests and gift ideas&quot;, which their Secret Santa sees.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Saves &quot;My current interests and gift ideas&quot;, which their Secret Santa sees.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { text }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_login" data-search="ss_login post secret santa signs a device in. every device of one person shares the same token, so">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_login</span>
+                <span class="op-sum">Signs a device in. Every device of one person shares the same token, so</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs a device in. Every device of one person shares the same token, so signing in on a new phone does not sign out the old one. Wrong PINs are limited by ssTryLimit().</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, pin }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-ss_me" data-search="ss_me get secret santa everything on a person's own page: their name and interests, and once the">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=ss_me</span>
+                <span class="op-sum">Everything on a person's own page: their name and interests, and once the</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Everything on a person's own page: their name and interests, and once the names are drawn, who they buy for (with that person's interests) and both anonymous chats. Their own Secret Santa's name is never sent.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-SS-Token  (&amp;poll=1 for the page's background refresh)</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">poll</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_push" data-search="ss_push post secret santa turns notifications on or off for this person: the organizer's notices">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_push</span>
+                <span class="op-sum">Turns notifications on or off for this person: the organizer's notices</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Turns notifications on or off for this person: the organizer's notices and new chat messages. One device per person; a new one replaces the old. The page gets the public key from cr_push_key.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_send" data-search="ss_send post secret santa sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_send</span>
+                <span class="op-sum">Sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back to their own Secret Santa (&quot;santa&quot;). The other side gets a push if they turned notifications on. Neither message names who is buying.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { to: 'giftee' | 'santa', body }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_signup" data-search="ss_signup post secret santa joins the exchange with a name and a 4-digit pin, and signs this device">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_signup</span>
+                <span class="op-sum">Joins the exchange with a name and a 4-digit PIN, and signs this device</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Joins the exchange with a name and a 4-digit PIN, and signs this device in. Closed once the names are drawn. A name already taken (ignoring case) is refused, since the name is how people log in.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, pin }</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Update Notifications</h2>
         <div class="op get" id="get-resetTestPhone" data-search="resettestphone get update notifications removes the operator's own test phone from the list so sign-up can be tested">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2257,6 +2367,41 @@ FOREIGN KEY (person_id) REFERENCES gf_people(id) ON DELETE CASCADE</code></pre>
 user_id    INT      NOT NULL
 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 KEY idx_user_time (user_id, created_at)</code></pre>
+        <p class="group">Secret Santa</p>
+        <h3>ss_people</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+name       VARCHAR(40)  NOT NULL
+name_key   VARCHAR(40)  NOT NULL UNIQUE
+pin        CHAR(4)      NOT NULL
+token      CHAR(48)     NOT NULL UNIQUE
+is_admin   TINYINT      NOT NULL DEFAULT 0
+interests  TEXT         NULL
+giftee_id  INT          NULL
+created_at DATETIME     DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>ss_state</h3>
+        <pre><code>id         TINYINT  NOT NULL PRIMARY KEY
+drawn_at   DATETIME NULL
+notice     TEXT     NULL
+notice_at  DATETIME NULL</code></pre>
+        <h3>ss_msgs</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+santa_id   INT           NOT NULL
+giftee_id  INT           NOT NULL
+from_santa TINYINT       NOT NULL
+body       VARCHAR(1000) NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+KEY idx_pair (santa_id, giftee_id, id)</code></pre>
+        <h3>ss_push</h3>
+        <pre><code>person_id  INT           NOT NULL PRIMARY KEY
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>ss_tries</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip_time (ip, created_at)</code></pre>
         <p class="group">Update Notifications</p>
         <h3>subscribers</h3>
         <pre><code>id            INT AUTO_INCREMENT PRIMARY KEY
@@ -2335,7 +2480,7 @@ KEY idx_contact (contact_value, created_at)</code></pre>
     </section>
 
     <section class="todo">
-        <p class="note">15 operator endpoints are not listed here.</p>
+        <p class="note">20 operator endpoints are not listed here.</p>
     </section>
 
     <footer>

@@ -58,6 +58,7 @@ const PREFIX_GROUPS = [
   ['cr_', 'Cribbage'],
   ['fn_', 'Finance'],
   ['gf_', 'Gifts'],
+  ['ss_', 'Secret Santa'],
   ['an_', 'Analytics'],
 ];
 
@@ -84,7 +85,7 @@ const EXPLICIT_GROUPS = {
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker',
-  'Reaction Test', 'Movie List', 'Cribbage', 'Finance', 'Gifts', 'Update Notifications', 'Analytics',
+  'Reaction Test', 'Movie List', 'Cribbage', 'Finance', 'Gifts', 'Secret Santa', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
@@ -92,7 +93,7 @@ const TABLE_GROUPS = [
   ['tb_', 'Toolshare'], ['ft_', 'Flight Tracker'], ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'],
   ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
-  ['an_', 'Analytics'],
+  ['ss_', 'Secret Santa'], ['an_', 'Analytics'],
 ];
 
 const EXPLICIT_TABLES = {
@@ -124,6 +125,8 @@ function authFor(body) {
   if (/\bxcRequirePin\(/.test(body)) return 'WildcatsXC team PIN — `X-XC-PIN`';
   if (/\bcrSeat\(/.test(body)) return 'Cribbage seat token — `X-CR-Token`';
   if (/HTTP_X_ADMIN_SECRET/.test(body)) return 'Admin — `X-Admin-Secret`';
+  if (/\bssAdmin\(/.test(body)) return 'Admin — Secret Santa organizer, `X-SS-Token`';
+  if (/\bssMe\(/.test(body)) return 'Secret Santa sign-in — `X-SS-Token`';
   if (/\$_GET\['token'\]/.test(body)) return 'Single-use link token — `?token=`';
   if (/\bauthUser\(/.test(body)) return 'Optional Toolshare account — `X-Auth-Token`';
   return 'None';
