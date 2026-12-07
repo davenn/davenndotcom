@@ -44,6 +44,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `CHANGELOG.md` | **Load-bearing** — edits here text and email subscribers. See Deploy |
 | `.github/workflows/deploy.yml` | Lint, FTP deploy, changelog notification |
 | `.env` | Credentials. Never deployed (excluded in the workflow) |
+| `mannixbros.html`, `mannixbros/`, `.mannixbros-ftp-state.json` | On the server only, not in this repo: the owner's brother's site, deployed into the same `/public_html/` by the `davenn/mannixbros` repo with its own FTP state file. Never create files with these names here, and never change this repo's deploy `state-name` or set `dangerous-clean-slate`, or one deploy can delete the other's files |
 | `uploads/` | Server only, never in git or deployed. `tools/` holds Toolshare's public photos; `diy/` holds DIY Projects' private photos behind a deny-all `.htaccess` the API writes itself |
 
 ## App inventory
