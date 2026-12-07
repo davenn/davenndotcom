@@ -359,6 +359,16 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ml_movies (
     poster     VARCHAR(300) DEFAULT NULL,
     created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
 )");
+// The table was created in the database's default character set, which
+// cannot hold a four-byte emoji, so every drafted emoji was stored as "?".
+// Convert it once; the check is a cheap metadata read on later requests.
+try {
+    $ml_coll = $pdo->query("SELECT TABLE_COLLATION FROM information_schema.TABLES
+                            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ml_movies'")->fetchColumn();
+    if ($ml_coll && strpos($ml_coll, 'utf8mb4') !== 0) {
+        $pdo->exec("ALTER TABLE ml_movies CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    }
+} catch (PDOException $e) {}
 
 // One row per Movie List draft request, kept for a day. Adding a movie is
 // open to anyone and every draft is a paid Claude call, so this caps how many
@@ -5956,6 +5966,73 @@ function mlTmdbPoster(string $title, int $year): ?string {
 }
 
 /**
+ * The poster for a film from English Wikipedia, for when TMDB cannot supply
+ * one (no TMDB_API_KEY, or TMDB has none). Returns an https link to the image
+ * on upload.wikimedia.org, "" when no film article with an image matches, or
+ * null when Wikipedia did not answer, so a later lookup can try again.
+ *
+ * A full-text search for "<title> <year> film" returns candidate articles with
+ * their lead image (pageimages, pilicense=any, since film posters are
+ * non-free) and their short description, which for a film reads like
+ * "2005 film by James McTeigue". The first result whose description says film
+ * and the year wins; failing that, one that says film and whose title starts
+ * with the movie's title.
+ */
+function mlWikiPoster(string $title, int $year): ?string {
+    if ($title === '') return null;
+    $q = [
+        'action' => 'query', 'format' => 'json', 'formatversion' => 2,
+        'generator' => 'search', 'gsrsearch' => trim($title . ' ' . ($year > 1880 ? $year : '') . ' film'),
+        'gsrlimit' => 6, 'gsrnamespace' => 0,
+        'prop' => 'pageimages|description', 'piprop' => 'thumbnail',
+        'pithumbsize' => 500, 'pilicense' => 'any', 'redirects' => 1,
+    ];
+    $ch = curl_init('https://en.wikipedia.org/w/api.php?' . http_build_query($q));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['accept: application/json'],
+        // Wikimedia asks API clients to identify themselves.
+        CURLOPT_USERAGENT      => 'davenn.com-movielist/1.0 (https://davenn.com/movielist.html)',
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 8,
+    ]);
+    $res  = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if (!$res || $code !== 200) return null;
+    $d = json_decode($res, true);
+    if (!is_array($d)) return null;
+    $pages = $d['query']['pages'] ?? [];
+    if (!is_array($pages)) return '';
+    usort($pages, function ($a, $b) { return ($a['index'] ?? 99) <=> ($b['index'] ?? 99); });
+
+    $want = mb_strtolower($title);
+    $byYear = null; $byTitle = null;
+    foreach ($pages as $p) {
+        $img  = (string)($p['thumbnail']['source'] ?? '');
+        $desc = mb_strtolower((string)($p['description'] ?? ''));
+        if (!preg_match('#^https://upload\.wikimedia\.org/[^\s"\'<>]{1,260}$#', $img)) continue;
+        if (strpos($desc, 'film') === false) continue;
+        if ($byYear === null && $year > 1880 && strpos($desc, (string)$year) !== false) $byYear = $img;
+        if ($byTitle === null && strpos(mb_strtolower((string)($p['title'] ?? '')), $want) === 0) $byTitle = $img;
+    }
+    return $byYear ?? $byTitle ?? '';
+}
+
+/**
+ * The poster for an added movie: TMDB's when it has one, else Wikipedia's.
+ * Same contract as the two lookups: a file name or link, "" for none found,
+ * null when neither lookup could run.
+ */
+function mlFindPoster(string $title, int $year): ?string {
+    $tmdb = mlTmdbPoster($title, $year);
+    if ($tmdb !== null && $tmdb !== '') return $tmdb;
+    $wiki = mlWikiPoster($title, $year);
+    if ($wiki !== null && $wiki !== '') return $wiki;
+    return ($tmdb === null && $wiki === null) ? null : '';
+}
+
+/**
  * Ask Claude to draft a list entry from a movie title.
  * Returns ['draft' => array] or ['error' => string].
  *
@@ -6135,8 +6212,9 @@ if ($method === 'POST' && $action === 'ml_draft') {
 // Tomatoes link or a bare slug and keeps only the slug. poster is an https
 // image link, or a bare TMDB file name that the page expands. critics,
 // audience, rt and poster may all be left empty; an empty poster is looked up
-// on TMDB by title and year (mlTmdbPoster), and stored as "" when TMDB has
-// none, or left NULL for ml_poster to retry when the lookup could not run.
+// by title and year on TMDB, then Wikipedia (mlFindPoster), and stored as ""
+// when neither has one, or left NULL for ml_poster to retry when no lookup
+// could run.
 if ($method === 'POST' && $action === 'ml_add') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
 
@@ -6159,7 +6237,7 @@ if ($method === 'POST' && $action === 'ml_add') {
         http_response_code(400); echo json_encode(['error' => 'The poster has to be an https image link, or left empty.']); exit;
     }
     $year = max(0, min(2100, (int)($b['year'] ?? 0)));
-    $found = $poster === '' ? mlTmdbPoster($title, $year) : $poster;
+    $found = $poster === '' ? mlFindPoster($title, $year) : $poster;
 
     $pdo->prepare("INSERT INTO ml_movies (title, year, emoji, tissues, vibe, tags, critics, audience, rt, poster)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -6182,10 +6260,10 @@ if ($method === 'POST' && $action === 'ml_add') {
 }
 
 // POST ?action=ml_poster  {id}
-// Looks up the TMDB poster for an added movie that has never had one looked
+// Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked
 // up (poster NULL), stores it, and returns the movie. The page calls it for
 // such movies after loading the list, which fills in movies added before
-// lookups existed, or while TMDB was unreachable. A movie whose poster is
+// lookups existed, or while neither source answered. A movie whose poster is
 // already set, or already known to have none (""), is returned unchanged, so
 // each movie costs at most one successful lookup however often this is called.
 if ($method === 'POST' && $action === 'ml_poster') {
@@ -6195,7 +6273,7 @@ if ($method === 'POST' && $action === 'ml_poster') {
     $row = $st->fetch();
     if (!$row) { http_response_code(404); echo json_encode(['error' => 'Unknown movie.']); exit; }
     if ($row['poster'] === null) {
-        $found = mlTmdbPoster((string)$row['title'], (int)$row['year']);
+        $found = mlFindPoster((string)$row['title'], (int)$row['year']);
         if ($found !== null) {
             $pdo->prepare("UPDATE ml_movies SET poster = ? WHERE id = ? AND poster IS NULL")->execute([$found, $row['id']]);
             $row['poster'] = $found;

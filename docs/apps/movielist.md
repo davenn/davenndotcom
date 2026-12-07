@@ -78,9 +78,25 @@ visit and one at a time, stopping at the first lookup that still cannot run.
 So movies added before the key was set fill in on the next visit after it is,
 and each movie costs at most one successful lookup.
 
+When TMDB cannot supply a poster (no key on the server, or TMDB has none),
+`mlWikiPoster()` asks English Wikipedia instead: a search for
+`<title> <year> film`, taking the lead image of the first article whose short
+description says "film" and the year (else "film" and a title that starts
+with the movie's). Film posters on Wikipedia are non-free, so the lookup asks
+for any license (`pilicense=any`). The column then holds the full
+`https://upload.wikimedia.org/...` link, which the page uses as is.
+`mlFindPoster()` runs TMDB, then Wikipedia, and stores `NULL` only when
+neither answered.
+
+`ml_movies` was first created in the database's default character set, which
+cannot hold a four-byte emoji, so the first movies added had their emoji
+stored as `?`. `api.php` now converts the table to `utf8mb4` once, and the
+page shows 🎬 for any stored emoji that is plain ASCII. Those early rows keep
+the `?` in the table; their poster covers it once one is found.
+
 The emoji sits under the image. If the image fails, which is normal offline
 because the service worker does not cache cross-origin images, `onerror`
-removes the `<img>` and the emoji shows instead. The footer credits TMDB.
+removes the `<img>` and the emoji shows instead. The footer credits TMDB and Wikipedia.
 
 ## Rotten Tomatoes scores
 

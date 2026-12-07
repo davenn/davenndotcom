@@ -1551,7 +1551,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Saves a movie and returns it in the ml_movies shape. rt takes a full Rotten Tomatoes link or a bare slug and keeps only the slug. poster is an https image link, or a bare TMDB file name that the page expands. critics, audience, rt and poster may all be left empty; an empty poster is looked up on TMDB by title and year (mlTmdbPoster), and stored as &quot;&quot; when TMDB has none, or left NULL for ml_poster to retry when the lookup could not run.</p>
+                <p class="op-desc">Saves a movie and returns it in the ml_movies shape. rt takes a full Rotten Tomatoes link or a bare slug and keeps only the slug. poster is an https image link, or a bare TMDB file name that the page expands. critics, audience, rt and poster may all be left empty; an empty poster is looked up by title and year on TMDB, then Wikipedia (mlFindPoster), and stored as &quot;&quot; when neither has one, or left NULL for ml_poster to retry when no lookup could run.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
@@ -1601,15 +1601,15 @@
                 <p class="op-desc">None</p>
             </div>
         </div>
-        <div class="op post" id="post-ml_poster" data-search="ml_poster post movie list looks up the tmdb poster for an added movie that has never had one looked">
+        <div class="op post" id="post-ml_poster" data-search="ml_poster post movie list looks up the poster (tmdb, then wikipedia) for an added movie that has never had one looked">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ml_poster</span>
-                <span class="op-sum">Looks up the TMDB poster for an added movie that has never had one looked</span>
+                <span class="op-sum">Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Looks up the TMDB poster for an added movie that has never had one looked up (poster NULL), stores it, and returns the movie. The page calls it for such movies after loading the list, which fills in movies added before lookups existed, or while TMDB was unreachable. A movie whose poster is already set, or already known to have none (&quot;&quot;), is returned unchanged, so each movie costs at most one successful lookup however often this is called.</p>
+                <p class="op-desc">Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked up (poster NULL), stores it, and returns the movie. The page calls it for such movies after loading the list, which fills in movies added before lookups existed, or while neither source answered. A movie whose poster is already set, or already known to have none (&quot;&quot;), is returned unchanged, so each movie costs at most one successful lookup however often this is called.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>

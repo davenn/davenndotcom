@@ -313,6 +313,11 @@ against a local env file.
   `ml_poster` for movies added before a key was set). Images are hotlinked
   from `image.tmdb.org`, as the built-ins' are, and the page footer credits
   TMDB as its terms require.
+- **Wikipedia** (`en.wikipedia.org`) — the fallback for Movie List posters
+  when TMDB cannot supply one (no key, or no poster): `mlWikiPoster()`
+  searches for the film article and takes its lead image, hotlinked from
+  `upload.wikimedia.org`. No key; it sends a descriptive User-Agent, as
+  Wikimedia asks. `mlFindPoster()` tries TMDB first, then Wikipedia.
 - **Twilio** — outbound SMS for subscriber notifications; inbound webhook at
   `?action=cp_sms` for Confidence Pool pick submission by text.
 - **ESPN** (`site.api.espn.com`, `cdn.espn.com`) — unofficial, unauthenticated

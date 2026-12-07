@@ -283,7 +283,7 @@
 
     <div class="list" id="list"></div>
 
-    <p class="foot">Scores from Rotten Tomatoes, checked October 2026, and they drift over time.<br>Poster art from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
+    <p class="foot">Scores from Rotten Tomatoes, checked October 2026, and they drift over time.<br>Poster art from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> and <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>.</p>
 </main>
 
 <script>
@@ -390,7 +390,7 @@
     function fromRow(r) {
         return {
             id: 'ml' + r.id, rowId: r.id, added: true,
-            title: r.title, year: r.year, emoji: r.emoji || '🎬', tissues: r.tissues || 3,
+            title: r.title, year: r.year, emoji: /[^\x00-\x7f]/.test(r.emoji || '') ? r.emoji : '🎬', tissues: r.tissues || 3,
             vibe: r.vibe, tags: r.tags || [], critics: r.critics, audience: r.audience,
             rt: r.rt, poster: r.poster
         };
