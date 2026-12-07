@@ -33,6 +33,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
 | `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
+| `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
@@ -68,6 +69,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
+| Secret Santa | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
 | Legal | `privacy.html`, `terms.html` | — | static |
 | Finance | `finance.html` | `fn_vault` | `X-Admin-Secret` (the Stats secret; the vault is also encrypted in the browser with a key derived from it) |
 | Stats | `stats.html`, plus the beacon on every page | `an_hits` `an_daily` `an_salt` `an_api` `an_ai` `an_fixed_costs` `an_cache` | `X-Admin-Secret` to read; beacon open |
@@ -85,7 +87,7 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `cr_` Cribbage (online), `fn_` Finance, `gf_` Gifts, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
@@ -269,7 +271,7 @@ must be made on the host** — pushing will not update it.
 `MAIL_FROM` `MAIL_FROM_NAME` `MAIL_REPLY_TO` `APP_URL` ·
 `TWILIO_ACCOUNT_SID` `TWILIO_AUTH_TOKEN` `TWILIO_FROM_NUMBER` ·
 `ADMIN_SECRET` `BG_READ_TOKEN` `BG_TIMEZONE` · `TEST_PHONE` · `XC_PIN` · `GEOIP_DB` ·
-`TMDB_API_KEY` · `GIFTS_USER_ID`
+`TMDB_API_KEY` · `GIFTS_USER_ID` · `SS_ADMIN_PIN`
 
 `TEST_PHONE` is the one number `?action=resetTestPhone` may delete from
 `subscribers`, in stored form (`+1` and ten digits). The repo is public, so it
@@ -283,6 +285,11 @@ one shared list. Unset, `gfOwner()` uses the only account that has Gifts data,
 which covers the owner's existing list; it must be set if a second account
 ever had a Gifts list, or on a fresh database, or every Gifts call answers
 503.
+
+`SS_ADMIN_PIN` is the organizer's 4-digit Secret Santa PIN. The first
+request after it is set makes the organizer's account (Davenn) with it; it is
+only in the server `.env` because the repo is public. Unset, Secret Santa has
+no organizer, so nobody can draw names or send notices.
 
 `TMDB_API_KEY` is optional: a free TMDB API key (v3 key or v4 read access
 token, either works) used to look up posters for movies added to Cali's Movie
@@ -325,7 +332,8 @@ against a local env file.
   scores and schedule feed for Confidence Pool. It breaks without notice;
   `?action=cp_diag` probes the outbound path from the web host itself.
 - **Web Push services** (Google FCM, Mozilla, Apple, Microsoft) — online
-  Cribbage's turn notifications. `crPushSeat` POSTs encrypted messages
+  Cribbage's turn notifications, and Secret Santa's notices and messages
+  (through the same `crPushSend`). `crPushSeat` POSTs encrypted messages
   straight to the endpoint each browser gave, only on the hosts
   `crPushHostOk` allows. The VAPID key is generated on first use and kept in
   `cr_vapid`, not `.env`, so there is nothing to configure.

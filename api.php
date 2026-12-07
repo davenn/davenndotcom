@@ -500,6 +500,62 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS gf_scan_log (
     KEY idx_user_time (user_id, created_at)
 )");
 
+// Secret Santa: one family exchange. ss_people is everyone who signed up,
+// with the 4-digit PIN kept as typed (the organizer can look it up for anyone
+// who forgets) and the token their devices keep once signed in. giftee_id is
+// who they buy for, empty until the organizer starts the draw.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_people (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(40)  NOT NULL,
+    name_key   VARCHAR(40)  NOT NULL UNIQUE,
+    pin        CHAR(4)      NOT NULL,
+    token      CHAR(48)     NOT NULL UNIQUE,
+    is_admin   TINYINT      NOT NULL DEFAULT 0,
+    interests  TEXT         NULL,
+    giftee_id  INT          NULL,
+    created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
+)");
+
+// One row (id 1): when the names were drawn, and the organizer's latest
+// notice, which every page shows at the top.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_state (
+    id         TINYINT  NOT NULL PRIMARY KEY,
+    drawn_at   DATETIME NULL,
+    notice     TEXT     NULL,
+    notice_at  DATETIME NULL
+)");
+
+// The anonymous chats. Each pair (santa, giftee) has one conversation: it is
+// the santa's "Anonymous questions" chat and the giftee's "From my Secret
+// Santa" chat. from_santa says which side wrote the message.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_msgs (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    santa_id   INT           NOT NULL,
+    giftee_id  INT           NOT NULL,
+    from_santa TINYINT       NOT NULL,
+    body       VARCHAR(1000) NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_pair (santa_id, giftee_id, id)
+)");
+
+// One web push subscription per person, for the organizer's notices and new
+// chat messages. Signed with the site's VAPID key (cr_vapid).
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_push (
+    person_id  INT           NOT NULL PRIMARY KEY,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+)");
+
+// Wrong PINs, one row each, for ssTryLimit(). Pruned after a day.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_tries (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip_time (ip, created_at)
+)");
+
 // Analytics: one row per page view, sent by the beacon at the bottom of every
 // page. No IP and no cookie — vid is a hash of IP + user agent + a salt that is
 // replaced every UTC day, so it counts unique visitors within a day and cannot
@@ -5752,11 +5808,22 @@ function crPushSeat(PDO $pdo, int $gameId, int $seat, array $msg): void {
     $st = $pdo->prepare("SELECT * FROM cr_push WHERE game_id = ? AND seat = ?");
     $st->execute([$gameId, $seat]);
     $sub = $st->fetch();
-    if (!$sub || !crPushHostOk($sub['endpoint'])) return;
+    if (!$sub) return;
+    $code = crPushSend($pdo, $sub, $msg);
+    if ($code === 404 || $code === 410) {
+        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$gameId, $seat]);
+    }
+}
+
+// Send one encrypted message to one subscription (a row with endpoint,
+// p256dh and auth). Returns the push service's HTTP status, or 0 when
+// nothing was sent. Shared by Cribbage and Secret Santa.
+function crPushSend(PDO $pdo, array $sub, array $msg): int {
+    if (!crPushHostOk($sub['endpoint'])) return 0;
     $vapid = crVapid($pdo);
-    if (!$vapid) return;
+    if (!$vapid) return 0;
     $body = crPushEncrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), $sub['p256dh'], $sub['auth']);
-    if ($body === null) return;
+    if ($body === null) return 0;
     $p = parse_url($sub['endpoint']);
     $jwt = crVapidJwt($vapid['pem'], 'https://' . $p['host'], 'https://davenn.com', time());
     $ch = curl_init($sub['endpoint']);
@@ -5771,11 +5838,9 @@ function crPushSeat(PDO $pdo, int $gameId, int $seat, array $msg): void {
         ],
     ]);
     curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    if ($code === 404 || $code === 410) {
-        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$gameId, $seat]);
-    }
+    return $code;
 }
 
 // Does this seat have something to do? (Its move, its discard, or the counts
@@ -6685,6 +6750,327 @@ if ($method === 'POST' && $action === 'gf_scan') {
         'note'     => trim((string)($res['note'] ?? '')),
         'items'    => $items,
     ]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECRET SANTA (unlisted; the family exchange, name + 4-digit PIN)
+// ══════════════════════════════════════════════════════════════
+
+// The admin account (Davenn) is made on first use from SS_ADMIN_PIN in the
+// server .env, so the PIN never sits in this public repo. Unset, there is no
+// admin and the admin endpoints answer 503. The ss_state row is made here too.
+function ssSetup(PDO $pdo): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    $pdo->exec("INSERT IGNORE INTO ss_state (id) VALUES (1)");
+    $pin = (string)($_ENV['SS_ADMIN_PIN'] ?? '');
+    if (!preg_match('/^\d{4}$/', $pin)) return;
+    if ($pdo->query("SELECT COUNT(*) FROM ss_people WHERE is_admin = 1")->fetchColumn()) return;
+    $pdo->prepare("INSERT IGNORE INTO ss_people (name, name_key, pin, token, is_admin) VALUES ('Davenn', 'davenn', ?, ?, 1)")
+        ->execute([$pin, bin2hex(random_bytes(24))]);
+}
+
+function ssState(PDO $pdo): array {
+    ssSetup($pdo);
+    return $pdo->query("SELECT * FROM ss_state WHERE id = 1")->fetch() ?: [];
+}
+
+// A name as shown: trimmed, inner spaces collapsed, at most 40 characters.
+// Its lowercase form is the key, so "mary" and "Mary " are the same person.
+function ssName($s): string {
+    return trim(preg_replace('/\s+/u', ' ', (string)$s));
+}
+function ssKey(string $name): string { return mb_strtolower($name); }
+
+// The signed-in person (X-SS-Token), or 401.
+function ssMe(PDO $pdo): array {
+    ssSetup($pdo);
+    $t = (string)($_SERVER['HTTP_X_SS_TOKEN'] ?? '');
+    if (strlen($t) === 48) {
+        $st = $pdo->prepare("SELECT * FROM ss_people WHERE token = ?");
+        $st->execute([$t]);
+        if ($row = $st->fetch()) return $row;
+    }
+    http_response_code(401); echo json_encode(['error' => 'Please log in again.']); exit;
+}
+function ssAdmin(PDO $pdo): array {
+    $me = ssMe($pdo);
+    if (!(int)$me['is_admin']) { http_response_code(403); echo json_encode(['error' => 'Only the organizer can do that.']); exit; }
+    return $me;
+}
+
+// Wrong PINs: 10 per address in 15 minutes, then a wait. Names are listed on
+// the page, so the PIN is the only secret; this keeps it from being guessed.
+function ssTryLimit(PDO $pdo, bool $failed): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    if ($failed) { $pdo->prepare("INSERT INTO ss_tries (ip) VALUES (?)")->execute([$ip]); return; }
+    $pdo->exec("DELETE FROM ss_tries WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ss_tries WHERE ip = ? AND created_at > NOW() - INTERVAL 15 MINUTE");
+    $st->execute([$ip]);
+    if ((int)$st->fetchColumn() >= 10) {
+        http_response_code(429); echo json_encode(['error' => 'Too many tries. Wait 15 minutes, or ask Davenn for your PIN.']); exit;
+    }
+}
+
+// Push a message to some people (ids), or to everyone when $ids is null.
+// Runs after the answer has gone back where PHP-FPM allows, so a slow push
+// service never holds up the page. Gone subscriptions are deleted.
+function ssPush(PDO $pdo, ?array $ids, string $body, string $tag): void {
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    try {
+        if ($ids === null) $subs = $pdo->query("SELECT * FROM ss_push")->fetchAll();
+        else {
+            $ids = array_values(array_filter(array_map('intval', $ids)));
+            if (!$ids) return;
+            $st = $pdo->prepare("SELECT * FROM ss_push WHERE person_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $st->execute($ids);
+            $subs = $st->fetchAll();
+        }
+        foreach ($subs as $sub) {
+            $code = crPushSend($pdo, $sub, ['title' => 'Secret Santa', 'body' => $body, 'tag' => $tag, 'url' => '/secretsanta.html', 'icon' => '/icons/secretsanta-192.png']);
+            if ($code === 404 || $code === 410) $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([$sub['person_id']]);
+        }
+    } catch (Throwable $e) {}
+}
+
+function ssNotice(array $S): ?array {
+    return $S['notice'] ? ['text' => $S['notice'], 'at' => $S['notice_at']] : null;
+}
+
+function ssMsgs(PDO $pdo, int $santa, int $giftee, bool $iAmSanta): array {
+    $st = $pdo->prepare("SELECT id, from_santa, body, created_at FROM ss_msgs WHERE santa_id = ? AND giftee_id = ? ORDER BY id");
+    $st->execute([$santa, $giftee]);
+    return array_map(fn($m) => [
+        'id' => (int)$m['id'], 'mine' => (bool)$m['from_santa'] === $iAmSanta, 'body' => $m['body'], 'at' => $m['created_at'],
+    ], $st->fetchAll());
+}
+
+// GET ?action=ss_home
+// The front page: whether the names have been drawn, everyone who has
+// signed up (names only, in sign-up order), and the organizer's notice.
+if ($method === 'GET' && $action === 'ss_home') {
+    $S = ssState($pdo);
+    $names = $pdo->query("SELECT name FROM ss_people ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    echo json_encode(['started' => !empty($S['drawn_at']), 'names' => $names, 'notice' => ssNotice($S)]);
+    exit;
+}
+
+// POST ?action=ss_signup  body: { name, pin }
+// Joins the exchange with a name and a 4-digit PIN, and signs this device
+// in. Closed once the names are drawn. A name already taken (ignoring case)
+// is refused, since the name is how people log in.
+if ($method === 'POST' && $action === 'ss_signup') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $S = ssState($pdo);
+    if (!empty($S['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Names have already been drawn, so sign up is closed. Ask Davenn.']); exit; }
+    $name = ssName($b['name'] ?? '');
+    $pin = (string)($b['pin'] ?? '');
+    if ($name === '' || mb_strlen($name) > 40) { http_response_code(400); echo json_encode(['error' => 'Type your name.']); exit; }
+    if (!preg_match('/^\d{4}$/', $pin)) { http_response_code(400); echo json_encode(['error' => 'Your PIN needs to be 4 numbers.']); exit; }
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ss_people WHERE name_key = ?");
+    $st->execute([ssKey($name)]);
+    if ($st->fetchColumn()) { http_response_code(409); echo json_encode(['error' => 'Someone has already signed up as ' . $name . '. If that is you, tap Log in. Otherwise add your last initial.']); exit; }
+    $token = bin2hex(random_bytes(24));
+    $pdo->prepare("INSERT INTO ss_people (name, name_key, pin, token) VALUES (?, ?, ?, ?)")->execute([$name, ssKey($name), $pin, $token]);
+    echo json_encode(['token' => $token]);
+    exit;
+}
+
+// POST ?action=ss_login  body: { name, pin }
+// Signs a device in. Every device of one person shares the same token, so
+// signing in on a new phone does not sign out the old one. Wrong PINs are
+// limited by ssTryLimit().
+if ($method === 'POST' && $action === 'ss_login') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    ssSetup($pdo);
+    ssTryLimit($pdo, false);
+    $st = $pdo->prepare("SELECT token, pin FROM ss_people WHERE name_key = ?");
+    $st->execute([ssKey(ssName($b['name'] ?? ''))]);
+    $row = $st->fetch();
+    if (!$row || !hash_equals($row['pin'], (string)($b['pin'] ?? ''))) {
+        ssTryLimit($pdo, true);
+        http_response_code(401); echo json_encode(['error' => 'That name and PIN do not match. Ask Davenn if you forgot.']); exit;
+    }
+    echo json_encode(['token' => $row['token']]);
+    exit;
+}
+
+// GET ?action=ss_me  header: X-SS-Token  (&poll=1 for the page's background refresh)
+// Everything on a person's own page: their name and interests, and once the
+// names are drawn, who they buy for (with that person's interests) and both
+// anonymous chats. Their own Secret Santa's name is never sent.
+if ($method === 'GET' && $action === 'ss_me') {
+    if (!empty($_GET['poll'])) $an_skip = true;
+    $me = ssMe($pdo);
+    $S = ssState($pdo);
+    $out = [
+        'me' => ['name' => $me['name'], 'interests' => (string)$me['interests'], 'admin' => (bool)$me['is_admin']],
+        'started' => !empty($S['drawn_at']), 'notice' => ssNotice($S),
+        'giftee' => null, 'ask' => [], 'santa' => [], 'has_santa' => false,
+    ];
+    if ($out['started'] && $me['giftee_id']) {
+        $st = $pdo->prepare("SELECT id, name, interests FROM ss_people WHERE id = ?");
+        $st->execute([$me['giftee_id']]);
+        if ($g = $st->fetch()) {
+            $out['giftee'] = ['name' => $g['name'], 'interests' => (string)$g['interests']];
+            $out['ask'] = ssMsgs($pdo, (int)$me['id'], (int)$g['id'], true);
+        }
+    }
+    if ($out['started']) {
+        $st = $pdo->prepare("SELECT id FROM ss_people WHERE giftee_id = ?");
+        $st->execute([$me['id']]);
+        if ($santa = $st->fetchColumn()) {
+            $out['has_santa'] = true;
+            $out['santa'] = ssMsgs($pdo, (int)$santa, (int)$me['id'], false);
+        }
+    }
+    echo json_encode($out);
+    exit;
+}
+
+// POST ?action=ss_interests  body: { text }  header: X-SS-Token
+// Saves "My current interests and gift ideas", which their Secret Santa sees.
+if ($method === 'POST' && $action === 'ss_interests') {
+    $me = ssMe($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['text'] ?? ''));
+    if (mb_strlen($text) > 3000) { http_response_code(400); echo json_encode(['error' => 'That is a bit long. Please shorten it.']); exit; }
+    $pdo->prepare("UPDATE ss_people SET interests = ? WHERE id = ?")->execute([$text, $me['id']]);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_send  body: { to: 'giftee' | 'santa', body }  header: X-SS-Token
+// Sends an anonymous message: to the person they buy for ("giftee"), or back
+// to their own Secret Santa ("santa"). The other side gets a push if they
+// turned notifications on. Neither message names who is buying.
+if ($method === 'POST' && $action === 'ss_send') {
+    $me = ssMe($pdo);
+    $S = ssState($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['body'] ?? ''));
+    if ($text === '' || mb_strlen($text) > 1000) { http_response_code(400); echo json_encode(['error' => 'Type a message first (up to 1000 letters).']); exit; }
+    if (empty($S['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Names have not been drawn yet.']); exit; }
+    if (($b['to'] ?? '') === 'giftee') {
+        if (!$me['giftee_id']) { http_response_code(409); echo json_encode(['error' => 'You do not have a person yet.']); exit; }
+        $pdo->prepare("INSERT INTO ss_msgs (santa_id, giftee_id, from_santa, body) VALUES (?, ?, 1, ?)")->execute([$me['id'], $me['giftee_id'], $text]);
+        echo json_encode(['success' => true]);
+        ssPush($pdo, [(int)$me['giftee_id']], 'Your Secret Santa sent you a message.', 'ss-santa');
+        exit;
+    }
+    $st = $pdo->prepare("SELECT id FROM ss_people WHERE giftee_id = ?");
+    $st->execute([$me['id']]);
+    $santa = (int)$st->fetchColumn();
+    if (!$santa) { http_response_code(409); echo json_encode(['error' => 'Nobody has you yet.']); exit; }
+    $pdo->prepare("INSERT INTO ss_msgs (santa_id, giftee_id, from_santa, body) VALUES (?, ?, 0, ?)")->execute([$santa, $me['id'], $text]);
+    echo json_encode(['success' => true]);
+    ssPush($pdo, [$santa], $me['name'] . ' answered your question.', 'ss-ask');
+    exit;
+}
+
+// POST ?action=ss_push  body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token
+// Turns notifications on or off for this person: the organizer's notices
+// and new chat messages. One device per person; a new one replaces the old.
+// The page gets the public key from cr_push_key.
+if ($method === 'POST' && $action === 'ss_push') {
+    $me = ssMe($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([$me['id']]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        http_response_code(400); echo json_encode(['error' => 'This phone cannot get notifications from this page.']); exit;
+    }
+    $pdo->prepare("REPLACE INTO ss_push (person_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)")->execute([$me['id'], $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// GET ?action=ss_admin  header: X-SS-Token (the organizer's)
+// Everyone's name and PIN, so the organizer can help anyone who forgets,
+// and whether each has notifications on. Never who has whom.
+if ($method === 'GET' && $action === 'ss_admin') {
+    ssAdmin($pdo);
+    $rows = $pdo->query("SELECT p.id, p.name, p.pin, p.is_admin, (s.person_id IS NOT NULL) AS push
+        FROM ss_people p LEFT JOIN ss_push s ON s.person_id = p.id ORDER BY p.name")->fetchAll();
+    echo json_encode(['people' => array_map(fn($r) => [
+        'id' => (int)$r['id'], 'name' => $r['name'], 'pin' => $r['pin'], 'admin' => (bool)$r['is_admin'], 'push' => (bool)$r['push'],
+    ], $rows)]);
+    exit;
+}
+
+// POST ?action=ss_draw  header: X-SS-Token (the organizer's)
+// Starts the Secret Santa: shuffles everyone into one circle and gives each
+// person the next one round it. Nobody gets themselves, and with three or
+// more nobody is paired both ways. Closes sign up and tells everyone with
+// notifications on.
+if ($method === 'POST' && $action === 'ss_draw') {
+    ssAdmin($pdo);
+    $pdo->beginTransaction();
+    $S = $pdo->query("SELECT * FROM ss_state WHERE id = 1 FOR UPDATE")->fetch();
+    if (!empty($S['drawn_at'])) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'Names were already drawn.']); exit; }
+    $ids = array_map('intval', $pdo->query("SELECT id FROM ss_people")->fetchAll(PDO::FETCH_COLUMN));
+    if (count($ids) < 3) { $pdo->rollBack(); http_response_code(400); echo json_encode(['error' => 'At least 3 people need to sign up first.']); exit; }
+    for ($i = count($ids) - 1; $i > 0; $i--) { $j = random_int(0, $i); [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]]; }
+    $up = $pdo->prepare("UPDATE ss_people SET giftee_id = ? WHERE id = ?");
+    foreach ($ids as $i => $id) $up->execute([$ids[($i + 1) % count($ids)], $id]);
+    $pdo->exec("UPDATE ss_state SET drawn_at = NOW() WHERE id = 1");
+    $pdo->commit();
+    echo json_encode(['success' => true, 'count' => count($ids)]);
+    ssPush($pdo, null, 'Names are drawn! Open the page to see who you are buying for.', 'ss-draw');
+    exit;
+}
+
+// POST ?action=ss_undraw  header: X-SS-Token (the organizer's)
+// Undoes the draw so someone late can still sign up: clears everyone's
+// person and every chat message, and reopens sign up. Interests are kept.
+if ($method === 'POST' && $action === 'ss_undraw') {
+    ssAdmin($pdo);
+    $pdo->exec("UPDATE ss_people SET giftee_id = NULL");
+    $pdo->exec("DELETE FROM ss_msgs");
+    $pdo->exec("UPDATE ss_state SET drawn_at = NULL WHERE id = 1");
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_remove  body: { id }  header: X-SS-Token (the organizer's)
+// Takes someone off the list (a duplicate, or someone not coming). Only
+// before the draw, and never the organizer.
+if ($method === 'POST' && $action === 'ss_remove') {
+    ssAdmin($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (!empty(ssState($pdo)['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Undo the draw first.']); exit; }
+    $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([(int)($b['id'] ?? 0)]);
+    $pdo->prepare("DELETE FROM ss_people WHERE id = ? AND is_admin = 0")->execute([(int)($b['id'] ?? 0)]);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_notice  body: { text }  header: X-SS-Token (the organizer's)
+// The notification blast: the text shows at the top of everyone's page
+// until replaced, and goes out as a push to everyone who turned
+// notifications on. Empty text clears the notice without sending anything.
+if ($method === 'POST' && $action === 'ss_notice') {
+    ssAdmin($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['text'] ?? ''));
+    if (mb_strlen($text) > 500) { http_response_code(400); echo json_encode(['error' => 'Keep it under 500 letters.']); exit; }
+    if ($text === '') {
+        $pdo->exec("UPDATE ss_state SET notice = NULL, notice_at = NULL WHERE id = 1");
+        echo json_encode(['success' => true, 'sent' => 0]); exit;
+    }
+    $pdo->prepare("UPDATE ss_state SET notice = ?, notice_at = NOW() WHERE id = 1")->execute([$text]);
+    $sent = (int)$pdo->query("SELECT COUNT(*) FROM ss_push")->fetchColumn();
+    echo json_encode(['success' => true, 'sent' => $sent]);
+    ssPush($pdo, null, $text, 'ss-notice');
     exit;
 }
 

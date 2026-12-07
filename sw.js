@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v112';
+const CACHE = 'davenn-v114';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -21,6 +21,7 @@ const SHELL = [
   '/movielist.html',
   '/finance.html',
   '/gifts.html',
+  '/secretsanta.html',
   '/notify.html',
   // Real file paths only. addAll() rejects as a whole if any single entry
   // fails, which would leave every app above uncached — so never list a
@@ -74,8 +75,9 @@ self.addEventListener('fetch', e => {
   );
 });
 
-// Push notifications (Cribbage's turn notifications, sent by api.php). The
-// payload is { title, body, tag, url }. Nothing is shown while the page it
+// Push notifications (Cribbage's turn notifications and Secret Santa's
+// notices and messages, sent by api.php). The payload is { title, body,
+// tag, url, icon }; icon defaults to Cribbage's. Nothing is shown while the page it
 // belongs to is open on screen: the player can already see it's their turn.
 self.addEventListener('push', e => {
   let d = {};
@@ -88,7 +90,7 @@ self.addEventListener('push', e => {
       body: d.body || '',
       tag: d.tag || undefined,
       renotify: !!d.tag,
-      icon: '/icons/cribbage-192.png',
+      icon: d.icon || '/icons/cribbage-192.png',
       badge: '/icons/cribbage-badge.png',
       data: { url: url.href },
     });
