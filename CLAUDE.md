@@ -45,7 +45,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `CHANGELOG.md` | **Load-bearing** — edits here text and email subscribers. See Deploy |
 | `.github/workflows/deploy.yml` | Lint, FTP deploy, changelog notification |
 | `.env` | Credentials. Never deployed (excluded in the workflow) |
-| `mannixbros.html`, `mannixbros/`, `.mannixbros-ftp-state.json` | On the server only, not in this repo: the owner's brother's site, deployed into the same `/public_html/` by the `davenn/mannixbros` repo with its own FTP state file. Never create files with these names here, and never change this repo's deploy `state-name` or set `dangerous-clean-slate`, or one deploy can delete the other's files |
+| `mannixbros.com/` | On the server only, not in this repo: the document root of mannixbros.com, the owner's brother's site, an addon domain on the same hosting account. It is deployed by the `davenn/mannixbros` repo with its own FTP login, which is locked to that folder. This repo's deploy leaves it alone because it only touches files listed in its own FTP state file: never create a `mannixbros.com/` path here, and never set `dangerous-clean-slate`, which would wipe it. PHP there runs as the same user as `api.php` and could read `.env` |
 | `uploads/` | Server only, never in git or deployed. `tools/` holds Toolshare's public photos; `diy/` holds DIY Projects' private photos behind a deny-all `.htaccess` the API writes itself |
 
 ## App inventory
