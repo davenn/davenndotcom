@@ -2419,6 +2419,10 @@ function bgTzOffsetMinutes(): int {
 // body: { readings: [ { at: ISO8601, mgdl: int, trend: string|null } ] }
 // Idempotent — the poller deliberately re-sends an overlapping window, and
 // replaying it just refreshes rows already stored.
+// A database failure answers 500 with the reason in JSON. Left uncaught, PHP
+// can print the error as a page with a 200 status, which the poller reads as
+// success while nothing is saved; a real error status makes it report the
+// failure instead.
 if ($method === 'POST' && $action === 'bg_ingest') {
     $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
     $given        = $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '';
@@ -2432,34 +2436,42 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         http_response_code(400); echo json_encode(['error' => 'Missing readings array.']); exit;
     }
 
-    $stmt = $pdo->prepare(
-        "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
-    );
-
     $stored = 0; $skipped = 0;
-    foreach ($readings as $r) {
-        if (!is_array($r)) { $skipped++; continue; }
-        $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-        $mgdl = intval($r['mgdl'] ?? 0);
-        // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
-        // anything outside this window is not a plausible reading.
-        if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
-        // Share can deliver one reading twice, seconds apart. Snapping to the
-        // 5-minute grid the sensor samples on lets the unique key collapse them,
-        // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
-        // The unsnapped time is kept too — flooring it made fresh readings look
-        // up to 5 minutes old, so a refresh appeared to do nothing.
-        $observed = gmdate('Y-m-d H:i:s', $ts);
-        $ts = intdiv($ts, 300) * 300;
-        $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
-        $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
-        $stored++;
-    }
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
+        );
 
-    // The poller sizes its next window from this, so a restart or an outage
-    // asks Dexcom for exactly the gap rather than a fixed guess.
-    $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+        foreach ($readings as $r) {
+            if (!is_array($r)) { $skipped++; continue; }
+            $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
+            $mgdl = intval($r['mgdl'] ?? 0);
+            // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
+            // anything outside this window is not a plausible reading.
+            if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
+            // Share can deliver one reading twice, seconds apart. Snapping to the
+            // 5-minute grid the sensor samples on lets the unique key collapse them,
+            // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
+            // The unsnapped time is kept too — flooring it made fresh readings look
+            // up to 5 minutes old, so a refresh appeared to do nothing.
+            $observed = gmdate('Y-m-d H:i:s', $ts);
+            $ts = intdiv($ts, 300) * 300;
+            $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
+            $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
+            $stored++;
+        }
+
+        // The poller sizes its next window from this, so a restart or an outage
+        // asks Dexcom for exactly the gap rather than a fixed guess.
+        $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error'  => 'Could not store readings: ' . $e->getMessage(),
+            'stored' => $stored,
+        ]); exit;
+    }
 
     echo json_encode([
         'success'       => true,
