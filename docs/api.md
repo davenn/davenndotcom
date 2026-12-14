@@ -1163,7 +1163,7 @@ and whether each has notifications on. Never who has whom.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:7012`](../api.php#L7012)
+- **Source:** [`api.php:7020`](../api.php#L7020)
 
 ### POST `?action=ss_draw`
 
@@ -1174,7 +1174,7 @@ notifications on.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:7027`](../api.php#L7027)
+- **Source:** [`api.php:7035`](../api.php#L7035)
 
 ### GET `?action=ss_home`
 
@@ -1182,7 +1182,7 @@ The front page: whether the names have been drawn, everyone who has
 signed up (names only, in sign-up order), and the organizer's notice.
 
 - **Auth:** None
-- **Source:** [`api.php:6866`](../api.php#L6866)
+- **Source:** [`api.php:6874`](../api.php#L6874)
 
 ### POST `?action=ss_interests`
 
@@ -1190,7 +1190,7 @@ Saves "My current interests and gift ideas", which their Secret Santa sees.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { text }  header: X-SS-Token
-- **Source:** [`api.php:6948`](../api.php#L6948)
+- **Source:** [`api.php:6956`](../api.php#L6956)
 
 ### POST `?action=ss_login`
 
@@ -1200,7 +1200,7 @@ limited by ssTryLimit().
 
 - **Auth:** None
 - **Takes:** body: { name, pin }
-- **Source:** [`api.php:6898`](../api.php#L6898)
+- **Source:** [`api.php:6906`](../api.php#L6906)
 
 ### GET `?action=ss_me`
 
@@ -1211,7 +1211,7 @@ anonymous chats. Their own Secret Santa's name is never sent.
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** header: X-SS-Token  (&poll=1 for the page's background refresh)
 - **Query parameters:** `poll`
-- **Source:** [`api.php:6917`](../api.php#L6917)
+- **Source:** [`api.php:6925`](../api.php#L6925)
 
 ### POST `?action=ss_notice`
 
@@ -1221,7 +1221,7 @@ notifications on. Empty text clears the notice without sending anything.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** body: { text }  header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:7073`](../api.php#L7073)
+- **Source:** [`api.php:7081`](../api.php#L7081)
 
 ### POST `?action=ss_push`
 
@@ -1231,7 +1231,7 @@ The page gets the public key from cr_push_key.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token
-- **Source:** [`api.php:6990`](../api.php#L6990)
+- **Source:** [`api.php:6998`](../api.php#L6998)
 
 ### POST `?action=ss_remove`
 
@@ -1240,7 +1240,7 @@ before the draw, and never the organizer.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** body: { id }  header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:7059`](../api.php#L7059)
+- **Source:** [`api.php:7067`](../api.php#L7067)
 
 ### POST `?action=ss_send`
 
@@ -1250,7 +1250,7 @@ turned notifications on. Neither message names who is buying.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { to: 'giftee' \| 'santa', body }  header: X-SS-Token
-- **Source:** [`api.php:6962`](../api.php#L6962)
+- **Source:** [`api.php:6970`](../api.php#L6970)
 
 ### POST `?action=ss_signup`
 
@@ -1260,7 +1260,7 @@ is refused, since the name is how people log in.
 
 - **Auth:** None
 - **Takes:** body: { name, pin }
-- **Source:** [`api.php:6877`](../api.php#L6877)
+- **Source:** [`api.php:6885`](../api.php#L6885)
 
 ### POST `?action=ss_undraw`
 
@@ -1269,7 +1269,7 @@ person and every chat message, and reopens sign up. Interests are kept.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:7047`](../api.php#L7047)
+- **Source:** [`api.php:7055`](../api.php#L7055)
 
 ## Update Notifications
 
@@ -1349,7 +1349,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:7561`](../api.php#L7561)
+- **Source:** [`api.php:7569`](../api.php#L7569)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1358,7 +1358,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:7538`](../api.php#L7538)
+- **Source:** [`api.php:7546`](../api.php#L7546)
 
 ### POST `?action=an_hit`
 
@@ -1370,7 +1370,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:7391`](../api.php#L7391)
+- **Source:** [`api.php:7399`](../api.php#L7399)
 
 ### GET `?action=an_stats`
 
@@ -1384,7 +1384,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:7440`](../api.php#L7440)
+- **Source:** [`api.php:7448`](../api.php#L7448)
 
 ## Schema
 

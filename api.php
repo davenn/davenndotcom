@@ -6769,9 +6769,14 @@ if ($method === 'POST' && $action === 'gf_scan') {
 // SECRET SANTA (unlisted; the family exchange, name + 4-digit PIN)
 // ══════════════════════════════════════════════════════════════
 
-// The admin account (Davenn) is made on first use from SS_ADMIN_PIN in the
-// server .env, so the PIN never sits in this public repo. Unset, there is no
-// admin and the admin endpoints answer 503. The ss_state row is made here too.
+// The organizer's account (Davenn) is made on first use from SS_ADMIN_PIN in
+// the server .env, so the PIN never sits in this public repo. Unset, there is
+// no organizer and the admin endpoints answer 403. The ss_state row is made
+// here too.
+// If someone already signed up as "davenn" before the organizer existed (the
+// owner signing up before SS_ADMIN_PIN was set), that row becomes the
+// organizer: its PIN is set to SS_ADMIN_PIN and its token replaced, so only
+// someone who knows the .env PIN can use it from then on. Its interests stay.
 function ssSetup(PDO $pdo): void {
     static $done = false;
     if ($done) return;
@@ -6780,6 +6785,9 @@ function ssSetup(PDO $pdo): void {
     $pin = (string)($_ENV['SS_ADMIN_PIN'] ?? '');
     if (!preg_match('/^\d{4}$/', $pin)) return;
     if ($pdo->query("SELECT COUNT(*) FROM ss_people WHERE is_admin = 1")->fetchColumn()) return;
+    $st = $pdo->prepare("UPDATE ss_people SET is_admin = 1, pin = ?, token = ? WHERE name_key = 'davenn'");
+    $st->execute([$pin, bin2hex(random_bytes(24))]);
+    if ($st->rowCount()) return;
     $pdo->prepare("INSERT IGNORE INTO ss_people (name, name_key, pin, token, is_admin) VALUES ('Davenn', 'davenn', ?, ?, 1)")
         ->execute([$pin, bin2hex(random_bytes(24))]);
 }
