@@ -6781,6 +6781,15 @@ function ssSetup(PDO $pdo): void {
     static $done = false;
     if ($done) return;
     $done = true;
+    // The tables were made in the database's default character set, which
+    // cannot hold a four-byte emoji, so an emoji in a chat, a notice or the
+    // interests box was stored as "?". Convert each once, as ml_movies was;
+    // on later requests this is one cheap metadata read.
+    try {
+        $old = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME IN ('ss_people', 'ss_state', 'ss_msgs') AND TABLE_COLLATION NOT LIKE 'utf8mb4%'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($old as $t) $pdo->exec("ALTER TABLE `$t` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    } catch (PDOException $e) {}
     $pdo->exec("INSERT IGNORE INTO ss_state (id) VALUES (1)");
     $pin = (string)($_ENV['SS_ADMIN_PIN'] ?? '');
     if (!preg_match('/^\d{4}$/', $pin)) return;

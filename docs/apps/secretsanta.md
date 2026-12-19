@@ -57,3 +57,12 @@ messages and the draw push too. On an iPhone, push only works once the page
 is added to the Home Screen, so the Me tab says so and shows the steps.
 Nothing here sends SMS or email: the family's numbers are not collected, and
 the site's SMS campaign covers only `notify.html` subscribers.
+
+## Emoji
+
+The chat boxes have a smiley button that opens a tray of emoji (holiday ones
+first), for anyone who does not know their phone's emoji keyboard; a tap adds
+one where the cursor is. A message of only one to three emoji shows large.
+The `ss_` tables were first made in the database's default character set,
+which turned every emoji into "?", so `ssSetup()` converts `ss_people`,
+`ss_state` and `ss_msgs` to utf8mb4 once, as `ml_movies` was.
