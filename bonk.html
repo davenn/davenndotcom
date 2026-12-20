@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Bonk Arena — davenn.com</title>
 <meta name="description" content="A very serious battle game for very silly creatures. Up to eight phones, one room code, ninety seconds of bonking.">
 <link rel="manifest" href="/manifest-bonk.json">
@@ -61,7 +61,12 @@
   --mono: 'DM Mono', ui-monospace, monospace;
 }
 
-html, body { height: 100%; }
+html, body { height: 100%; touch-action: manipulation; }
+/* In a room nothing on the page pans or zooms: iOS Safari ignores
+   user-scalable=no, so this and the touch handlers in the script stop it. */
+.console:not(.at-home) { touch-action: none; }
+.console:not(.at-home), .console:not(.at-home) * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.console:not(.at-home) .results { touch-action: pan-y; }
 body {
   background: var(--page); color: var(--text-primary);
   font-family: var(--mono); overflow: hidden;
@@ -1139,6 +1144,25 @@ function press(k, on) {
 }
 bindBtn($('btnA'), 'a');
 bindBtn($('btnB'), 'b');
+
+// iOS Safari zooms on a quick double tap and on a pinch even with
+// user-scalable=no. While in a room: swallow the touches on the controls
+// (they work from pointer events, which still fire), Safari's pinch
+// events, any drag outside the results list, and a second tap within
+// 350 ms anywhere but the buttons that act on click.
+const inRoom = () => !$('console').classList.contains('at-home');
+for (const el of [dz, $('ab')]) el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1 || (inRoom() && !e.target.closest('.results'))) e.preventDefault();
+}, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (inRoom() && now - lastTouchEnd < 350 && !e.target.closest('[data-act], .pill, .icon-btn, a, input')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('dblclick', e => { if (inRoom()) e.preventDefault(); });
 
 const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
 document.addEventListener('keydown', e => {
