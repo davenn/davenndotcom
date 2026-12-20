@@ -23,6 +23,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Crumple | [crumple.md](crumple.md) | none |
 | Pomodoro | [pomodoro.md](pomodoro.md) | none |
 | Cribbage | [cribbage.md](cribbage.md) | none |
+| Bonk Arena | [bonk.md](bonk.md) | rooms and the phone-to-phone handshake; the game runs on the host's phone |
 | Cali's Movie List | [movielist.md](movielist.md) | added movies, Claude drafting |
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |

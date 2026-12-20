@@ -435,6 +435,62 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS cr_vapid (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
+// Bonk Arena rooms, one row per room. A room is one phone hosting a battle
+// for up to eight phones. The game itself runs on the host's phone and goes
+// straight from phone to phone (WebRTC), so the server only introduces the
+// phones to each other and, for a phone that cannot connect directly, relays:
+// snap is the host's latest game snapshot, which such a phone reads instead.
+// next_pid numbers the players, so a pid is never reused within a room. Rooms
+// untouched for a day are deleted when a new one is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_rooms (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(4)    NOT NULL UNIQUE,
+    snap       MEDIUMTEXT DEFAULT NULL,
+    next_pid   INT        NOT NULL DEFAULT 1,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per phone in a Bonk Arena room; pid 0 is the host. tok is the
+// SHA-256 of the random token the phone sends as X-BK-Token: there are no
+// accounts. input is the phone's latest controller state, and relay_at when
+// it last sent one through the server, for phones that could not connect
+// directly; the host reads both from bk_host.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_players (
+    room_id    INT          NOT NULL,
+    pid        INT          NOT NULL,
+    tok        CHAR(64)     NOT NULL,
+    name       VARCHAR(16)  NOT NULL DEFAULT '',
+    critter    TINYINT      NOT NULL DEFAULT 0,
+    input      VARCHAR(255) NOT NULL DEFAULT '',
+    relay_at   DATETIME     DEFAULT NULL,
+    created_at DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (room_id, pid),
+    UNIQUE KEY uq_tok (tok)
+)");
+
+// The connection handshake between two phones of a Bonk Arena room: each
+// row is one WebRTC offer or answer, addressed to a pid. Kept ten minutes.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    room_id    INT        NOT NULL,
+    to_pid     INT        NOT NULL,
+    from_pid   INT        NOT NULL,
+    body       MEDIUMTEXT NOT NULL,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_to (room_id, to_pid, id)
+)");
+
+// One row per attempt to make or join a Bonk Arena room, kept for a day, so
+// one address cannot mint rooms or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
+)");
+
 // Which Movie List films Cali has watched, one row each, and how many tissues
 // each took (0 = not rated yet). movie_id is the page's id: a built-in's short
 // id ('dps') or 'ml' + an ml_movies id. There is one list, shared by every
@@ -7100,6 +7156,198 @@ if ($method === 'POST' && $action === 'ss_notice') {
     $sent = (int)$pdo->query("SELECT COUNT(*) FROM ss_push")->fetchColumn();
     echo json_encode(['success' => true, 'sent' => $sent]);
     ssPush($pdo, null, $text, 'ss-notice');
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// BONK ARENA (real-time battle for up to eight phones)
+// ══════════════════════════════════════════════════════════════
+
+// The game runs on the host's phone. The other phones connect to it directly
+// with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
+// once connected, so these endpoints are only the introductions (bk_new,
+// bk_join, and offers and answers through bk_send / bk_poll / bk_host) and a
+// slow fallback: a phone that cannot connect directly sends its controls with
+// bk_relay a few times a second and gets back the host's latest snapshot,
+// which the host writes through bk_host. No STUN or TURN server is used, so
+// no third party learns anyone's address; a direct connection only forms
+// between phones that can reach each other on their own network.
+
+function bkName($s): string {
+    $n = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 12);
+    return $n === '' ? 'Goober' : $n;
+}
+
+// The phone the X-BK-Token header names, with its room's code, or answer 401.
+function bkMe(PDO $pdo): array {
+    $st = $pdo->prepare("SELECT p.*, r.code FROM bk_players p JOIN bk_rooms r ON r.id = p.room_id WHERE p.tok = ?");
+    $st->execute([hash('sha256', (string)($_SERVER['HTTP_X_BK_TOKEN'] ?? ''))]);
+    $me = $st->fetch();
+    if (!$me) { http_response_code(401); echo json_encode(['error' => 'That room has closed.']); exit; }
+    return $me;
+}
+
+// Caps making and joining rooms per address per hour. A family on one
+// hotspot shares an address, so the caps are generous.
+function bkLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM bk_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM bk_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) {
+        http_response_code(429); echo json_encode(['error' => 'Too many rooms from here this hour. Try again later.']); exit;
+    }
+    $pdo->prepare("INSERT INTO bk_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+
+// Adds a phone to a room as the next pid and answers its token.
+function bkAddPlayer(PDO $pdo, int $roomId, int $pid, array $b): string {
+    $token = bin2hex(random_bytes(16));
+    $pdo->prepare("INSERT INTO bk_players (room_id, pid, tok, name, critter) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$roomId, $pid, hash('sha256', $token), bkName($b['name'] ?? ''), max(0, min(5, (int)($b['critter'] ?? 0)))]);
+    return $token;
+}
+
+// POST ?action=bk_new  body: { name, critter }
+// Opens a room with this phone as its host (pid 0). Answers the four-letter
+// code the others type to join, and the token this phone sends as
+// X-BK-Token from then on. Capped at 30 rooms per address per hour.
+if ($method === 'POST' && $action === 'bk_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    bkLimit($pdo, 'new', 30);
+    $pdo->exec("DELETE FROM bk_rooms WHERE updated_at < NOW() - INTERVAL 1 DAY");
+    $pdo->exec("DELETE FROM bk_players WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
+    $pdo->exec("DELETE FROM bk_msgs WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
+    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ';  // letters only, no I, L or O
+    for ($try = 0; ; $try++) {
+        $code = '';
+        for ($i = 0; $i < 4; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        try {
+            $pdo->prepare("INSERT INTO bk_rooms (code) VALUES (?)")->execute([$code]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 6) throw $e;                 // a duplicate code, seven times running
+        }
+    }
+    $token = bkAddPlayer($pdo, (int)$pdo->lastInsertId(), 0, $b);
+    echo json_encode(['code' => $code, 'pid' => 0, 'token' => $token]);
+    exit;
+}
+
+// POST ?action=bk_join  body: { code, name, critter }
+// Joins a room from its code, as the next pid. Answers the pid and a token
+// for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
+// A room with eight phones answers 409. Capped at 60 tries per address per
+// hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'bk_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    bkLimit($pdo, 'join', 60);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM bk_rooms WHERE code = ? FOR UPDATE");
+    $st->execute([strtoupper(preg_replace('/[^A-Za-z]/', '', (string)($b['code'] ?? '')))]);
+    $room = $st->fetch();
+    if (!$room) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No room with that code.']); exit; }
+    $n = $pdo->prepare("SELECT COUNT(*) FROM bk_players WHERE room_id = ?");
+    $n->execute([$room['id']]);
+    if ((int)$n->fetchColumn() >= 8) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
+    $pid = (int)$room['next_pid'];
+    $pdo->prepare("UPDATE bk_rooms SET next_pid = next_pid + 1 WHERE id = ?")->execute([$room['id']]);
+    $token = bkAddPlayer($pdo, (int)$room['id'], $pid, $b);
+    $pdo->commit();
+    echo json_encode(['code' => $room['code'], 'pid' => $pid, 'token' => $token]);
+    exit;
+}
+
+// POST ?action=bk_send  body: { to, body }  header: X-BK-Token
+// Leaves one handshake message (a WebRTC offer or answer, as JSON text) for
+// another phone in the same room, which picks it up with bk_poll or bk_host.
+// At most 30 a minute per phone; messages are kept ten minutes.
+if ($method === 'POST' && $action === 'bk_send') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    $body = (string)($b['body'] ?? '');
+    if ($body === '' || strlen($body) > 20000) { http_response_code(400); echo json_encode(['error' => 'Bad message.']); exit; }
+    $pdo->exec("DELETE FROM bk_msgs WHERE created_at < NOW() - INTERVAL 10 MINUTE");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM bk_msgs WHERE room_id = ? AND from_pid = ? AND created_at > NOW() - INTERVAL 1 MINUTE");
+    $st->execute([$me['room_id'], $me['pid']]);
+    if ((int)$st->fetchColumn() >= 30) { http_response_code(429); echo json_encode(['error' => 'Slow down.']); exit; }
+    $pdo->prepare("INSERT INTO bk_msgs (room_id, to_pid, from_pid, body) VALUES (?, ?, ?, ?)")
+        ->execute([$me['room_id'], (int)($b['to'] ?? 0), $me['pid'], $body]);
+    echo json_encode(['ok' => true]);
+    exit;
+}
+
+// GET ?action=bk_poll&after=N  header: X-BK-Token
+// Handshake messages for this phone with an id above N. A joining phone polls
+// this until the host answers its offer, then stops. An empty poll is left
+// out of the an_api request counts.
+if ($method === 'GET' && $action === 'bk_poll') {
+    $me = bkMe($pdo);
+    $st = $pdo->prepare("SELECT id, from_pid AS `from`, body FROM bk_msgs WHERE room_id = ? AND to_pid = ? AND id > ? ORDER BY id LIMIT 20");
+    $st->execute([$me['room_id'], $me['pid'], (int)($_GET['after'] ?? 0)]);
+    $msgs = $st->fetchAll();
+    if (!$msgs) $an_skip = true;
+    echo json_encode(['msgs' => $msgs]);
+    exit;
+}
+
+// POST ?action=bk_host  body: { after, snap? }  header: X-BK-Token (host only)
+// The host's heartbeat, every second, or four times a second while any phone
+// is relayed. Stores snap, the latest game snapshot, for relayed phones to
+// read, and answers the handshake messages for the host above `after` and
+// every phone in the room: pid, name, critter, its latest controls, and
+// whether it is relayed (sent controls through bk_relay in the last ten
+// seconds). Beats with no messages are left out of the an_api counts.
+if ($method === 'POST' && $action === 'bk_host') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    if ((int)$me['pid'] !== 0) { http_response_code(403); echo json_encode(['error' => 'Only the host does that.']); exit; }
+    if (isset($b['snap']) && is_string($b['snap']) && strlen($b['snap']) <= 30000) {
+        $pdo->prepare("UPDATE bk_rooms SET snap = ? WHERE id = ?")->execute([$b['snap'], $me['room_id']]);
+    } else {
+        $pdo->prepare("UPDATE bk_rooms SET updated_at = NOW() WHERE id = ?")->execute([$me['room_id']]);
+    }
+    $st = $pdo->prepare("SELECT id, from_pid AS `from`, body FROM bk_msgs WHERE room_id = ? AND to_pid = 0 AND id > ? ORDER BY id LIMIT 20");
+    $st->execute([$me['room_id'], (int)($b['after'] ?? 0)]);
+    $msgs = $st->fetchAll();
+    $st = $pdo->prepare("SELECT pid, name, critter, input, (relay_at > NOW() - INTERVAL 10 SECOND) AS relay FROM bk_players WHERE room_id = ? ORDER BY pid");
+    $st->execute([$me['room_id']]);
+    $players = array_map(fn($p) => [
+        'pid' => (int)$p['pid'], 'name' => $p['name'], 'critter' => (int)$p['critter'],
+        'input' => $p['input'], 'relay' => (bool)$p['relay'],
+    ], $st->fetchAll());
+    if (!$msgs) $an_skip = true;
+    echo json_encode(['msgs' => $msgs, 'players' => $players]);
+    exit;
+}
+
+// POST ?action=bk_relay  body: { input }  header: X-BK-Token
+// For a phone that could not connect to the host directly: stores its
+// controls (a short JSON string) and answers the host's latest snapshot.
+// Sent a few times a second, so it is left out of the an_api counts.
+if ($method === 'POST' && $action === 'bk_relay') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    $an_skip = true;
+    $pdo->prepare("UPDATE bk_players SET input = ?, relay_at = NOW() WHERE room_id = ? AND pid = ?")
+        ->execute([substr((string)($b['input'] ?? ''), 0, 255), $me['room_id'], $me['pid']]);
+    $st = $pdo->prepare("SELECT snap FROM bk_rooms WHERE id = ?");
+    $st->execute([$me['room_id']]);
+    echo json_encode(['snap' => $st->fetchColumn() ?: null]);
+    exit;
+}
+
+// POST ?action=bk_leave  header: X-BK-Token
+// Leaves the room. When the host leaves, the room closes for everyone.
+if ($method === 'POST' && $action === 'bk_leave') {
+    $me = bkMe($pdo);
+    if ((int)$me['pid'] === 0) {
+        foreach (['bk_msgs', 'bk_players'] as $t) $pdo->prepare("DELETE FROM $t WHERE room_id = ?")->execute([$me['room_id']]);
+        $pdo->prepare("DELETE FROM bk_rooms WHERE id = ?")->execute([$me['room_id']]);
+    } else {
+        $pdo->prepare("DELETE FROM bk_players WHERE room_id = ? AND pid = ?")->execute([$me['room_id'], $me['pid']]);
+    }
+    echo json_encode(['ok' => true]);
     exit;
 }
 
