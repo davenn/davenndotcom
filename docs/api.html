@@ -867,7 +867,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current.</p>
+                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current. When the newest stored reading is over 10 minutes old, it first pulls what the poller holds (bgPullFromPoller), so an open page heals a failed push.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
                 <h4>Takes</h4>

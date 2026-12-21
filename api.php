@@ -2512,6 +2512,98 @@ function bgTzOffsetMinutes(): int {
     }
 }
 
+// Stores readings in the shape the poller sends them, { at, mgdl, trend }, for
+// both bg_ingest (the poller pushing) and bgPullFromPoller (this side pulling).
+// Throws on a database failure; callers decide how to report it.
+function bgStoreReadings(PDO $pdo, array $readings): array {
+    $stored = 0; $skipped = 0;
+    $stmt = $pdo->prepare(
+        "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
+    );
+
+    foreach ($readings as $r) {
+        if (!is_array($r)) { $skipped++; continue; }
+        $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
+        $mgdl = intval($r['mgdl'] ?? 0);
+        // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
+        // anything outside this window is not a plausible reading.
+        if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
+        // Share can deliver one reading twice, seconds apart. Snapping to the
+        // 5-minute grid the sensor samples on lets the unique key collapse them,
+        // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
+        // The unsnapped time is kept too — flooring it made fresh readings look
+        // up to 5 minutes old, so a refresh appeared to do nothing.
+        $observed = gmdate('Y-m-d H:i:s', $ts);
+        $ts = intdiv($ts, 300) * 300;
+        $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
+        $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
+        $stored++;
+    }
+    return ['stored' => $stored, 'skipped' => $skipped];
+}
+
+// The poller pushes readings to bg_ingest, but twice (Dec 8 and Dec 20, 2026)
+// this host answered those pushes with a bot-check page instead of running
+// api.php, so nothing was saved for most of a day. Calls from here out to the
+// poller kept working throughout, so the store also fetches what it is
+// missing: GET <poller>/readings?since=<newest stored> returns what the poller
+// has read from Dexcom since. The poller answers from memory, so a pull never
+// adds a request to Dexcom. Best-effort — any failure leaves the store as it
+// was — and at most once a minute unless $force.
+function bgPullFromPoller(PDO $pdo, int $timeout, bool $force = false): ?array {
+    $poll_url = $_ENV['BG_POLL_URL']  ?? '';
+    $secret   = $_ENV['ADMIN_SECRET'] ?? '';
+    $base     = strtok($poll_url, '?');
+    if (!$secret || !is_string($base) || !preg_match('#^https?://.+/poll/?$#', $base)) return null;
+    $url = preg_replace('#/poll/?$#', '/readings', $base);
+
+    $stamp = sys_get_temp_dir() . '/bg_pull_last';
+    $last  = is_readable($stamp) ? (int)file_get_contents($stamp) : 0;
+    if (!$force && time() - $last < 60) return null;
+    @file_put_contents($stamp, (string)time());
+
+    try {
+        $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return null;
+    }
+    if ($latest) $url .= '?since=' . rawurlencode(gmdate('c', strtotime($latest . ' UTC')));
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['X-Admin-Secret: ' . $secret],
+        CURLOPT_CONNECTTIMEOUT => min($timeout, 5),
+        CURLOPT_TIMEOUT        => $timeout,
+    ]);
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $data = is_string($body) ? json_decode($body, true) : null;
+    if ($code !== 200 || !is_array($data['readings'] ?? null)) {
+        return ['pulled' => false, 'status' => $code];
+    }
+    try {
+        return ['pulled' => true] + bgStoreReadings($pdo, $data['readings']);
+    } catch (Throwable $e) {
+        return ['pulled' => false, 'error' => 'Could not store readings.'];
+    }
+}
+
+// A reading lands every 5 minutes and the poller pushes it within half a
+// minute, so the newest stored row (snapped to the 5-minute grid) is never more
+// than about 8 minutes old while pushes work. Past 10, pull; otherwise don't.
+function bgPullIfStale(PDO $pdo): void {
+    try {
+        $age = $pdo->query('SELECT TIMESTAMPDIFF(SECOND, MAX(reading_at), UTC_TIMESTAMP()) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return;
+    }
+    if ($age === null || (int)$age > 600) bgPullFromPoller($pdo, 6);
+}
+
 // POST ?action=bg_ingest  header: X-Admin-Secret
 // body: { readings: [ { at: ISO8601, mgdl: int, trend: string|null } ] }
 // Idempotent — the poller deliberately re-sends an overlapping window, and
@@ -2533,31 +2625,8 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         http_response_code(400); echo json_encode(['error' => 'Missing readings array.']); exit;
     }
 
-    $stored = 0; $skipped = 0;
     try {
-        $stmt = $pdo->prepare(
-            "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
-        );
-
-        foreach ($readings as $r) {
-            if (!is_array($r)) { $skipped++; continue; }
-            $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-            $mgdl = intval($r['mgdl'] ?? 0);
-            // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
-            // anything outside this window is not a plausible reading.
-            if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
-            // Share can deliver one reading twice, seconds apart. Snapping to the
-            // 5-minute grid the sensor samples on lets the unique key collapse them,
-            // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
-            // The unsnapped time is kept too — flooring it made fresh readings look
-            // up to 5 minutes old, so a refresh appeared to do nothing.
-            $observed = gmdate('Y-m-d H:i:s', $ts);
-            $ts = intdiv($ts, 300) * 300;
-            $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
-            $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
-            $stored++;
-        }
+        $result = bgStoreReadings($pdo, $readings);
 
         // The poller sizes its next window from this, so a restart or an outage
         // asks Dexcom for exactly the gap rather than a fixed guess.
@@ -2566,14 +2635,14 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         http_response_code(500);
         echo json_encode([
             'error'  => 'Could not store readings: ' . $e->getMessage(),
-            'stored' => $stored,
+            'stored' => 0,
         ]); exit;
     }
 
     echo json_encode([
         'success'       => true,
-        'stored'        => $stored,
-        'skipped'       => $skipped,
+        'stored'        => $result['stored'],
+        'skipped'       => $result['skipped'],
         'latest_stored' => $latest ? gmdate('c', strtotime($latest . ' UTC')) : null,
     ]); exit;
 }
@@ -2623,20 +2692,28 @@ if ($method === 'POST' && $action === 'bg_refresh') {
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    // The poll above has just read Dexcom, so whatever its push failed to
+    // deliver is waiting on the poller now; fetch it rather than lose it.
+    $pull = bgPullFromPoller($pdo, 10, true);
+
     // A timeout is not proof of failure — the poll may well have run on the
     // other end. The caller re-reads regardless, so report what we saw.
     echo json_encode([
         'triggered' => $code >= 200 && $code < 300,
         'status'    => $code,
         'poller'    => $body ? json_decode($body, true) : null,
+        'pull'      => $pull,
     ]); exit;
 }
 
 // GET ?action=bg_latest&token=…  → the newest stored reading.
 // minutes_ago is what a display should use to decide it has gone stale: show
 // the age, and never present an old number as though it were current.
+// When the newest stored reading is over 10 minutes old, it first pulls what
+// the poller holds (bgPullFromPoller), so an open page heals a failed push.
 if ($method === 'GET' && $action === 'bg_latest') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     $row = $pdo->query("SELECT reading_at, observed_at, mgdl, trend FROM bg_readings ORDER BY reading_at DESC LIMIT 1")->fetch();
     if (!$row) { echo json_encode(['reading' => null]); exit; }
     $ts = strtotime(($row['observed_at'] ?: $row['reading_at']) . ' UTC');
@@ -2662,6 +2739,7 @@ if ($method === 'GET' && $action === 'bg_latest') {
 //   0 unknown · 1 up-up · 2 up · 3 up-45 · 4 flat · 5 down-45 · 6 down · 7 down-down
 if ($method === 'GET' && $action === 'bg_embed') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
 
