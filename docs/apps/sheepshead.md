@@ -92,17 +92,33 @@ without waiting.
 
 ## The TV
 
-`sheepshead-cast.html?g=CODE` is a read-only table: seats around an oval,
+`sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table: seats around an oval,
 the cards played in front of each player, whose turn it is, the dice, the
 result of each hand, the money, and a QR code linking to
 `sheepshead.html?join=CODE`. The QR code is drawn by an encoder in the page
 itself (byte mode, level M, versions 1–10).
 
-The host's **Cast to TV** button uses the Presentation API, which opens the
-page on a Chromecast from Chrome on Android or a computer. The TV page then
-polls the server itself, so it keeps going when the host's phone locks.
-Roku and other TVs cannot receive a web page this way: the button falls back
-to showing the TV page's address, to open on a laptop or tablet and mirror.
+**Chromecast** goes through Google's Cast SDK and a Cast app registered in
+the owner's Google Cast developer account: app ID `6FFA7BCC` (`CAST_APP` in
+`sheepshead.html`), whose receiver URL is `https://davenn.com/sheepshead-cast.html`.
+The Presentation API that Pomodoro and Glucose use cannot do this: Chrome on
+Android only casts registered Cast apps, never an arbitrary page.
+
+- The phone loads `cast_sender.js` only for the host of a running game, and
+  only in Chrome (no other browser can cast from a page). Google's
+  `<google-cast-launcher>` in the nav is the Cast logo; it shows itself when
+  a Chromecast is on the network and opens Chrome's device list.
+- A Cast app's URL is fixed, so the TV page cannot get `?g=`. The phone sends
+  `{ code }` on the namespace `urn:x-cast:com.davenn.sheepshead` when the
+  session starts or resumes, and again if the host moves to another game.
+- On the Chromecast (user agent `CrKey`) the TV page loads the CAF receiver,
+  turns the idle timeout off and skips the media player. It then polls the
+  server itself, so it keeps going when the host's phone locks.
+- If the app ID ever changes, or the receiver URL moves, both the constant
+  and the registration in the Cast console have to change together.
+
+**Roku** and other TVs cannot run a Cast app: the menu's **Put the table on a
+TV** shows the TV page's address, to open on a laptop or tablet and mirror.
 
 ## The phone
 

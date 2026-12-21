@@ -98,6 +98,9 @@ nav {
   border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; cursor: pointer;
 }
 .btn-install.ready { display: flex; }
+.castwrap { display: flex; align-items: center; }
+.castwrap[hidden] { display: none; }
+google-cast-launcher { display: block; width: 24px; height: 24px; cursor: pointer; --disconnected-color: rgba(255,255,255,0.7); --connected-color: #4cc27a; }
 .theme-toggle { position: relative; width: 44px; height: 24px; cursor: pointer; background: none; border: none; padding: 0; flex: none; }
 .theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
 [data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
@@ -294,6 +297,7 @@ table.st td:first-child { display: flex; align-items: center; gap: 6px; }
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5h14M5 13l3.5-4 3 2.5L16 5.5"/></svg>
       </button>
     </div>
+    <span class="castwrap" id="castwrap" hidden><google-cast-launcher title="Cast the table to a TV"></google-cast-launcher></span>
     <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
       <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
     </button>
@@ -493,6 +497,7 @@ function render(old) {
   else if (view.phase === 'ended') app.innerHTML = endedHTML();
   else app.innerHTML = gameHTML(old);
   fitHand();
+  castSync();
   fitLogo();
 }
 function setTab(t) { tab = t; render(); }
@@ -549,7 +554,7 @@ function lobbyHTML() {
       <div class="small-print">Others join at davenn.com/sheepshead.html with this code${host ? ', or scan the QR code on the TV' : ''}.</div>
       <div class="row" style="margin-top:12px">
         <button class="btn small" onclick="shareLink()">Share link</button>
-        ${host ? '<button class="btn small" onclick="castTV()">Cast to TV</button>' : ''}
+        ${host ? '<button class="btn small" onclick="tvSheet()">Put it on a TV</button>' : ''}
       </div>
     </div>
     <div class="box">
@@ -840,7 +845,7 @@ function openMenu() {
     `<button class="btn" onclick="closeSheet(); move({ move: 'buyin' })">Buy back in ($3)</button>`,
     pushOK() ? `<button class="btn" onclick="togglePush()">${pushOn() ? 'Turn off turn notifications' : 'Notify me when it’s my turn'}</button>` : '',
     `<button class="btn" onclick="shareLink()">Share the join link</button>`,
-    host ? `<button class="btn" onclick="castTV()">Cast to TV</button>` : '',
+    host ? `<button class="btn" onclick="tvSheet()">Put the table on a TV</button>` : '',
     host && humans.length ? `<p style="margin-top:6px">Someone wandered off? Let a bot play their seat:</p>${humans.map(i => `<button class="btn" onclick="closeSheet(); if (confirm('Let a bot play ${esc(seatName(i))}’s seat? They can take it back by joining again.')) move({ move: 'bot', seat: ${i} })">Bot for ${esc(seatName(i))}</button>`).join('')}` : '',
     host ? `<button class="btn" onclick="closeSheet(); if (confirm('End the game for everyone?')) move({ move: 'end' })">End the game</button>` : '',
     `<button class="btn" onclick="leaveGame()">Leave the game</button>`,
@@ -861,23 +866,53 @@ async function shareLink() {
   try { if (navigator.share) { await navigator.share({ title: 'Sheepshead', text: `Join my Sheepshead game: ${view.code}`, url }); return; } } catch (e) { return; }
   try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch (e) { toast(url); }
 }
-// Chromecast: the Presentation API opens the TV page on the Cast device,
-// which then reads the game from the server by itself. Anything else (Roku,
-// iPhone, Firefox): show the TV page's address to open on a screen that can
-// mirror.
-let castConn = null;
-async function castTV() {
-  closeSheet();
-  if (window.PresentationRequest) {
-    try {
-      castConn = await new PresentationRequest([`/sheepshead-cast.html?g=${view.code}`]).start();
-      toast('Casting the table to the TV.');
-      return;
-    } catch (e) { if (e && e.name === 'AbortError') return; }
+// Chromecast, through Google's Cast SDK and the registered Cast app
+// CAST_APP, whose receiver is sheepshead-cast.html. The SDK is loaded only
+// for the host of a running game, and only in Chrome (the one browser that
+// can cast from a web page), so nobody else's page talks to Google. Its
+// <google-cast-launcher> in the nav is the Cast logo: it shows itself when a
+// Chromecast is on the network and opens Chrome's device list. The receiver
+// page cannot be given a query string, so the game code goes to it in a
+// message on CAST_NS once the session starts, and again if the code changes.
+const CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
+let castLoad = false, castSent = '';
+const castCan = () => !!window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+function castSync() {
+  const v = view, want = !!(v && v.me === v.host && v.phase !== 'ended' && castCan());
+  $('castwrap').hidden = !want;
+  if (!want) return;
+  if (!castLoad) {
+    castLoad = true;
+    window.__onGCastApiAvailable = ok => {
+      if (!ok) return;
+      const ctx = cast.framework.CastContext.getInstance();
+      ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+      ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, e => {
+        const S = cast.framework.SessionState;
+        if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) { castSent = ''; castSend(); }
+        if (e.sessionState === S.SESSION_STARTED) toast('The table is on the TV.');
+      });
+    };
+    const sc = document.createElement('script');
+    sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+    document.head.appendChild(sc);
   }
+  castSend();
+}
+function castSend() {
+  if (!window.cast || !cast.framework || !view) return;
+  const ses = cast.framework.CastContext.getInstance().getCurrentSession();
+  if (!ses || castSent === view.code) return;
+  castSent = view.code;
+  ses.sendMessage(CAST_NS, { code: view.code }).catch(() => { castSent = ''; });
+}
+// The TV link, for Roku and anything else that cannot run a Cast app: open
+// the TV page on a laptop or tablet and mirror that screen.
+function tvSheet() {
+  closeSheet();
   openSheet(`<h2>Put the table on a TV</h2>
-    <p><b>Chromecast:</b> open this game in Chrome on an Android phone or a computer and tap Cast to TV.</p>
-    <p><b>Roku or anything else:</b> open this address on a laptop or tablet, then mirror that screen to the TV (AirPlay or screen mirroring):</p>
+    <p><b>Chromecast:</b> tap the Cast icon at the top of the screen and pick the TV. It shows when a Chromecast is on the same Wi-Fi, in Chrome on Android or a computer.</p>
+    <p><b>Roku or anything else:</b> open this address on a laptop or tablet, then mirror that screen to the TV:</p>
     <p><code>${esc(tvURL())}</code></p>
     <div class="row"><button class="btn" onclick="navigator.clipboard && navigator.clipboard.writeText('${tvURL()}').then(() => toast('Copied.'))">Copy</button><a class="btn" href="${tvURL()}" target="_blank" rel="noopener">Open it here</a></div>
     <p>The TV shows the table and a QR code that takes people straight to joining.</p>

@@ -349,6 +349,13 @@ against a local env file.
   straight to the endpoint each browser gave, only on the hosts
   `crPushHostOk` allows. The VAPID key is generated on first use and kept in
   `cr_vapid`, not `.env`, so there is nothing to configure.
+- **Google Cast** — Sheepshead's Chromecast button is Google's Cast SDK
+  (`cast_sender.js`, loaded only for the host of a running game in Chrome)
+  launching a Cast app registered in the owner's Cast developer console,
+  app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
+  game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
+  Pomodoro and Glucose cast with the Presentation API instead, which works
+  only from Chrome on a computer.
 - **WebRTC, with no servers** — Bonk Arena's phones talk to the host's phone
   directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
   purpose**: no third party sees anyone's address, which `privacy.html`

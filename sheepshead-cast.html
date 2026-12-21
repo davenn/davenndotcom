@@ -228,8 +228,9 @@ function qrSVG(text) {
 <script>
 // ── The table ──
 const API = '/api.php';
-const code = (new URLSearchParams(location.search).get('g') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-const joinURL = `${location.origin}/sheepshead.html?join=${code}`;
+const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+let code = cleanCode(new URLSearchParams(location.search).get('g'));
+const joinURL = () => `${location.origin}/sheepshead.html?join=${code}`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const SUIT = { C: '♣', S: '♠', H: '♥', D: '♦' };
@@ -250,17 +251,27 @@ const diceHTML = (r, cls) => `<div class="dice${cls ? ' ' + cls : ''}" role="img
 
 let view = null, qr = '', ticker = '';
 
+let pollT = null;
 async function poll() {
   let wait = 1000;
+  const asked = code;
   try {
     const r = await fetch(`${API}?action=sh_watch&code=${code}&v=${view ? view.v : -1}`);
     const j = await r.json();
+    if (asked !== code) return; // switched games mid-request: watch() runs the new loop
     if (r.status === 404) { $('app').innerHTML = `<div class="msg">There is no game ${esc(code)}. Start one at davenn.com/sheepshead.html and cast again.</div>`; wait = 15000; }
     else if (!j.same) { const old = view; if (old && JSON.stringify(old.ev) !== JSON.stringify(j.ev)) ticker = evText(j); view = j; render(old); }
     if (view && view.phase === 'ended') wait = 10000;
     else if (view && view.bot) wait = 600;
   } catch (e) { wait = 4000; }
-  setTimeout(poll, wait);
+  if (asked === code) pollT = setTimeout(poll, wait);
+}
+// Show another game: from the Cast sender's message, or the first code.
+function watch(c) {
+  c = cleanCode(c);
+  if (!c || c === code && pollT) return;
+  code = c; view = null; qr = ''; ticker = '';
+  clearTimeout(pollT); poll();
 }
 
 function evText(v) {
@@ -283,7 +294,7 @@ function evText(v) {
 
 function render(old) {
   const v = view;
-  if (!qr) qr = qrSVG(joinURL);
+  if (!qr) qr = qrSVG(joinURL());
   if (v.phase === 'lobby') return lobby();
   if (v.phase === 'ended') return final();
   const n = v.n, pos = seatPositions(n);
@@ -406,7 +417,28 @@ function final() {
     <div style="color:var(--text-muted);font-size:calc(var(--u) * 1.5)">Net, after buy-ins · ${v.log.length} hands</div></div>`;
 }
 
-if (!code) $('app').innerHTML = '<div class="msg">Open this page from the Cast button in a Sheepshead game, or add ?g= and the game code.</div>';
+// On a Chromecast (its browser says CrKey) this page is the Cast app the
+// phone launches (see CAST_APP in sheepshead.html). A Cast app's address is
+// fixed, so the game code comes in a message on CAST_NS rather than in ?g=.
+// The idle timeout is off so the table stays up while phones sleep, and the
+// media player is skipped because nothing here plays media.
+const CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
+if (/CrKey/.test(navigator.userAgent)) {
+  if (!code) $('app').innerHTML = '<div class="msg">Connecting to the game…</div>';
+  else poll();
+  const sc = document.createElement('script');
+  sc.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+  sc.onload = () => {
+    const ctx = cast.framework.CastReceiverContext.getInstance();
+    ctx.addCustomMessageListener(CAST_NS, e => watch(e.data && e.data.code));
+    const opts = new cast.framework.CastReceiverOptions();
+    opts.disableIdleTimeout = true;
+    opts.skipPlayersLoad = true;
+    opts.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };
+    ctx.start(opts);
+  };
+  document.head.appendChild(sc);
+} else if (!code) $('app').innerHTML = '<div class="msg">Open this page from a Sheepshead game: tap the Cast icon, or use the TV link in the game’s menu.</div>';
 else poll();
 // Keep a TV or laptop screen awake while the table is up.
 (async () => { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} })();
