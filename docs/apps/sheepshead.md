@@ -105,9 +105,13 @@ The Presentation API that Pomodoro and Glucose use cannot do this: Chrome on
 Android only casts registered Cast apps, never an arbitrary page.
 
 - The phone loads `cast_sender.js` only for the host of a running game, and
-  only in Chrome (no other browser can cast from a page). Google's
-  `<google-cast-launcher>` in the nav is the Cast logo; it shows itself when
-  a Chromecast is on the network and opens Chrome's device list.
+  only in Chrome (no other browser can cast from a page). The Cast logo in
+  the nav is the page's own button calling `requestSession()`, which opens
+  Chrome's device list. Google's `<google-cast-launcher>` was used at first
+  and dropped: it hides itself whenever Chrome reports that no TV can run the
+  app, which left the host with no button and no reason. A failure now shows
+  its error code (`receiver_unavailable` means no TV can run app `6FFA7BCC`:
+  check it is still published in the Cast console).
 - A Cast app's URL is fixed, so the TV page cannot get `?g=`. The phone sends
   `{ code }` on the namespace `urn:x-cast:com.davenn.sheepshead` when the
   session starts or resumes, and again if the host moves to another game.
