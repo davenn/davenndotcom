@@ -39,6 +39,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
 | `icons/` | Per-app SVG icons, plus 192/512 PNGs for older installers |
+| `.well-known/assetlinks.json` | Links the site to its Android apps (repo `davenndotcomAndroid`). One entry per package ID, listing the upload key's and the Play signing key's SHA-256 fingerprints. Without a match, the Android app shows a browser address bar |
 | `brand/` | RCS/SMS sender branding assets |
 | `docs/` | `api.md` (generated reference) and public styled HTML doc pages |
 | `tools/` | Repo tooling. Not deployed |
