@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tape Lab — davenn.com</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Bluetooth diagnostic for a Smart Life tape measure.">
+<meta name="theme-color" content="#111110">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+    // Stamp the theme before first paint so there is no flash of the wrong one.
+    (function () {
+        var t;
+        try { t = localStorage.getItem('tapelab_theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+    })();
+</script>
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root, [data-theme="light"] {
+        color-scheme: light;
+        --page: #f6f5f1; --surface: #ffffff; --surface-2: #efede7; --border: #e0dcd2;
+        --text-primary: #1d1f24; --text-secondary: #52514e; --text-muted: #8a8a85;
+        --accent: #c77700; --accent-soft: rgba(199,119,0,0.10);
+    }
+    [data-theme="dark"] {
+        color-scheme: dark;
+        --page: #0e0e0d; --surface: #181816; --surface-2: #22211e; --border: #302e2a;
+        --text-primary: #eeece6; --text-secondary: #c0bcb4; --text-muted: #8a867f;
+        --accent: #f5a524; --accent-soft: rgba(245,165,36,0.13);
+    }
+    :root {
+        /* Status hues are fixed, never themed, and always paired with a word. */
+        --ok: #2f8a4c; --bad: #d13a2c; --wait: #b07a00;
+        --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --font-mono: 'DM Mono', ui-monospace, monospace;
+    }
+
+    body {
+        background: var(--page); color: var(--text-primary);
+        font: 15px/1.45 var(--font-ui);
+        padding: max(16px, env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom));
+        max-width: 760px; margin: 0 auto;
+    }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    header h1 { font: 500 20px var(--font-mono); letter-spacing: -0.02em; flex: 1; }
+    header h1 span { color: var(--accent); }
+    .icon-btn {
+        background: none; border: 1px solid var(--border); color: var(--text-secondary);
+        border-radius: 8px; width: 36px; height: 36px; font-size: 16px; cursor: pointer;
+    }
+
+    .card {
+        background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+        padding: 14px; margin-bottom: 12px;
+    }
+    .card h2 {
+        font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--text-muted); margin-bottom: 10px;
+    }
+    .note { color: var(--text-secondary); font-size: 13px; }
+    .note + .note { margin-top: 6px; }
+    .warn {
+        border-left: 3px solid var(--bad); padding: 8px 10px; background: var(--surface-2);
+        border-radius: 6px; font-size: 14px; margin-bottom: 12px;
+    }
+
+    label { display: block; font-size: 13px; color: var(--text-secondary); margin: 8px 0 4px; }
+    input[type=text], input[type=password] {
+        width: 100%; font: 14px var(--font-mono); padding: 9px 10px;
+        border: 1px solid var(--border); border-radius: 8px;
+        background: var(--surface-2); color: var(--text-primary);
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row input { flex: 1; min-width: 0; }
+    .check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+
+    button.btn {
+        font: 500 14px var(--font-ui); padding: 10px 14px; border-radius: 8px; cursor: pointer;
+        border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+    }
+    button.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1205; }
+    button.btn:disabled { opacity: 0.45; cursor: default; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+    details { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+    details summary { cursor: pointer; color: var(--text-primary); }
+    details ol { margin: 8px 0 0 20px; }
+    details li { margin-bottom: 4px; }
+    code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+
+    .status { display: flex; align-items: center; gap: 8px; font: 14px var(--font-mono); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); flex: none; }
+    .status[data-s="ok"] .dot { background: var(--ok); }
+    .status[data-s="bad"] .dot { background: var(--bad); }
+    .status[data-s="wait"] .dot { background: var(--wait); }
+
+    .latest { font: 500 34px var(--font-mono); letter-spacing: -0.03em; margin: 2px 0 4px; min-height: 44px; }
+    .latest small { font-size: 14px; color: var(--text-muted); letter-spacing: 0; }
+    table { width: 100%; border-collapse: collapse; font: 13px var(--font-mono); }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text-muted); font-weight: 400; }
+    td.v { word-break: break-all; }
+    tr.fresh td { background: var(--accent-soft); }
+    .empty { color: var(--text-muted); font-size: 13px; }
+
+    #log {
+        font: 12px/1.5 var(--font-mono); background: var(--surface-2); border-radius: 8px;
+        padding: 10px; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+    }
+    #log:empty { display: none; }
+    #log .t { color: var(--text-muted); }
+    #log .in { color: var(--text-primary); }
+    #log .out { color: var(--text-secondary); }
+    #log .err { color: var(--bad); }
+    #log .mark { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>tape<span>/</span>lab</h1>
+    <button class="icon-btn" id="themeBtn" aria-label="Switch theme">◐</button>
+</header>
+
+<div class="warn" id="noBt" hidden>
+    This browser cannot use Bluetooth. Open this page in <b>Chrome on Android</b> (or a desktop
+    Chrome or Edge). On an iPhone, use the <b>Bluefy</b> browser app.
+</div>
+
+<section class="card">
+    <h2>Device keys</h2>
+    <p class="note">Smart Life tape measures encrypt their Bluetooth link with a key held in
+    Tuya's cloud. Paste it once; it is kept only on this device and never sent anywhere.</p>
+    <label for="kId">Device ID</label>
+    <input type="text" id="kId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. eb1a2b3c4d5e6f7g8h9i0j">
+    <label for="kKey">Local key</label>
+    <div class="row">
+        <input type="password" id="kKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="16 characters">
+        <button class="btn" id="showKey" type="button">Show</button>
+    </div>
+    <label for="kUuid">UUID</label>
+    <input type="text" id="kUuid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. tuya0123456789ab">
+    <details>
+        <summary>Where do these come from?</summary>
+        <ol>
+            <li>Sign up free at <code>platform.tuya.com</code> and create a <b>Cloud project</b>
+                (Smart Home, your nearest data center).</li>
+            <li>In the project: <b>Devices → Link App Account → Add App Account</b>, then scan the QR
+                code from the Smart Life app (<b>Me → scan icon</b>). The tape shows up in the device list,
+                with its <b>Device ID</b>.</li>
+            <li>Open <b>Cloud → API Explorer → Device Management → Query Device Details</b>, enter the
+                Device ID and submit. The answer has <code>local_key</code> and <code>uuid</code>.</li>
+            <li>Removing and re-adding the tape in Smart Life changes the local key; fetch it again if so.</li>
+        </ol>
+    </details>
+</section>
+
+<section class="card">
+    <h2>Connection</h2>
+    <div class="status" id="status" data-s="idle"><span class="dot"></span><span id="statusText">Not connected</span></div>
+    <div class="actions">
+        <button class="btn primary" id="connectBtn">Connect &amp; pair</button>
+        <button class="btn" id="statusBtn" disabled>Ask for readings</button>
+        <button class="btn" id="disconnectBtn" disabled>Disconnect</button>
+    </div>
+    <label class="check"><input type="checkbox" id="allDevices"> Show all nearby devices in the picker</label>
+    <label class="check"><input type="checkbox" id="verbose"> Log raw Bluetooth packets too</label>
+    <p class="note" style="margin-top:10px">Close the Smart Life app first: the tape talks to one app at a time.
+    If it is not in the picker, wake it by pressing its button.</p>
+</section>
+
+<section class="card">
+    <h2>Readings</h2>
+    <div class="latest" id="latest"><small>Take a measurement once paired.</small></div>
+    <div id="dpTable"><p class="empty">Nothing received yet.</p></div>
+</section>
+
+<section class="card">
+    <h2>Log</h2>
+    <p class="note">Measure a few known lengths. Before each one, type what it is and tap <b>Mark</b>,
+    so the log shows which reading belongs to which length.</p>
+    <div class="row" style="margin-top:10px">
+        <input type="text" id="markText" placeholder="e.g. 1 m on the tape, laser to wall 2.50 m">
+        <button class="btn" id="markBtn">Mark</button>
+    </div>
+    <div class="actions">
+        <button class="btn" id="copyBtn">Copy log</button>
+        <button class="btn" id="shareBtn" hidden>Share log</button>
+        <button class="btn" id="clearBtn">Clear</button>
+    </div>
+    <div id="log" style="margin-top:12px"></div>
+</section>
+
+<script>
+/* core:start
+   Tuya BLE protocol, as documented by the open-source Home Assistant
+   integrations (ha_tuya_ble). Pure functions only, so they can be tested
+   outside the browser. Every message is AES-128-CBC with zero padding:
+     flag(1) iv(16) ciphertext, where the plaintext is
+     seq(4) responseTo(4) code(2) len(2) data(len) crc16(2) zeros…
+   and the whole thing is cut into 20-byte GATT writes, each starting with a
+   varint packet number (the first also carries the total length and the
+   protocol version). Flag 4 = login key, md5(first 6 chars of local key);
+   flag 5 = session key, md5(those 6 chars + 6 random bytes the tape sends). */
+const TY = {
+    DEVICE_INFO: 0x0000, PAIR: 0x0001, DPS: 0x0002, DEVICE_STATUS: 0x0003,
+    DPS_V4: 0x0027,
+    RECEIVE_DP: 0x8001, RECEIVE_TIME_DP: 0x8003, RECEIVE_SIGN_DP: 0x8004, RECEIVE_SIGN_TIME_DP: 0x8005,
+    RECEIVE_DP_V4: 0x8006, RECEIVE_TIME_DP_V4: 0x8007,
+    TIME1_REQ: 0x8011, TIME2_REQ: 0x8012
+};
+const TY_NAME = Object.fromEntries(Object.entries(TY).map(([k, v]) => [v, k]));
+const DP_TYPE = ['raw', 'bool', 'value', 'string', 'enum', 'bitmap'];
+const GATT_MTU = 20;
+
+const enc = new TextEncoder();
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const concat = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+};
+
+function md5(bytes) {
+    const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    const K = new Uint32Array(64);
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+    const len = bytes.length, blocks = ((len + 8) >>> 6) + 1;
+    const w = new Uint32Array(blocks * 16);
+    for (let i = 0; i < len; i++) w[i >> 2] |= bytes[i] << ((i % 4) * 8);
+    w[len >> 2] |= 0x80 << ((len % 4) * 8);
+    w[blocks * 16 - 2] = (len * 8) >>> 0;
+    w[blocks * 16 - 1] = Math.floor(len / 0x20000000);
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (let b = 0; b < blocks; b++) {
+        let A = a0, B = b0, C = c0, D = d0;
+        for (let i = 0; i < 64; i++) {
+            let F, g;
+            if (i < 16)      { F = (B & C) | (~B & D); g = i; }
+            else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+            else if (i < 48) { F = B ^ C ^ D;          g = (3 * i + 5) % 16; }
+            else             { F = C ^ (B | ~D);       g = (7 * i) % 16; }
+            F = (F + A + K[i] + w[b * 16 + g]) >>> 0;
+            const s = S[(i >> 4) * 4 + (i % 4)];
+            A = D; D = C; C = B;
+            B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+        }
+        a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+    }
+    const out = new Uint8Array(16);
+    [a0, b0, c0, d0].forEach((v, j) => { for (let k = 0; k < 4; k++) out[j * 4 + k] = (v >>> (k * 8)) & 255; });
+    return out;
+}
+
+// CRC-16/MODBUS, as the tape computes it.
+function crc16(data) {
+    let crc = 0xffff;
+    for (const byte of data) {
+        crc ^= byte;
+        for (let i = 0; i < 8; i++) crc = (crc & 1) ? (crc >>> 1) ^ 0xa001 : crc >>> 1;
+    }
+    return crc;
+}
+
+function packInt(v) {
+    const out = [];
+    do {
+        let b = v & 0x7f;
+        v >>>= 7;
+        if (v) b |= 0x80;
+        out.push(b);
+    } while (v);
+    return out;
+}
+function unpackInt(data, pos) {
+    let result = 0, off = 0;
+    while (off < 5) {
+        if (pos + off >= data.length) throw new Error('varint runs past packet');
+        const b = data[pos + off];
+        result |= (b & 0x7f) << (off * 7);
+        off++;
+        if (!(b & 0x80)) break;
+    }
+    return [result, pos + off];
+}
+
+// WebCrypto's AES-CBC insists on PKCS#7 padding; the tape uses zero padding.
+// Encrypting block-aligned data just adds one whole padding block at the end,
+// which is dropped. Decrypting needs a valid padding block appended: it is
+// E(pad XOR lastCipherBlock), made by encrypting the pad with that block as IV.
+const aesKey = (key, use) => crypto.subtle.importKey('raw', key, 'AES-CBC', false, [use]);
+async function aesEncryptZero(key, iv, data) {
+    const k = await aesKey(key, 'encrypt');
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, k, data));
+    return ct.slice(0, data.length);
+}
+async function aesDecryptZero(key, iv, ct) {
+    if (ct.length === 0 || ct.length % 16) throw new Error('ciphertext is not whole AES blocks');
+    const ek = await aesKey(key, 'encrypt');
+    const pad = new Uint8Array(16).fill(16);
+    const forged = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: ct.slice(-16) }, ek, pad)).slice(0, 16);
+    const dk = await aesKey(key, 'decrypt');
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, dk, concat(ct, forged)));
+}
+
+async function buildPackets({ seq, code, data, responseTo = 0, key, flag, protocolVersion, iv }) {
+    iv = iv || crypto.getRandomValues(new Uint8Array(16));
+    const head = new Uint8Array(12);
+    const dv = new DataView(head.buffer);
+    dv.setUint32(0, seq); dv.setUint32(4, responseTo); dv.setUint16(8, code); dv.setUint16(10, data.length);
+    let raw = concat(head, data);
+    const crc = crc16(raw);
+    raw = concat(raw, new Uint8Array([crc >> 8, crc & 255]));
+    const padded = new Uint8Array(Math.ceil(raw.length / 16) * 16);
+    padded.set(raw);
+    const encrypted = concat(new Uint8Array([flag]), iv, await aesEncryptZero(key, iv, padded));
+
+    const packets = [];
+    for (let pos = 0, n = 0; pos < encrypted.length; n++) {
+        const h = packInt(n);
+        if (n === 0) h.push(...packInt(encrypted.length), (protocolVersion << 4) & 0xff);
+        const part = encrypted.slice(pos, pos + GATT_MTU - h.length);
+        packets.push(concat(new Uint8Array(h), part));
+        pos += part.length;
+    }
+    return packets;
+}
+
+// Collects 20-byte notifications into one encrypted message.
+class Reassembler {
+    constructor() { this.reset(); }
+    reset() { this.buf = null; this.expectNum = 0; this.expectLen = 0; }
+    push(chunk) {
+        let [num, pos] = unpackInt(chunk, 0);
+        if (num === 0) {
+            this.reset();
+            this.buf = [];
+            [this.expectLen, pos] = unpackInt(chunk, pos);
+            pos += 1;                                   // protocol version byte
+        } else if (num !== this.expectNum || !this.buf) {
+            this.reset();
+            throw new Error('packet ' + num + ' out of order');
+        }
+        this.buf.push(...chunk.slice(pos));
+        this.expectNum++;
+        if (this.buf.length > this.expectLen) { this.reset(); throw new Error('message longer than announced'); }
+        if (this.buf.length < this.expectLen) return null;
+        const out = new Uint8Array(this.buf);
+        this.reset();
+        return out;
+    }
+}
+
+async function parseMessage(buf, keyFor) {
+    const flag = buf[0];
+    const key = keyFor(flag);
+    if (!key) throw new Error('no key yet for security flag ' + flag);
+    const raw = await aesDecryptZero(key, buf.slice(1, 17), buf.slice(17));
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    const seq = dv.getUint32(0), responseTo = dv.getUint32(4), code = dv.getUint16(8), len = dv.getUint16(10);
+    const end = 12 + len;
+    if (raw.length < end) throw new Error('message shorter than its length field (wrong key?)');
+    let crcOk = null;
+    if (raw.length >= end + 2) crcOk = crc16(raw.slice(0, end)) === ((raw[end] << 8) | raw[end + 1]);
+    return { flag, seq, responseTo, code, data: raw.slice(12, end), crcOk };
+}
+
+function decodeDpValue(type, v) {
+    switch (type) {
+        case 1: return v.some(x => x) ? 'true' : 'false';
+        case 2: {
+            let n = 0;
+            for (const x of v) n = n * 256 + x;
+            if (v.length && v[0] & 0x80) n -= 2 ** (8 * v.length);
+            return String(n);
+        }
+        case 3: return new TextDecoder().decode(v);
+        case 4: { let n = 0; for (const x of v) n = n * 256 + x; return String(n); }
+        default: return '0x' + hex(v);
+    }
+}
+
+// Data points are id, type, [flags], length (1 byte in v3, 2 in v4), value.
+// What precedes them depends on the message; try the documented layout
+// first, then search small offsets for any layout that parses exactly.
+function parseDpsAt(data, start, lenBytes, hasFlags) {
+    const dps = [];
+    let p = start;
+    while (p < data.length) {
+        const head = 2 + (hasFlags ? 1 : 0) + lenBytes;
+        if (data.length - p < head) return null;
+        const id = data[p], type = data[p + 1];
+        if (type > 5) return null;
+        const lp = p + 2 + (hasFlags ? 1 : 0);
+        const len = lenBytes === 2 ? (data[lp] << 8) | data[lp + 1] : data[lp];
+        const vs = lp + lenBytes;
+        if (vs + len > data.length) return null;
+        const v = data.slice(vs, vs + len);
+        dps.push({ id, type, typeName: DP_TYPE[type], raw: hex(v), value: decodeDpValue(type, v) });
+        p = vs + len;
+    }
+    return dps.length ? dps : null;
+}
+function timePrefixLen(data, at) {
+    if (data[at] === 0) return 14;                      // 13 ASCII digits of ms
+    if (data[at] === 1) return 5;                       // 4-byte seconds
+    return null;
+}
+function parseDps(code, data) {
+    const tries = [];
+    if (code === TY.RECEIVE_DP) tries.push([0, 1, false]);
+    if (code === TY.RECEIVE_SIGN_DP) tries.push([3, 1, false]);
+    if (code === TY.RECEIVE_TIME_DP) { const t = timePrefixLen(data, 0); if (t) tries.push([t, 1, false]); }
+    if (code === TY.RECEIVE_SIGN_TIME_DP) { const t = timePrefixLen(data, 3); if (t) tries.push([3 + t, 1, false]); }
+    if (code === TY.RECEIVE_DP_V4 || code === TY.RECEIVE_TIME_DP_V4) tries.push([7, 2, false], [8, 1, true]);
+    for (let o = 0; o <= 20; o++) for (const [lb, fl] of [[1, false], [2, false], [1, true]]) tries.push([o, lb, fl]);
+    for (const [o, lb, fl] of tries) {
+        const dps = parseDpsAt(data, o, lb, fl);
+        if (dps) return { layout: 'offset ' + o + ', ' + lb + '-byte length' + (fl ? ', flags' : ''), dps };
+    }
+    return null;
+}
+
+function pairingRequest(uuid, localKey6, deviceId) {
+    const body = concat(enc.encode(uuid), localKey6, enc.encode(deviceId));
+    const out = new Uint8Array(Math.max(44, body.length));
+    out.set(body);
+    return out;
+}
+
+function timeResponse(code, now) {
+    const tz = Math.round(-now.getTimezoneOffset() * 60 / 36);   // hours × 100, e.g. -600
+    const tzb = [(tz >> 8) & 255, tz & 255];
+    if (code === TY.TIME1_REQ) return concat(enc.encode(String(now.getTime())), new Uint8Array(tzb));
+    return new Uint8Array([now.getFullYear() % 100, now.getMonth() + 1, now.getDate(), now.getHours(),
+        now.getMinutes(), now.getSeconds(), (now.getDay() + 6) % 7, ...tzb]);
+}
+/* core:end */
+</script>
+
+<script>
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+
+    // Every Tuya BLE device seen so far serves its link on 0x1910 with these
+    // two characteristics; it advertises 0xA201 (or 0xFD50 on newer ones).
+    // The others are listed so the services dump can show them, if present.
+    const SVC = [0x1910, 0xa201, 0xfd50, 0xfff0, 0xffe0, 0xfee7, 0x180a, 0x180f];
+    const CH_NOTIFY = '00002b10-0000-1000-8000-00805f9b34fb';
+    const CH_WRITE = '00002b11-0000-1000-8000-00805f9b34fb';
+    const RESPONSE_TIMEOUT = 15000;
+
+    // ---- theme ----
+    $('themeBtn').onclick = () => {
+        const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+        try { localStorage.setItem('tapelab_theme', t); } catch (e) {}
+    };
+
+    // ---- keys, kept on this device only ----
+    const KEYS = 'tapelab_keys';
+    try {
+        const k = JSON.parse(localStorage.getItem(KEYS) || '{}');
+        $('kId').value = k.id || ''; $('kKey').value = k.key || ''; $('kUuid').value = k.uuid || '';
+    } catch (e) {}
+    const saveKeys = () => {
+        try {
+            localStorage.setItem(KEYS, JSON.stringify({
+                id: $('kId').value.trim(), key: $('kKey').value.trim(), uuid: $('kUuid').value.trim()
+            }));
+        } catch (e) {}
+    };
+    ['kId', 'kKey', 'kUuid'].forEach(id => $(id).addEventListener('change', saveKeys));
+    $('showKey').onclick = () => {
+        const on = $('kKey').type === 'password';
+        $('kKey').type = on ? 'text' : 'password';
+        $('showKey').textContent = on ? 'Hide' : 'Show';
+    };
+
+    // ---- log ----
+    const lines = [];
+    let tag = '';
+    function log(kind, text) {
+        const t = new Date().toTimeString().slice(0, 8);
+        lines.push(t + ' ' + text);
+        const div = document.createElement('div');
+        div.className = kind;
+        div.innerHTML = '<span class="t">' + t + '</span> ';
+        div.appendChild(document.createTextNode(text));
+        const box = $('log');
+        const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+        box.appendChild(div);
+        if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+    $('markBtn').onclick = () => {
+        tag = $('markText').value.trim();
+        log('mark', '=== MARK: ' + (tag || '(blank)') + ' ===');
+        $('markText').value = '';
+    };
+    $('markText').addEventListener('keydown', e => { if (e.key === 'Enter') $('markBtn').click(); });
+    const logText = () => 'Tape Lab log, ' + new Date().toString() + '\n' + navigator.userAgent + '\n\n' + lines.join('\n');
+    $('copyBtn').onclick = async () => {
+        try { await navigator.clipboard.writeText(logText()); $('copyBtn').textContent = 'Copied'; }
+        catch (e) { $('copyBtn').textContent = 'Copy failed'; }
+        setTimeout(() => { $('copyBtn').textContent = 'Copy log'; }, 1500);
+    };
+    if (navigator.share) {
+        $('shareBtn').hidden = false;
+        $('shareBtn').onclick = () => navigator.share({ title: 'Tape Lab log', text: logText() }).catch(() => {});
+    }
+    $('clearBtn').onclick = () => { lines.length = 0; $('log').innerHTML = ''; };
+
+    function setStatus(s, text) {
+        $('status').dataset.s = s;
+        $('statusText').textContent = text;
+    }
+
+    // ---- readings table ----
+    const dpState = new Map();
+    function showDps(dps) {
+        const now = Date.now();
+        for (const d of dps) {
+            const prev = dpState.get(d.id);
+            dpState.set(d.id, { ...d, count: (prev ? prev.count : 0) + 1, at: now, changed: !prev || prev.raw !== d.raw });
+        }
+        const changed = dps.filter(d => dpState.get(d.id).changed);
+        const pick = changed.find(d => d.type === 2) || changed[0];
+        if (pick) {
+            $('latest').innerHTML = '';
+            $('latest').append(pick.value + ' ');
+            const s = document.createElement('small');
+            s.textContent = 'DP ' + pick.id + ' (' + pick.typeName + ')';
+            $('latest').append(s);
+        }
+        const rows = [...dpState.values()].sort((a, b) => a.id - b.id);
+        const t = document.createElement('table');
+        t.innerHTML = '<tr><th>DP</th><th>Type</th><th>Value</th><th>Seen</th></tr>';
+        for (const r of rows) {
+            const tr = t.insertRow();
+            if (r.at === now && r.changed) tr.className = 'fresh';
+            [r.id, r.typeName, r.value, r.count + '×'].forEach((v, i) => {
+                const td = tr.insertCell();
+                td.textContent = v;
+                if (i === 2) { td.className = 'v'; td.title = 'raw 0x' + r.raw; }
+            });
+        }
+        $('dpTable').innerHTML = '';
+        $('dpTable').appendChild(t);
+    }
+
+    // ---- connection ----
+    let device = null, chWrite = null, chNotify = null;
+    let session = null;                 // per-connection crypto state
+    const pending = new Map();          // seq -> {resolve, reject, timer}
+    const reasm = new Reassembler();
+    let writeChain = Promise.resolve();
+    let inChain = Promise.resolve();
+
+    function newSession(localKey) {
+        const localKey6 = enc.encode(localKey.slice(0, 6));
+        return { localKey6, loginKey: md5(localKey6), sessionKey: null, authKey: null, seq: 1, protocolVersion: 2, paired: false };
+    }
+    const keyFor = flag => flag === 4 ? session.loginKey : flag === 5 ? session.sessionKey : flag === 1 ? session.authKey : null;
+
+    function send(code, data, { responseTo = 0, wait = true } = {}) {
+        const seq = session.seq++;
+        const useLogin = code === TY.DEVICE_INFO;
+        const p = new Promise((resolve, reject) => {
+            if (!wait) return resolve(null);
+            const timer = setTimeout(() => { pending.delete(seq); reject(new Error('no answer to ' + (TY_NAME[code] || code) + ' within ' + RESPONSE_TIMEOUT / 1000 + ' s')); }, RESPONSE_TIMEOUT);
+            pending.set(seq, { resolve, reject, timer });
+        });
+        writeChain = writeChain.then(async () => {
+            const packets = await buildPackets({
+                seq, code, data, responseTo,
+                key: useLogin ? session.loginKey : session.sessionKey,
+                flag: useLogin ? 4 : 5,
+                protocolVersion: session.protocolVersion
+            });
+            log('out', '→ #' + seq + ' ' + (TY_NAME[code] || '0x' + code.toString(16)) +
+                (responseTo ? ' (reply to #' + responseTo + ')' : '') +
+                (code === TY.PAIR ? ' [credentials]' : data.length ? ' ' + hex(data) : ''));
+            for (const pk of packets) {
+                if ($('verbose').checked) log('out', '  tx ' + hex(pk));
+                if (chWrite.properties.writeWithoutResponse) await chWrite.writeValueWithoutResponse(pk);
+                else await chWrite.writeValueWithResponse(pk);
+            }
+        }).catch(e => {
+            log('err', 'write failed: ' + e.message);
+            const w = pending.get(seq);
+            if (w) { clearTimeout(w.timer); pending.delete(seq); w.reject(e); }
+        });
+        return p;
+    }
+
+    function onNotify(ev) {
+        const chunk = new Uint8Array(ev.target.value.buffer.slice(ev.target.value.byteOffset, ev.target.value.byteOffset + ev.target.value.byteLength));
+        if ($('verbose').checked) log('in', '  rx ' + hex(chunk));
+        let msg;
+        try { msg = reasm.push(chunk); }
+        catch (e) { log('err', 'packet dropped: ' + e.message + ' (' + hex(chunk) + ')'); return; }
+        if (msg) inChain = inChain.then(() => handle(msg)).catch(e => log('err', 'message dropped: ' + e.message));
+    }
+
+    async function handle(buf) {
+        const m = await parseMessage(buf, keyFor);
+        const name = TY_NAME[m.code] || ('0x' + m.code.toString(16).padStart(4, '0'));
+        log('in', '← #' + m.seq + ' ' + name + (m.responseTo ? ' (reply to #' + m.responseTo + ')' : '') +
+            ' data=' + (m.code === TY.DEVICE_INFO ? '[' + m.data.length + ' bytes, keys]' : (hex(m.data) || '-')) +
+            (m.crcOk === false ? ' CRC MISMATCH' : '') + (tag ? '  [' + tag + ']' : ''));
+
+        let result = 0;
+        const now = new Date();
+        switch (m.code) {
+            case TY.DEVICE_INFO: {
+                const d = m.data;
+                if (d.length < 46) throw new Error('device info too short');
+                session.protocolVersion = d[2];
+                session.sessionKey = md5(concat(session.localKey6, d.slice(6, 12)));
+                session.authKey = d.slice(14, 46);
+                log('in', '   firmware ' + d[0] + '.' + d[1] + ', protocol ' + d[2] + '.' + d[3] +
+                    ', hardware ' + d[12] + '.' + d[13] + ', bound to an account: ' + (d[5] ? 'yes' : 'no'));
+                break;
+            }
+            case TY.PAIR:
+                result = m.data[0];
+                log('in', '   pairing result ' + result + (result === 0 ? ' (ok)' : result === 2 ? ' (already paired, ok)' : ' (refused: check the keys)'));
+                if (result === 2) result = 0;
+                break;
+            case TY.DEVICE_STATUS:
+                result = m.data[0] || 0;
+                break;
+            case TY.TIME1_REQ: case TY.TIME2_REQ:
+                send(m.code, timeResponse(m.code, now), { responseTo: m.seq, wait: false });
+                break;
+            case TY.RECEIVE_DP: case TY.RECEIVE_TIME_DP: case TY.RECEIVE_DP_V4: case TY.RECEIVE_TIME_DP_V4:
+            case TY.RECEIVE_SIGN_DP: case TY.RECEIVE_SIGN_TIME_DP: {
+                const parsed = parseDps(m.code, m.data);
+                if (parsed) {
+                    for (const d of parsed.dps) log('in', '   DP ' + d.id + ' ' + d.typeName + ' = ' + d.value + '  (0x' + d.raw + ')');
+                    if (parsed.layout !== 'offset 0, 1-byte length') log('in', '   (parsed at ' + parsed.layout + ')');
+                    showDps(parsed.dps);
+                } else log('err', '   could not split into data points');
+                let ack = new Uint8Array(0);
+                if (m.code === TY.RECEIVE_SIGN_DP || m.code === TY.RECEIVE_SIGN_TIME_DP) ack = new Uint8Array([m.data[0], m.data[1], m.data[2], 0]);
+                send(m.code, ack, { responseTo: m.seq, wait: false });
+                break;
+            }
+        }
+        if (m.responseTo) {
+            const w = pending.get(m.responseTo);
+            if (w) {
+                clearTimeout(w.timer); pending.delete(m.responseTo);
+                result === 0 ? w.resolve(m) : w.reject(new Error(name + ' answered ' + result));
+            }
+        }
+    }
+
+    async function findChars(server) {
+        const services = await server.getPrimaryServices().catch(() => []);
+        log('in', 'services: ' + (services.map(s => s.uuid.replace(/^0000(....)-0000-1000-8000-00805f9b34fb$/, '0x$1')).join(', ') || 'none visible'));
+        let w = null, n = null;
+        for (const s of services) {
+            const chars = await s.getCharacteristics().catch(() => []);
+            for (const c of chars) {
+                const p = c.properties;
+                const props = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => p[k]).join(' ');
+                log('in', '  ' + s.uuid.slice(4, 8) + ' / ' + c.uuid + '  ' + props);
+                if (c.uuid === CH_WRITE) w = c;
+                if (c.uuid === CH_NOTIFY) n = c;
+            }
+        }
+        return [w, n];
+    }
+
+    function cleanup() {
+        for (const w of pending.values()) { clearTimeout(w.timer); w.reject(new Error('disconnected')); }
+        pending.clear();
+        reasm.reset();
+        session = null; chWrite = chNotify = null;
+        writeChain = Promise.resolve(); inChain = Promise.resolve();
+        $('statusBtn').disabled = true;
+        $('disconnectBtn').disabled = true;
+        $('connectBtn').disabled = false;
+    }
+
+    function onDisconnected() {
+        log('err', 'disconnected');
+        // A failed handshake has already said why; keep that on screen.
+        if (session && session.paired) setStatus('bad', 'Disconnected');
+        cleanup();
+    }
+
+    async function connect() {
+        saveKeys();
+        const id = $('kId').value.trim(), key = $('kKey').value.trim(), uuid = $('kUuid').value.trim();
+        if (!id || !key || !uuid) { setStatus('bad', 'Fill in all three keys first'); return; }
+        if (key.length < 6) { setStatus('bad', 'The local key looks too short'); return; }
+
+        $('connectBtn').disabled = true;
+        try {
+            setStatus('wait', 'Choose the tape in the picker…');
+            const opts = $('allDevices').checked
+                ? { acceptAllDevices: true, optionalServices: SVC }
+                : { filters: [{ services: [0xa201] }, { services: [0xfd50] }, { services: [0x1910] }], optionalServices: SVC };
+            device = await navigator.bluetooth.requestDevice(opts);
+            device.addEventListener('gattserverdisconnected', onDisconnected);
+            log('out', 'connecting to ' + (device.name || '(no name)') + '…');
+            setStatus('wait', 'Connecting…');
+            const server = await device.gatt.connect();
+            [chWrite, chNotify] = await findChars(server);
+            if (!chWrite || !chNotify) {
+                setStatus('bad', 'No Tuya Bluetooth service on this device');
+                log('err', 'the Tuya characteristics 2b10/2b11 were not found; the services above are all this device shows');
+                device.gatt.disconnect();
+                return;
+            }
+            session = newSession(key);
+            chNotify.addEventListener('characteristicvaluechanged', onNotify);
+            await chNotify.startNotifications();
+            $('disconnectBtn').disabled = false;
+
+            setStatus('wait', 'Handshake…');
+            await send(TY.DEVICE_INFO, new Uint8Array(0));
+            setStatus('wait', 'Pairing…');
+            await send(TY.PAIR, pairingRequest(uuid, session.localKey6, id));
+            session.paired = true;
+            setStatus('ok', 'Paired with ' + (device.name || 'the tape') + '. Take a measurement.');
+            $('statusBtn').disabled = false;
+            send(TY.DEVICE_STATUS, new Uint8Array(0)).catch(e => log('err', e.message));
+        } catch (e) {
+            if (e.name === 'NotFoundError') { setStatus('idle', 'No device chosen'); }
+            else {
+                log('err', e.name + ': ' + e.message);
+                setStatus('bad', e.message);
+                if (/wrong key|security flag|refused|answered/.test(e.message)) setStatus('bad', 'The tape did not accept the keys. Check all three.');
+            }
+            if (device && device.gatt.connected) device.gatt.disconnect();
+            else cleanup();
+        }
+    }
+
+    $('connectBtn').onclick = connect;
+    $('statusBtn').onclick = () => send(TY.DEVICE_STATUS, new Uint8Array(0)).catch(e => log('err', e.message));
+    $('disconnectBtn').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
+
+    if (!navigator.bluetooth) {
+        $('noBt').hidden = false;
+        $('connectBtn').disabled = true;
+    }
+})();
+</script>
+
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+
+</body>
+</html>

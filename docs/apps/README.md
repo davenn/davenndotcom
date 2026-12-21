@@ -15,15 +15,20 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Glucose | [glucose.md](glucose.md) | CGM readings and annotations |
 | Flight Tracker | [flighttracker.md](flighttracker.md) | accounts, flights |
 | Daily Tasks | [dailytasks.md](dailytasks.md) | leaderboard, optional sync |
+| DIY Projects | [diyprojects.md](diyprojects.md) | private projects, private photos (Toolshare accounts) |
 | Meeting Cost Timer | [meetingtimer.md](meetingtimer.md) | weekly board |
 | Track Timer | [tracktimer.md](tracktimer.md) | saved sessions |
 | Reaction Test | [reactiontest.md](reactiontest.md) | weekly top ten |
 | Face Breaker | [facebreaker.md](facebreaker.md) | weekly top ten |
+| Crumple | [crumple.md](crumple.md) | none |
 | Pomodoro | [pomodoro.md](pomodoro.md) | none |
 | Cribbage | [cribbage.md](cribbage.md) | none |
+| Bonk Arena | [bonk.md](bonk.md) | rooms and the phone-to-phone handshake; the game runs on the host's phone |
+| Sheepshead | [sheepshead.md](sheepshead.md) | the whole game: dealing, rules, bots, money; a TV page |
 | Cali's Movie List | [movielist.md](movielist.md) | added movies, Claude drafting |
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |
+| Secret Santa | [secretsanta.md](secretsanta.md) | sign up, the draw, anonymous chats, notices |
 | Stats (unlisted) | [stats.md](stats.md) | page views, API usage, city lookup |
 | Finance (unlisted) | [finance.md](finance.md) | one encrypted vault |
 

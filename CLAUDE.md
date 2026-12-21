@@ -32,7 +32,9 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `<app>.html` | One file per app; see the inventory below |
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
-| `gifts.html` | Private gift-idea list. **Unlisted** — not on the home grid, `noindex` |
+| `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
+| `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
+| `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
@@ -44,6 +46,8 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `CHANGELOG.md` | **Load-bearing** — edits here text and email subscribers. See Deploy |
 | `.github/workflows/deploy.yml` | Lint, FTP deploy, changelog notification |
 | `.env` | Credentials. Never deployed (excluded in the workflow) |
+| `mannixbros.com/` | On the server only, not in this repo: the document root of mannixbros.com, the owner's brother's site, an addon domain on the same hosting account. It is deployed by the `davenn/mannixbros` repo with its own FTP login, which is locked to that folder. This repo's deploy leaves it alone because it only touches files listed in its own FTP state file: never create a `mannixbros.com/` path here, and never set `dangerous-clean-slate`, which would wipe it. PHP there runs as the same user as `api.php` and could read `.env` |
+| `uploads/` | Server only, never in git or deployed. `tools/` holds Toolshare's public photos; `diy/` holds DIY Projects' private photos behind a deny-all `.htaccess` the API writes itself |
 
 ## App inventory
 
@@ -54,17 +58,22 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Track Timer | `tracktimer.html` | `track_sessions` | — |
 | Toolshare | `toolshare.html` | `tb_users` `tb_tools` `tb_requests` `tb_sessions` `tb_friendships` | `X-Auth-Token` |
 | Flight Tracker | `flighttracker.html` | `ft_users` `ft_flights` | `X-Auth-Token` |
-| Glucose | `glucose.html`, `bgcast.html` | `bg_readings` `bg_events` | `X-BG-Token` (read), `X-Admin-Secret` (ingest) |
+| Glucose | `glucose.html`, `bgcast.html`, `glucose-report.html` (unlisted snapshot, data built in) | `bg_readings` `bg_events` `bg_pump` `bg_pump_cursor` | `X-BG-Token` (read), `X-Admin-Secret` (ingest) |
 | Confidence Pool | `nflpool.html` | `cp_weeks` `cp_games` `cp_entries` `cp_picks` `cp_players` `cp_pending` | `X-Admin-Secret` (admin only) |
 | WildcatsXC | `wildcatsxc.html` | `xc_meets` `xc_athletes` `xc_results` `xc_pin_attempts` | `X-XC-PIN` (shared team PIN) on every endpoint |
 | Daily Tasks | `dailytasks.html` | `dt_scores` `dt_tasks` | none for the leaderboard; `X-Auth-Token` (Toolshare accounts) for cross-device sync |
+| DIY Projects | `diyprojects.html` | `diy_projects` `diy_photos` | `X-Auth-Token` (Toolshare accounts) on every endpoint; private per user, photos served only through `diy_photo` |
 | Face Breaker | `facebreaker.html` | `fb_scores` | — |
+| Crumple | `crumple.html` | — | local only |
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
-| Cribbage | `cribbage.html` | — | local only |
+| Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
+| Bonk Arena | `bonk.html` (real-time battle for up to eight phones; the game runs on the host's phone and travels over WebRTC) | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
+| Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
-| Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` | `X-Auth-Token` (Toolshare accounts); every row scoped to its owner |
+| Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
+| Secret Santa | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
 | Legal | `privacy.html`, `terms.html` | — | static |
 | Finance | `finance.html` | `fn_vault` | `X-Admin-Secret` (the Stats secret; the vault is also encrypted in the browser with a key derived from it) |
 | Stats | `stats.html`, plus the beacon on every page | `an_hits` `an_daily` `an_salt` `an_api` `an_ai` `an_fixed_costs` `an_cache` | `X-Admin-Secret` to read; beacon open |
@@ -81,14 +90,14 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   `$action` comes from `?action=`. Each branch ends by echoing JSON and exiting.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
-  `bg_` glucose, `dt_` Daily Tasks, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `fn_` Finance, `gf_` Gifts, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Bonk Arena, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
   no migration files, so column *changes* to an existing table need a manual
   `ALTER` against the live DB — `CREATE TABLE IF NOT EXISTS` will not apply them.
-- **Auth** is five unrelated schemes, by design:
+- **Auth** is seven unrelated schemes, by design:
   - `X-Auth-Token` → two separate implementations that share the header name:
     `authUser()` / `requireAuth()` resolves it against `tb_sessions` (Toolshare
     supports multiple sessions per user), while `ftAuthUser()` /
@@ -96,17 +105,32 @@ before deploying for exactly this reason. Never push PHP you have not linted.
     token is meaningless to Flight Tracker and vice versa. Daily Tasks'
     cross-device sync (`dt_get_tasks`, `dt_save_tasks`) reuses Toolshare
     accounts via `requireAuth()` — its leaderboard endpoints stay open.
-    Gifts (`gf_*`) uses Toolshare accounts the same way, for every endpoint
+    DIY Projects (`diy_*`) uses Toolshare accounts the same way, for every
+    endpoint. `diy_photo` serves photo files only to their owner
   - `X-BG-Token` → `bgRequireRead()`, a single shared read token for glucose
   - `X-XC-PIN` → `xcRequirePin()`, one shared team PIN for every WildcatsXC
     endpoint, checked against `XC_PIN` in `.env` and rate-limited per IP in
     `xc_pin_attempts`. It guards minors' names, so it is never hardcoded
+  - `X-CR-Token` → `crSeat()`, a seat in one online cribbage game: a random
+    token `cr_new` / `cr_join` hand out, stored only as its SHA-256. No
+    accounts; making and joining games is capped per IP in `cr_log`
+  - `X-BK-Token` → `bkMe()`, one phone in a Bonk Arena room: a random token
+    `bk_new` / `bk_join` hand out, stored only as its SHA-256. The game itself
+    never reaches the server; see External services for the WebRTC note
+  - `X-SH-Token` → `shSeat()`, a seat in one Sheepshead game, from `sh_new` /
+    `sh_join`, kept only as a SHA-256 hash inside the game's state. The TV's
+    `sh_watch` is open to anyone with the game code, which is also the join
+    code, and shows no cards. Bots move only when a phone or the TV polls
+    (`shTick`), since nothing runs between requests
   - `X-Admin-Secret` → operator-only endpoints (ingest, notify, roster, purge),
     plus Stats and Finance, the owner's two unlisted apps
   - none → the leaderboard and timer apps write unauthenticated, and so do
-    the page-view beacon `an_hit` and Cali's Movie List (by the owner's
-    choice). `ml_draft` is a paid Claude call, so `mlDraftLimit()` caps it at
-    30 per IP per hour in `ml_draft_log` instead
+    the page-view beacon `an_hit`, Cali's Movie List and Gifts (both by the
+    owner's choice). `ml_draft` is a paid Claude call, so `mlDraftLimit()`
+    caps it at 30 per IP per hour in `ml_draft_log` instead. Gifts' `gf_scan`
+    is too, so `gfScanLimit()` caps it at 30 an hour for the whole list.
+    Gifts was signed in with Toolshare accounts until the owner opened it;
+    its rows still carry a `user_id`, which `gfOwner()` fills with the owner's
 - **Endpoint comments already exist** above the non-obvious branches and explain
   intent, not mechanics. Read them before changing a branch, and keep the habit.
 
@@ -258,7 +282,8 @@ must be made on the host** — pushing will not update it.
 `DB_HOST` `DB_NAME` `DB_USER` `DB_PASS` · `UPLOAD_DIR` `UPLOAD_URL` ·
 `MAIL_FROM` `MAIL_FROM_NAME` `MAIL_REPLY_TO` `APP_URL` ·
 `TWILIO_ACCOUNT_SID` `TWILIO_AUTH_TOKEN` `TWILIO_FROM_NUMBER` ·
-`ADMIN_SECRET` `BG_READ_TOKEN` `BG_TIMEZONE` · `TEST_PHONE` · `XC_PIN` · `GEOIP_DB`
+`ADMIN_SECRET` `BG_READ_TOKEN` `BG_TIMEZONE` · `TEST_PHONE` · `XC_PIN` · `GEOIP_DB` ·
+`TMDB_API_KEY` · `GIFTS_USER_ID` · `SS_ADMIN_PIN`
 
 `TEST_PHONE` is the one number `?action=resetTestPhone` may delete from
 `subscribers`, in stored form (`+1` and ten digits). The repo is public, so it
@@ -266,6 +291,22 @@ lives only in the server `.env`. Unset, the endpoint does nothing.
 
 `XC_PIN` is the WildcatsXC team PIN, for the same reason only in the server
 `.env`. Unset, every WildcatsXC endpoint answers 503 — locked, not open.
+
+`GIFTS_USER_ID` is optional: the Toolshare account id whose Gifts list is the
+one shared list. Unset, `gfOwner()` uses the only account that has Gifts data,
+which covers the owner's existing list; it must be set if a second account
+ever had a Gifts list, or on a fresh database, or every Gifts call answers
+503.
+
+`SS_ADMIN_PIN` is the organizer's 4-digit Secret Santa PIN. The first
+request after it is set makes the organizer's account (Davenn) with it; it is
+only in the server `.env` because the repo is public. Unset, Secret Santa has
+no organizer, so nobody can draw names or send notices.
+
+`TMDB_API_KEY` is optional: a free TMDB API key (v3 key or v4 read access
+token, either works) used to look up posters for movies added to Cali's Movie
+List. Unset, added movies show their emoji, as before, and are filled in by
+`ml_poster` once it is set. Server `.env` only.
 
 `GEOIP_DB` is optional: the path to MaxMind's `GeoLite2-City.mmdb`. Unset, it
 defaults to one level above the web root. The file is licensed, never
@@ -280,15 +321,47 @@ against a local env file.
 
 - **Anthropic API** — Toolshare's `tb_identify_tool` (photo → tool details),
   Confidence Pool's `cp_scan` (photo of a filled pick sheet → picks) and
-  WildcatsXC's `xc_scan` (results PDF → runners and times), and Cali's Movie
-  List's `ml_draft` (title → year, emoji, tissue rating, vibe, tags). Uses
-  `claude-opus-5`, `claude-opus-5-5` (WildcatsXC streamed, and Movie List, both
-  with server-side refusal fallbacks) and `claude-haiku-4-5-20251001`.
+  WildcatsXC's `xc_scan` (results PDF → runners and times), Cali's Movie
+  List's `ml_draft` (title → year, emoji, tissue rating, vibe, tags), and
+  Gifts' `gf_scan` (photo or screenshot of a list → items to check, built on
+  `cp_scan`'s pattern and its `cpPrepareImage`; capped at 30 an hour for the
+  whole list by `gfScanLimit()` in `gf_scan_log`). Uses `claude-opus-5`,
+  `claude-opus-5-5` (WildcatsXC streamed, Movie List and Gifts, all with
+  server-side refusal fallbacks) and `claude-haiku-4-5-20251001`.
+- **TMDB** (`api.themoviedb.org`) — Cali's Movie List looks up the poster of
+  each added movie by title and year (`mlTmdbPoster()`, from `ml_add`, and
+  `ml_poster` for movies added before a key was set). Images are hotlinked
+  from `image.tmdb.org`, as the built-ins' are, and the page footer credits
+  TMDB as its terms require.
+- **Wikipedia** (`en.wikipedia.org`) — the fallback for Movie List posters
+  when TMDB cannot supply one (no key, or no poster): `mlWikiPoster()`
+  searches for the film article and takes its lead image, hotlinked from
+  `upload.wikimedia.org`. No key; it sends a descriptive User-Agent, as
+  Wikimedia asks. `mlFindPoster()` tries TMDB first, then Wikipedia.
 - **Twilio** — outbound SMS for subscriber notifications; inbound webhook at
   `?action=cp_sms` for Confidence Pool pick submission by text.
 - **ESPN** (`site.api.espn.com`, `cdn.espn.com`) — unofficial, unauthenticated
   scores and schedule feed for Confidence Pool. It breaks without notice;
   `?action=cp_diag` probes the outbound path from the web host itself.
+- **Web Push services** (Google FCM, Mozilla, Apple, Microsoft) — online
+  Cribbage's and Sheepshead's turn notifications, and Secret Santa's notices
+  and messages (through the same `crPushSend`). `crPushSeat` POSTs encrypted messages
+  straight to the endpoint each browser gave, only on the hosts
+  `crPushHostOk` allows. The VAPID key is generated on first use and kept in
+  `cr_vapid`, not `.env`, so there is nothing to configure.
+- **Google Cast** — Sheepshead's Chromecast button is Google's Cast SDK
+  (`cast_sender.js`, loaded only for the host of a running game in Chrome)
+  launching a Cast app registered in the owner's Cast developer console,
+  app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
+  game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
+  Pomodoro and Glucose cast with the Presentation API instead, which works
+  only from Chrome on a computer.
+- **WebRTC, with no servers** — Bonk Arena's phones talk to the host's phone
+  directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
+  purpose**: no third party sees anyone's address, which `privacy.html`
+  promises, at the cost that only phones on one network connect directly.
+  The rest fall back to `bk_relay` through `api.php`. Do not add a public
+  STUN server without updating the privacy page.
 - **MileSplit** (`*.milesplit.com`) — WildcatsXC's `xc_milesplit` imports one
   meet from a link a coach pastes, through the same unofficial, unauthenticated
   performances API MileSplit's own results page loads. In the app it is **one
@@ -315,7 +388,9 @@ daily-salted hash, and city comes from a local GeoLite2 lookup. Keep it that
 way: anything that would identify a person across days, or send visitor data
 to a third party, contradicts `privacy.html`. Separately, a shutdown hook
 counts every `api.php` request into `an_api`, so new endpoints are tracked
-without doing anything. Details are in `docs/apps/stats.md`.
+without doing anything. A branch can set `$an_skip` to leave its request
+out: `cr_state` does for polls that find nothing new, which online cribbage
+sends every few seconds. Details are in `docs/apps/stats.md`.
 
 **Costs.** Every Claude API call logs its token use through `anLogAi()` into
 `an_ai`, and `stats.html` prices it with the table in `anAiPrice()`. **A new

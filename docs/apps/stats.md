@@ -67,7 +67,9 @@ fatal error (an uncaught exception included), and the elapsed ms. Every branch
 ends in `exit`, and shutdown functions still run after `exit`, so no endpoint
 has to opt in. Anything that falls through to the final `Unknown action`
 response is pooled as `(unknown)`, so junk URLs cannot grow the table.
-`an_hit` and `an_stats` are left out.
+`an_hit` and `an_stats` are left out, and so is any request whose branch sets
+`$an_skip`: `cr_state` does for a poll that finds the game unchanged, since
+online cribbage polls every few seconds and would otherwise top the table.
 
 ## Costs
 

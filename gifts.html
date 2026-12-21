@@ -24,6 +24,10 @@
             t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', t);
+        // Christmas dress, from mid November to Twelfth Night. The rest of the
+        // year (birthdays and the like) the page is plain.
+        var d = new Date(), m = d.getMonth(), day = d.getDate();
+        if ((m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6)) document.documentElement.classList.add('xmas');
     })();
 </script>
 <style>
@@ -66,6 +70,59 @@
     }
     button { font: inherit; }
 
+    /* ── CHRISTMAS (html.xmas, mid Nov to 6 Jan) ──
+       A pine wash beside the red one, a candy-stripe under the nav, holly by
+       the title, a flip-clock countdown beside it and a light snowfall that stops
+       for reduced motion. Decoration only: no status colour changes. */
+    :root { --pine: #2f7a46; --pine-wash: rgba(47,122,70,0.08); --snow: rgba(150,170,190,0.55); }
+    [data-theme="dark"] { --pine-wash: rgba(70,160,100,0.09); --snow: rgba(255,255,255,0.55); }
+    .xmas body::before {
+        background:
+            radial-gradient(55vmax 38vmax at 0% 0%, var(--wash), transparent 70%),
+            radial-gradient(50vmax 40vmax at 100% 70%, var(--pine-wash), transparent 70%);
+    }
+    .xmas nav::after {
+        content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; pointer-events: none;
+        background: repeating-linear-gradient(-45deg, #c4372f 0 7px, #f4efe6 7px 12px, var(--pine) 12px 19px, #f4efe6 19px 24px);
+    }
+    .holly { display: none; }
+    .xmas .holly { display: inline-block; width: 0.8em; height: 0.64em; margin-left: 0.1em; vertical-align: 0.3em; }
+    /* Flip-clock countdown, right of the title: two digit tiles split across
+       the middle like a split-flap card, and "days" under them. The tiles
+       flip in on load and again when the day changes at midnight. */
+    .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .title-row h1 { min-width: 0; }
+    .flip { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .flip[hidden] { display: none; }
+    .flip-tiles { display: flex; gap: 3px; perspective: 260px; }
+    .flip-d {
+        position: relative; width: 30px; height: 42px; border-radius: 6px; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+        font-family: var(--font-disp); font-size: 27px; font-weight: 700; line-height: 1; color: #f4efe6;
+        background: linear-gradient(#2c2e33 0 50%, #1d1f24 50% 100%);
+        box-shadow: 0 2px 0 rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.07);
+    }
+    [data-theme="dark"] .flip-d { box-shadow: 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 0 rgba(255,255,255,0.07); }
+    .flip-d::after {
+        content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px;
+        background: rgba(0,0,0,0.6); box-shadow: 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .flip-d.go { animation: flip-in 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+    .flip-d.go + .flip-d.go { animation-delay: 0.09s; }
+    @keyframes flip-in { from { transform: rotateX(-90deg); } to { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .flip-d.go { animation: none; } }
+    .flip-cap { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+    @media (min-width: 1000px) {
+        .flip-d { width: 36px; height: 50px; font-size: 32px; }
+    }
+    .snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .snow i {
+        position: absolute; top: -12px; border-radius: 50%; background: var(--snow);
+        animation: snowfall linear infinite;
+    }
+    @keyframes snowfall { to { transform: translate(var(--drift), calc(100vh + 24px)); } }
+    @media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+
     /* ── NAV ── */
     nav {
         position: fixed; top: 0; left: 0; right: 0;
@@ -77,21 +134,26 @@
     .nav-logo { font-family: var(--font-mono); font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; }
     .nav-logo strong { color: #fff; }
     .nav-right { display: flex; align-items: center; gap: 1rem; }
-    .nav-user { font-family: var(--font-mono); font-size: 11.5px; color: rgba(255,255,255,0.55); max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-link {
         font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
         color: rgba(255,255,255,0.5); background: none; border: none; cursor: pointer; padding: 4px 0;
     }
     .nav-link:hover { color: #fff; }
-    .nav-link[hidden], .nav-user[hidden] { display: none; }
+    .nav-link[hidden] { display: none; }
+    /* Install is an icon, shown in the browser and hidden once the page is
+       running as the installed app. */
     .btn-install {
-        display: none; align-items: center;
-        font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
-        color: rgba(255,255,255,0.5); background: none;
-        border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 28px; padding: 0;
+        color: rgba(255,255,255,0.6); background: none;
+        border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; cursor: pointer;
     }
-    .btn-install.ready { display: flex; }
-    .btn-install:hover { color: rgba(255,255,255,0.9); border-color: rgba(255,255,255,0.4); }
+    .btn-install svg { width: 16px; height: 16px; }
+    .btn-install:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
+    .btn-install[hidden] { display: none; }
+    @media (display-mode: standalone) { .btn-install { display: none; } }
+    .install-steps { font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin: 0 0 16px 1.2em; }
+    .install-steps li + li { margin-top: 6px; }
+    .install-steps b { color: var(--text-primary); font-weight: 600; }
     .theme-toggle { width: 44px; height: 24px; cursor: pointer; background: none; border: none; padding: 0; flex: none; }
     .theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
     [data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
@@ -102,6 +164,7 @@
     main { max-width: 760px; margin: 0 auto; padding: 28px 16px 80px; }
 
     /* ── HEADER ── */
+    .eyebrow[hidden] { display: none; }
     .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
     h1 { font-family: var(--font-disp); font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; }
     .sub { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-top: 10px; max-width: 540px; }
@@ -151,6 +214,15 @@
         border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
     }
     .btn-quiet:hover { border-color: var(--text-muted); }
+    .btn-icon {
+        flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0;
+        border-radius: 8px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
+    }
+    .btn-icon svg { width: 18px; height: 18px; }
+    .btn-icon:hover { border-color: var(--text-muted); }
+    /* The main action keeps the accent fill it had as "+ Person". */
+    .btn-icon.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-icon.primary:hover { opacity: 0.88; }
     .btn-danger {
         font-family: var(--font-mono); font-size: 11.5px; padding: 0; cursor: pointer; margin-right: auto;
         background: none; border: none; color: var(--bad); text-decoration: underline; text-underline-offset: 3px;
@@ -160,38 +232,82 @@
     }
 
     /* ── PEOPLE: small cards, two to a row even on a phone ── */
-    .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    /* align-items: start, so opening one card does not stretch its neighbours. */
+    .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
     .empty { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); text-align: center; padding: 40px 12px; line-height: 1.7; }
     .empty .btn-primary { margin-top: 14px; }
 
-    /* A column, so the add box sits at the bottom of every card in a row. */
+    /* Each card is a drop-down: the header (name, status, idea count) is
+       always shown, and the ideas and add box open beneath it. */
     .person {
-        display: flex; flex-direction: column; min-width: 0;
-        background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 10px 8px;
+        min-width: 0;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
     }
     .person.flash { animation: flash 1.2s ease; }
     @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); } 100% { box-shadow: none; } }
     @media (prefers-reduced-motion: reduce) { .person.flash { animation: none; } }
-    .p-name {
-        align-self: flex-start; max-width: 100%; text-align: left; cursor: pointer;
-        background: none; border: none; padding: 0; color: inherit;
-        font-family: var(--font-disp); font-size: 1.05rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere;
+    /* Tap the header to open or close the card; hold anywhere on the card
+       (or right-click) to rename or remove the person. No callout or text
+       selection, so a long press on a phone reaches the page. */
+    .person { -webkit-touch-callout: none; }
+    .p-head {
+        display: block; list-style: none; cursor: pointer; padding: 7px 8px; border-radius: 10px;
+        -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
     }
-    .p-name:hover { text-decoration: underline; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
-    .p-flag { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 3px; }
-    .p-flag.need { color: var(--accent); }
-    .p-flag.got { color: var(--bought); }
+    .p-head::-webkit-details-marker { display: none; }
+    .p-head::marker { content: ''; }
+    .p-head:hover .p-name { text-decoration: underline; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
+    /* Name on the left, the open-idea count on the right of the same line. */
+    .p-top { display: flex; align-items: baseline; gap: 6px; }
+    .p-name {
+        flex: 1; min-width: 0; display: block; font-family: var(--font-disp); font-size: 1rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere;
+    }
+    .person.holding { transform: scale(0.97); transition: transform 0.35s ease; }
+    @media (prefers-reduced-motion: reduce) { .person.holding { transform: none; } }
+    .p-counts { flex: none; display: flex; align-items: baseline; gap: 7px; }
+    .p-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .p-count.got { color: var(--bought); font-weight: 500; }
+    .p-count.spent { color: var(--text-secondary); }
+    .p-body { padding: 0 8px 7px; }
+    .p-body > .ideas:first-child, .p-body > .no-ideas:first-child { margin-top: 0; }
 
-    .ideas { list-style: none; margin-top: 8px; }
-    .idea { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
+    .ideas { list-style: none; margin-top: 6px; }
+    /* Each idea is a row that can slide: right on an open idea marks it
+       bought, left on a bought one puts it back. What it will become shows
+       behind the row, colour and word together. pan-y keeps vertical
+       scrolling with the browser and hands sideways drags to the page. */
+    .idea { position: relative; border-radius: 6px; overflow: hidden; }
+    .idea-row {
+        position: relative; display: flex; align-items: flex-start; gap: 5px; padding: 2px 0;
+        background: var(--surface); touch-action: pan-y;
+    }
+    .idea-row.snap { transition: transform 0.2s ease; }
+    @media (prefers-reduced-motion: reduce) { .idea-row.snap { transition: none; } }
+    .idea::before {
+        position: absolute; inset: 0; display: none; align-items: center; border-radius: 6px; padding: 0 8px;
+        font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .idea.sw-right::before { content: '\2713  Bought'; display: flex; background: var(--bought); color: #fff; opacity: 0.55; }
+    .idea.sw-left::before  { content: 'Idea'; display: flex; justify-content: flex-end; background: var(--surface-2); color: var(--text-secondary); opacity: 0.55; }
+    .idea.sw-past::before  { opacity: 1; }
     .idea-title {
         flex: 0 1 auto; min-width: 0; text-align: left; cursor: pointer; background: none; border: none; padding: 0; color: inherit;
         font-family: var(--font-ui); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere;
     }
     .idea-title:hover { text-decoration: underline; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
     .idea-price { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
-    .idea-link { flex: none; font-size: 12px; line-height: 1.35; color: var(--text-muted); text-decoration: none; padding: 0 2px; }
-    .idea-link:hover { color: var(--accent); }
+    /* The link is a button-sized chip pinned to the end of the row, in the
+       accent colour, so it is easy to see and to hit. The negative margins
+       spend the row's own padding, so a row with a link is no taller. */
+    .idea-link {
+        flex: none; display: flex; align-items: center; justify-content: center;
+        width: 30px; height: 22px; margin: -2px 0 -2px auto;
+        border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+        text-decoration: none;
+    }
+    .idea-link svg { width: 14px; height: 14px; }
+    .idea-link:active { background: var(--accent); color: #fff; }
+    @media (hover: hover) { .idea-link:hover { background: var(--accent); color: #fff; } }
 
     /* The status pill is a button: one tap moves an idea along idea → bought → given. */
     .pill {
@@ -204,6 +320,13 @@
     .pill.s-bought { background: var(--bought); border-color: var(--bought); color: #fff; }
     .pill.s-given  { background: var(--given);  border-color: var(--given);  color: #fff; }
     .pill:disabled { opacity: 0.6; cursor: progress; }
+    /* An open idea is just a lightbulb; bought and given keep their word, since
+       those are the coloured states and colour is never shown alone. */
+    .pill.s-idea {
+        margin-top: 0; padding: 0 1px; border-color: transparent; background: none;
+        font-size: 13px; line-height: 1.35; letter-spacing: 0; text-transform: none;
+    }
+    .pill.s-idea:hover { border-color: transparent; transform: scale(1.15); }
 
     .no-ideas { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-top: 8px; }
 
@@ -213,17 +336,13 @@
     .given-box .ideas { margin-top: 2px; }
     .given-box .idea-title { color: var(--text-secondary); }
 
-    .quick { display: flex; gap: 4px; margin-top: auto; padding-top: 8px; }
+    /* Enter adds the idea; there is no button. */
+    .quick { display: flex; padding-top: 6px; }
     .quick input {
-        flex: 1; min-width: 0; height: 30px; font: inherit; font-size: 13px; color: var(--text-primary);
+        flex: 1; min-width: 0; height: 28px; font: inherit; font-size: 13px; color: var(--text-primary);
         background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px;
     }
     .quick input::placeholder { color: var(--text-muted); }
-    .quick button {
-        flex: none; width: 30px; height: 30px; padding: 0; border-radius: 6px; cursor: pointer;
-        border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); font-size: 16px; line-height: 1;
-    }
-    .quick button:hover { border-color: var(--text-muted); }
 
     @media (min-width: 480px) and (max-width: 999px) {
         .search { flex-basis: 200px; }
@@ -236,22 +355,19 @@
         main { max-width: 1180px; padding: 36px 28px 80px; }
         .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
         .side { position: sticky; top: calc(var(--nav-h) + 18px); margin-bottom: 0; }
-        #filter, #btn-add-person { flex: 1 1 100%; }
+        #filter { flex: 1 1 100%; }
         .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .stat { padding: 8px 10px; }
         .stat b { font-size: 1.3rem; }
         .stat span { font-size: 10.5px; }
         .list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-        .person { padding: 12px 12px 10px; }
-        .p-name { font-size: 1.15rem; }
+        .p-head { padding: 9px 10px; }
+        .p-body { padding: 0 10px 9px; }
+        .p-name { font-size: 1.1rem; }
         .idea-title { font-size: 13.5px; }
     }
 
     /* ── SIGN IN ── */
-    .auth { max-width: 380px; margin: 28px 0 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-    .auth[hidden] { display: none; }
-    .auth p { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); line-height: 1.65; margin-bottom: 16px; }
-    .auth .seg { margin-bottom: 16px; }
     .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
     .field[hidden] { display: none; }
     .field label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
@@ -263,13 +379,18 @@
     .field textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
     .field .hint { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .auth-err, .dlg-err { font-family: var(--font-mono); font-size: 11.5px; color: var(--bad); margin-bottom: 12px; line-height: 1.5; }
-    .auth-err:empty, .dlg-err:empty { display: none; }
-    .auth .btn-primary { width: 100%; }
+    .dlg-err { font-family: var(--font-mono); font-size: 11.5px; color: var(--bad); margin-bottom: 12px; line-height: 1.5; }
+    .dlg-err:empty { display: none; }
 
     /* ── DIALOGS ── */
+    /* A dialog is centred in the part of the screen that is actually visible:
+       --vv-top and --vv-bottom (set from window.visualViewport) are 0 until an
+       on-screen keyboard opens, then --vv-bottom is the keyboard's height, so
+       the dialog moves up above it instead of sitting behind it. */
     dialog {
-        margin: auto; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+        top: var(--vv-top, 0px); bottom: var(--vv-bottom, 0px);
+        margin: auto; width: min(440px, calc(100vw - 24px));
+        max-height: calc(100dvh - var(--vv-top, 0px) - var(--vv-bottom, 0px) - 16px); overflow: auto;
         background: var(--surface); color: var(--text-primary);
         border: 1px solid var(--border); border-radius: 14px; padding: 20px;
     }
@@ -277,7 +398,63 @@
     dialog h2 { font-family: var(--font-disp); font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; }
     .dlg-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
     .dlg-actions .btn-danger[hidden] { display: none; }
+    /* Swiping a dialog down closes it, so it does not pan; nothing in one scrolls. */
+    dialog[open] { touch-action: none; }
+    /* With the keyboard up there may be too little room for the whole dialog,
+       so let it scroll; swipe-down-to-close gives way to that while it is up. */
+    .kb dialog[open] { touch-action: pan-y; }
+    dialog.drag { transition: none; }
+    dialog.settle { transition: transform 0.2s ease; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
+    #dlg-idea { padding: 14px 14px 12px; }
+    .di-head { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
+    #di-title {
+        flex: 1; min-width: 0; font-family: var(--font-disp); font-size: 1.2rem; font-weight: 700; line-height: 1.25;
+        color: var(--text-primary); background: none; border: none; border-bottom: 1px solid transparent; border-radius: 0; padding: 2px 0;
+    }
+    #di-title:focus { outline: none; border-bottom-color: var(--accent); }
+    .di-trash {
+        flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0;
+        background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text-muted); cursor: pointer;
+    }
+    .di-trash svg { width: 17px; height: 17px; }
+    .di-trash:hover { color: var(--bad); border-color: var(--border); }
+    .di-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; margin-bottom: 6px; }
+    .di-row input, .di-note {
+        width: 100%; font: inherit; font-size: 14.5px; color: var(--text-primary); background: var(--surface-2);
+        border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .di-row input::placeholder, .di-note::placeholder { color: var(--text-muted); }
+    .di-price { position: relative; display: block; }
+    .di-price::before { content: '$'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+    .di-price input { padding-left: 20px; }
+    .di-note { display: block; resize: none; overflow: hidden; line-height: 1.4; }
+    /* Save sits at the end of the notes line, not on a line of its own; as the
+       notes grow, it stays at the bottom. */
+    .di-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; }
+    #di-save { height: 38px; }
+    #dlg-idea .dlg-err { margin: 8px 0 0; }
+
+    /* Add a list: who it is for, then the lines. */
+    #dlg-list { padding: 16px 14px 12px; }
+    #dlg-list h2 { font-size: 1.15rem; margin-bottom: 10px; }
+    .dl-for { display: grid; gap: 6px; margin-bottom: 8px; }
+    .dl-for select, .dl-for input, .dl-items {
+        width: 100%; font: inherit; font-size: 14.5px; color: var(--text-primary); background: var(--surface-2);
+        border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .dl-for select { font-family: var(--font-ui); }
+    .dl-for input[hidden] { display: none; }
+    .dl-items { display: block; resize: none; min-height: 150px; max-height: 45dvh; line-height: 1.45; touch-action: pan-y; }
+    .dl-items::placeholder, .dl-for input::placeholder { color: var(--text-muted); }
+    .dl-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 10px; }
+    .dl-file { white-space: nowrap; font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .dl-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); text-align: right; }
+    .dl-note { font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: var(--text-secondary); margin-bottom: 10px; }
+    .dl-note:empty { display: none; }
+    .dl-items.busy { opacity: 0.55; }
+    #dlg-list .dlg-actions { margin-top: 0; }
     /* ── TOAST ── */
     .toast {
         position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
@@ -289,9 +466,9 @@
     .toast.bad { background: var(--bad); color: #fff; }
 
     @media (max-width: 560px) {
-        .nav-user { display: none; }
         /* 16px keeps iOS from zooming the page when a box is tapped. */
-        .search, .quick input, .field input, .field textarea, .field select { font-size: 16px; }
+        .search, .quick input, .field input, .field textarea, .field select,
+        .di-row input, .di-note, .dl-for select, .dl-for input, .dl-items { font-size: 16px; }
     }
 </style>
 </head>
@@ -300,54 +477,94 @@
 <nav>
     <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
     <div class="nav-right">
-        <span class="nav-user" id="nav-user" hidden></span>
-        <button class="nav-link" id="btn-signout" type="button" hidden>Sign out</button>
         <button class="theme-toggle" id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle theme">
             <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
         </button>
-        <button class="btn-install" id="btn-install" type="button">⊕ Install</button>
+        <button class="btn-install" id="btn-install" type="button" title="Install Gifts" aria-label="Install Gifts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+            </svg>
+        </button>
     </div>
 </nav>
 
 <main>
-    <p class="eyebrow">Only you can see this list</p>
-    <h1>Gifts</h1>
-    <p class="sub">Who you are buying for, and your ideas for them. Tap a status to move it along.</p>
-
-    <!-- Signed out -->
-    <section class="auth" id="auth" hidden>
-        <p>Sign in with your davenn.com account, the same one Toolshare and Daily Tasks use. Your list is tied to it, so it follows you to every device and nobody else can see it.</p>
-        <div class="seg" role="group" aria-label="Account">
-            <button type="button" id="tab-login" aria-pressed="true">Sign in</button>
-            <button type="button" id="tab-register" aria-pressed="false">Create account</button>
+    <p class="eyebrow" id="eyebrow" hidden></p>
+    <div class="title-row">
+        <h1>Gifts<svg class="holly" viewBox="0 0 40 32" aria-hidden="true">
+            <ellipse cx="13" cy="20" rx="12" ry="5.5" transform="rotate(-28 13 20)" fill="#2f7a46"/>
+            <ellipse cx="27" cy="20" rx="12" ry="5.5" transform="rotate(28 27 20)" fill="#256238"/>
+            <circle cx="20" cy="12.5" r="4" fill="#c4372f"/><circle cx="15" cy="9" r="3.4" fill="#d9483f"/><circle cx="25" cy="9" r="3.4" fill="#b02e27"/>
+        </svg></h1>
+        <div class="flip" id="xmas-clock" role="img" hidden>
+            <div class="flip-tiles" aria-hidden="true"><span class="flip-d"></span><span class="flip-d"></span></div>
+            <span class="flip-cap" aria-hidden="true">days</span>
         </div>
-        <form id="auth-form" autocomplete="on">
-            <div class="field"><label for="a-user">Username</label><input id="a-user" autocomplete="username" autocapitalize="off" required></div>
-            <div class="field reg" hidden><label for="a-name">Display name</label><input id="a-name" autocomplete="name"></div>
-            <div class="field reg" hidden><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"></div>
-            <div class="field"><label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="current-password" required></div>
-            <p class="auth-err" id="auth-err" role="alert"></p>
-            <button class="btn-primary" id="auth-submit" type="submit">Sign in</button>
-        </form>
-    </section>
+    </div>
+    <p class="sub">Who you are buying for, and your ideas for them. Tap a name to open it, hold it to rename. Slide an idea right once you have bought it.</p>
 
-    <!-- Signed in -->
-    <section id="app" class="layout" hidden>
+    <section id="app" class="layout">
         <aside class="side">
             <div class="summary" id="summary"></div>
             <div class="toolbar">
                 <input class="search" id="search" type="search" placeholder="Find a person or idea" aria-label="Find a person or idea">
                 <div class="seg" id="filter" role="group" aria-label="Show">
                     <button type="button" data-f="all">All</button>
-                    <button type="button" data-f="need">Needs a gift</button>
+                    <button type="button" data-f="need">No gift</button>
                     <button type="button" data-f="got">Got one</button>
                 </div>
-                <button class="btn-primary" id="btn-add-person" type="button">+ Person</button>
+                <button class="btn-icon primary" id="btn-add-person" type="button" title="Add a person" aria-label="Add a person">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M19 8v6"/><path d="M16 11h6"/>
+                    </svg>
+                </button>
+                <button class="btn-icon" id="btn-add-list" type="button" title="Add a list of ideas" aria-label="Add a list of ideas">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 6h12"/><path d="M4 12h12"/><path d="M4 18h7"/><path d="M18 14v7"/><path d="M14.5 17.5h7"/>
+                    </svg>
+                </button>
             </div>
         </aside>
         <div class="list" id="list"></div>
     </section>
 </main>
+
+<!-- Shown when the browser has no install prompt of its own (iPhone, iPad, Safari, Firefox). -->
+<dialog id="dlg-install">
+    <form method="dialog">
+        <h2>Install Gifts</h2>
+        <ol class="install-steps" id="install-steps"></ol>
+        <div class="dlg-actions">
+            <button class="btn-primary" type="button" data-close>Got it</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Add a list: paste lines or pick a text file, one idea per line, for
+     someone on the list or a new person. -->
+<dialog id="dlg-list">
+    <form id="form-list" method="dialog">
+        <h2>Add a list</h2>
+        <div class="dl-for">
+            <label class="sr-only" for="dl-person">For</label>
+            <select id="dl-person"></select>
+            <label class="sr-only" for="dl-name">New person's name</label>
+            <input id="dl-name" maxlength="80" autocomplete="off" placeholder="New person's name" hidden>
+        </div>
+        <label class="sr-only" for="dl-items">Ideas, one per line</label>
+        <textarea id="dl-items" class="dl-items" maxlength="40000" placeholder="One idea per line.&#10;Links and $prices on a line are picked up.&#10;Or pick a photo of a list below."></textarea>
+        <div class="dl-meta">
+            <label class="dl-file" for="dl-file">Or pick a photo or file</label>
+            <input class="sr-only" id="dl-file" type="file" accept="image/*,.txt,.csv,.md,text/plain">
+            <span class="dl-count" id="dl-count" aria-live="polite"></span>
+        </div>
+        <p class="dl-note" id="dl-note"></p>
+        <p class="dlg-err" id="dl-err" role="alert"></p>
+        <div class="dlg-actions">
+            <button class="btn-primary" id="dl-save" type="submit" disabled>Add</button>
+        </div>
+    </form>
+</dialog>
 
 <dialog id="dlg-person">
     <form id="form-person" method="dialog">
@@ -362,30 +579,32 @@
     </form>
 </dialog>
 
+<!-- Edit idea: the name is the top line, the rest go by placeholder. Status is
+     left to the slide and the pill on the card, and an idea stays with the
+     person it was added under. Tap outside or swipe down to close. -->
 <dialog id="dlg-idea">
     <form id="form-idea" method="dialog">
-        <h2>Edit idea</h2>
-        <div class="field"><label for="di-title">Idea</label><input id="di-title" maxlength="200" required></div>
-        <div class="field"><label for="di-link">Link</label><input id="di-link" type="text" maxlength="600" placeholder="https://" inputmode="url" autocapitalize="off" spellcheck="false"></div>
-        <div class="row2">
-            <div class="field"><label for="di-price">Price ($)</label><input id="di-price" inputmode="decimal" placeholder="0.00"></div>
-            <div class="field">
-                <label for="di-status">Status</label>
-                <select id="di-status">
-                    <option value="idea">Idea</option>
-                    <option value="bought">Bought</option>
-                    <option value="given">Given</option>
-                </select>
-            </div>
+        <div class="di-head">
+            <label class="sr-only" for="di-title">Idea</label>
+            <input id="di-title" maxlength="200" required autocomplete="off">
+            <button class="di-trash" id="di-delete" type="button" title="Delete idea" aria-label="Delete idea">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>
+                </svg>
+            </button>
         </div>
-        <div class="field"><label for="di-person">For</label><select id="di-person"></select></div>
-        <div class="field"><label for="di-note">Notes</label><textarea id="di-note" maxlength="600" placeholder="Size, colour, where you saw it"></textarea></div>
-        <p class="dlg-err" id="di-err" role="alert"></p>
-        <div class="dlg-actions">
-            <button class="btn-danger" id="di-delete" type="button">Delete idea</button>
-            <button class="btn-quiet" type="button" data-close>Cancel</button>
+        <div class="di-row">
+            <label class="sr-only" for="di-link">Link</label>
+            <input id="di-link" type="text" maxlength="600" placeholder="Link" inputmode="url" autocapitalize="off" spellcheck="false">
+            <label class="sr-only" for="di-price">Price in dollars</label>
+            <span class="di-price"><input id="di-price" inputmode="decimal" placeholder="0"></span>
+        </div>
+        <div class="di-foot">
+            <label class="sr-only" for="di-note">Notes</label>
+            <textarea id="di-note" class="di-note" rows="1" maxlength="600" placeholder="Notes"></textarea>
             <button class="btn-primary" id="di-save" type="submit">Save</button>
         </div>
+        <p class="dlg-err" id="di-err" role="alert"></p>
     </form>
 </dialog>
 
@@ -395,12 +614,13 @@
 (function () {
     'use strict';
 
+    // No sign-in: one shared list, open to anyone with the link (gfOwner in
+    // api.php decides whose account it is kept under).
     var API = '/api.php';
-    // Shared with Toolshare and Daily Tasks: one sign-in covers all three.
-    var TOKEN_KEY = 'tb_token', USER_KEY = 'tb_user';
     // The last list loaded, so the page opens instantly and can still be read offline.
     var CACHE_KEY = 'gifts_cache';
     var FILTER_KEY = 'gifts_filter';
+    var OPEN_KEY = 'gifts_open';
 
     var STATUS_NEXT = { idea: 'bought', bought: 'given', given: 'idea' };
     var STATUS_WORD = { idea: 'Idea', bought: 'Bought', given: 'Given' };
@@ -439,23 +659,25 @@
     }
 
     // ── State ──
-    var token = load(TOKEN_KEY);
-    var user = null;
-    try { user = JSON.parse(load(USER_KEY)); } catch (e) {}
-    if (!token || !user) { token = null; user = null; }
-
     var people = [], ideas = [];
     var loaded = false; // true once the server's list (or a cached copy) is in hand
     var filter = load(FILTER_KEY) || 'all';
+
+    // Which cards are open, remembered per device. Cards start closed; a search
+    // opens every match without touching what is remembered.
+    var openIds = {};
+    try { (JSON.parse(load(OPEN_KEY)) || []).forEach(function (id) { openIds[id] = true; }); } catch (e) {}
+    function setOpen(id, on) {
+        if (on) openIds[id] = true; else delete openIds[id];
+        store(OPEN_KEY, JSON.stringify(Object.keys(openIds).map(Number)));
+    }
     var query = '';
 
     // ── API ──
     // Resolves with the JSON body on success; rejects with an Error whose
-    // message is fit to show. A 401 means the shared session ended (for
-    // example, signed out from Toolshare), so it drops back to the sign-in form.
+    // message is fit to show.
     function api(action, body) {
         var opts = { headers: {} };
-        if (token) opts.headers['X-Auth-Token'] = token;
         if (body !== undefined) {
             opts.method = 'POST';
             opts.headers['Content-Type'] = 'application/json';
@@ -463,10 +685,6 @@
         }
         return fetch(API + '?action=' + action, opts).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (j) {
-                if (r.status === 401 && token && action !== 'tb_login') {
-                    signedOut();
-                    throw new Error('Your sign-in has ended. Sign in again.');
-                }
                 if (!r.ok || !j.success) throw new Error(j.error || 'Something went wrong. Try again.');
                 return j;
             });
@@ -475,68 +693,14 @@
         });
     }
 
-    // ── Sign in ──
-    var mode = 'login';
-    function setMode(m) {
-        mode = m;
-        $('tab-login').setAttribute('aria-pressed', m === 'login');
-        $('tab-register').setAttribute('aria-pressed', m === 'register');
-        document.querySelectorAll('.field.reg').forEach(function (f) { f.hidden = m !== 'register'; });
-        $('a-name').required = $('a-email').required = m === 'register';
-        $('a-pass').setAttribute('autocomplete', m === 'register' ? 'new-password' : 'current-password');
-        $('auth-submit').textContent = m === 'register' ? 'Create account' : 'Sign in';
-        $('auth-err').textContent = '';
-    }
-    $('tab-login').addEventListener('click', function () { setMode('login'); });
-    $('tab-register').addEventListener('click', function () { setMode('register'); });
-
-    $('auth-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        var btn = $('auth-submit');
-        var body = { username: $('a-user').value.trim(), password: $('a-pass').value };
-        if (mode === 'register') { body.display_name = $('a-name').value.trim(); body.email = $('a-email').value.trim(); }
-        btn.disabled = true;
-        $('auth-err').textContent = '';
-        api(mode === 'register' ? 'tb_register' : 'tb_login', body).then(function (res) {
-            token = res.token; user = res.user;
-            store(TOKEN_KEY, token);
-            store(USER_KEY, JSON.stringify(user));
-            $('a-pass').value = '';
-            signedIn();
-        }).catch(function (err) {
-            $('auth-err').textContent = err.message;
-        }).then(function () { btn.disabled = false; });
-    });
-
-    $('btn-signout').addEventListener('click', function () {
-        // Ends this device's session, which Toolshare and Daily Tasks share.
-        api('tb_logout', {}).catch(function () {});
-        store(TOKEN_KEY, null);
-        store(USER_KEY, null);
-        signedOut();
-        toast('Signed out.');
-    });
-
-    function signedOut() {
-        token = null; user = null;
-        people = []; ideas = [];
-        store(CACHE_KEY, null);
-        $('app').hidden = true;
-        $('auth').hidden = false;
-        $('nav-user').hidden = true;
-        $('btn-signout').hidden = true;
-    }
-
-    function signedIn() {
-        $('auth').hidden = true;
-        $('app').hidden = false;
-        $('nav-user').textContent = user.display_name || user.username;
-        $('nav-user').hidden = false;
-        $('btn-signout').hidden = false;
+    // ── Start ──
+    // The last copy kept on this device shows at once (and offline); the
+    // server's list replaces it when it arrives. A copy saved while Gifts
+    // still had accounts is used too: it is the same list.
+    function start() {
         var cached = null;
         try { cached = JSON.parse(load(CACHE_KEY)); } catch (e) {}
-        loaded = false;
-        if (cached && cached.uid === user.id) { people = cached.people; ideas = cached.ideas; loaded = true; }
+        if (cached && cached.people) { people = cached.people; ideas = cached.ideas; loaded = true; }
         render();
         refresh();
     }
@@ -547,14 +711,13 @@
             save();
             render();
         }).catch(function (err) {
-            if (!token) return;
             toast(err.message, true);
             if (!loaded) $('list').innerHTML = '<div class="empty">Could not load your list.<br>' + esc(err.message) + '</div>';
         });
     }
 
     function save() {
-        store(CACHE_KEY, JSON.stringify({ uid: user.id, people: people, ideas: ideas }));
+        store(CACHE_KEY, JSON.stringify({ people: people, ideas: ideas }));
     }
 
     // ── Derived ──
@@ -613,23 +776,25 @@
         };
         $('summary').innerHTML = !people.length ? '' :
             stat(people.length, people.length === 1 ? 'person' : 'people') +
-            stat(need, 'need a gift', need ? 'need' : '') +
+            stat(need, 'no gift', need ? 'need' : '') +
             stat(open, open === 1 ? 'idea' : 'ideas') +
             stat('$' + Math.round(spent).toLocaleString('en-US'), 'spent in ' + year);
     }
 
     // One line per idea: the status pill (tap to move it along), the name
     // (tap to edit), the price, and an arrow that opens the link.
+    var LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
     function ideaHtml(i) {
         var next = STATUS_WORD[STATUS_NEXT[i.status]].toLowerCase();
-        return '<li class="idea">' +
+        return '<li class="idea" data-id="' + i.id + '" data-status="' + i.status + '"><div class="idea-row">' +
             '<button class="pill s-' + i.status + '" type="button" data-act="cycle" data-id="' + i.id + '" ' +
                 'title="Mark as ' + next + '" aria-label="' + STATUS_WORD[i.status] + '. Mark as ' + next + '">' +
-                STATUS_WORD[i.status] + '</button>' +
+                (i.status === 'idea' ? '💡' : STATUS_WORD[i.status]) + '</button>' +
             '<button class="idea-title" type="button" data-act="edit-idea" data-id="' + i.id + '" title="Edit">' + esc(i.title) +
                 (i.price != null ? ' <span class="idea-price">' + money(i.price) + '</span>' : '') + '</button>' +
-            (i.link ? '<a class="idea-link" href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer" title="Open link" aria-label="Open link for ' + esc(i.title) + '">↗</a>' : '') +
-        '</li>';
+            (i.link ? '<a class="idea-link" href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer" title="Open link" aria-label="Open link for ' + esc(i.title) + '">' + LINK_ICON + '</a>' : '') +
+        '</div></li>';
     }
 
     function personHtml(p) {
@@ -639,11 +804,30 @@
             .sort(function (a, b) { return (a.status === 'bought' ? 0 : 1) - (b.status === 'bought' ? 0 : 1) || a.id - b.id; });
         var given = all.filter(function (i) { return i.status === 'given'; })
             .sort(function (a, b) { return b.status_at - a.status_at; });
-        var got = hasBought(p.id);
+        var open = query || openIds[p.id];
+        var open_ideas = current.filter(function (i) { return i.status === 'idea'; }).length;
+        var bought = current.length - open_ideas;
+        // Spent on them this year: bought or given gifts with a price, dated by
+        // when they were bought or given, the same rule as "spent in" up top.
+        var year = new Date().getFullYear(), spent = 0;
+        all.forEach(function (i) { if (i.status !== 'idea' && i.price && new Date(i.status_at).getFullYear() === year) spent += i.price; });
+        spent = Math.round(spent);
+        var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
 
         return '<article class="person" id="person-' + p.id + '">' +
-            '<button class="p-name" type="button" data-act="edit-person" data-id="' + p.id + '" title="Rename or remove">' + esc(p.name) + '</button>' +
-            '<span class="p-flag ' + (got ? 'got' : 'need') + '">' + (got ? '✓ Got one' : 'Needs a gift') + '</span>' +
+            '<details class="p-drop" data-pid="' + p.id + '"' + (open ? ' open' : '') + '>' +
+            '<summary class="p-head" title="Tap to open. Hold to rename or remove.">' +
+                // Name on the left; on the right, open ideas (💡) and gifts
+                // bought but not yet given (a green ✓, the mark itself carrying
+                // the meaning, not just its colour).
+                '<span class="p-top"><span class="p-name">' + esc(p.name) + '</span>' +
+                    (open_ideas || bought || spent ? '<span class="p-counts">' +
+                        (open_ideas ? '<span class="p-count" title="' + plural(open_ideas, 'idea') + '" aria-label="' + plural(open_ideas, 'idea') + '">💡' + open_ideas + '</span>' : '') +
+                        (bought ? '<span class="p-count got" title="' + bought + ' bought" aria-label="' + bought + ' bought">✓' + bought + '</span>' : '') +
+                        (spent ? '<span class="p-count spent" title="$' + spent.toLocaleString('en-US') + ' spent in ' + year + '">$' + spent.toLocaleString('en-US') + '</span>' : '') +
+                    '</span>' : '') + '</span>' +
+            '</summary>' +
+            '<div class="p-body">' +
             (current.length
                 ? '<ul class="ideas">' + current.map(ideaHtml).join('') + '</ul>'
                 : '<div class="no-ideas">No ideas yet</div>') +
@@ -651,9 +835,9 @@
                 ? '<details class="given-box"><summary>Given before (' + given.length + ')</summary><ul class="ideas">' + given.map(ideaHtml).join('') + '</ul></details>'
                 : '') +
             '<form class="quick" data-pid="' + p.id + '" autocomplete="off">' +
-                '<input type="text" maxlength="800" placeholder="Add an idea" aria-label="New idea for ' + esc(p.name) + '">' +
-                '<button type="submit" aria-label="Add idea for ' + esc(p.name) + '">+</button>' +
+                '<input type="text" maxlength="800" placeholder="Add an idea" enterkeyhint="done" aria-label="New idea for ' + esc(p.name) + '">' +
             '</form>' +
+            '</div></details>' +
         '</article>';
     }
 
@@ -673,7 +857,17 @@
 
     // ── List actions ──
     $('list').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-act]'); if (!b) return;
+        // The click that ends a long press or a slide must not also open or
+        // close the card, or open the idea under the finger.
+        if (held || swiped) { held = swiped = false; e.preventDefault(); return; }
+        var b = e.target.closest('[data-act]');
+        if (!b) {
+            // A tap on a card's header opens or closes it. The click lands
+            // before the toggle, so the new state is the opposite of now.
+            var head = e.target.closest('.p-head');
+            if (head && !query) setOpen(+head.parentNode.dataset.pid, !head.parentNode.open);
+            return;
+        }
         var act = b.dataset.act, id = +b.dataset.id;
         if (act === 'add-person') openPerson(null);
         if (act === 'edit-person') openPerson(personById(id));
@@ -681,16 +875,113 @@
         if (act === 'cycle') cycle(b, id);
     });
 
-    function cycle(btn, id) {
+    // Long press on a card renames or removes the person. Not on the card's own
+    // controls (status pills, idea names, links, the add box), which keep
+    // their taps. Moving the finger, as in a scroll, cancels it. Right-click
+    // does the same on a computer, and is what Android sends for a long press.
+    var HOLD_MS = 500, holdTimer = null, holdStart = null, held = false;
+    function holdTarget(e) {
+        var card = e.target.closest('.person');
+        if (!card || e.target.closest('.p-body button, .p-body a, .p-body input, .given-box summary')) return null;
+        return card;
+    }
+    function cancelHold() {
+        clearTimeout(holdTimer); holdTimer = null;
+        var h = document.querySelector('.person.holding'); if (h) h.classList.remove('holding');
+    }
+    function editFromCard(card) {
+        cancelHold();
+        held = true;
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch (err) {}
+        openPerson(personById(+card.id.replace('person-', '')));
+    }
+    $('list').addEventListener('pointerdown', function (e) {
+        held = false;   // a new press: whatever ended the last hold is over
+        if (e.button !== 0) return;
+        var card = holdTarget(e); if (!card) return;
+        holdStart = { x: e.clientX, y: e.clientY };
+        card.classList.add('holding');
+        holdTimer = setTimeout(function () { editFromCard(card); }, HOLD_MS);
+    });
+    $('list').addEventListener('pointermove', function (e) {
+        if (holdTimer && holdStart && Math.abs(e.clientX - holdStart.x) + Math.abs(e.clientY - holdStart.y) > 10) cancelHold();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { $('list').addEventListener(t, cancelHold); });
+    window.addEventListener('scroll', cancelHold, { passive: true });
+    $('list').addEventListener('contextmenu', function (e) {
+        var card = holdTarget(e); if (!card) return;
+        e.preventDefault();
+        if (!held) editFromCard(card);
+    });
+
+    // Slide an idea to change its status: right on an open idea marks it
+    // bought, left on a bought one puts it back to an idea. Only the current
+    // ideas slide, not the ones under Given before. A drag that starts mostly
+    // up or down is left to the page as a scroll, and one that stops short of
+    // the threshold springs back.
+    var swipe = null, swiped = false;
+    $('list').addEventListener('pointerdown', function (e) {
+        swiped = false;
+        swipe = null;
+        if (e.button !== 0) return;
+        var row = e.target.closest('.p-body > .ideas .idea-row'); if (!row) return;
+        var li = row.parentNode, dir = li.dataset.status === 'idea' ? 1 : li.dataset.status === 'bought' ? -1 : 0;
+        if (!dir) return;
+        swipe = { row: row, li: li, id: +li.dataset.id, dir: dir, x0: e.clientX, y0: e.clientY, d: 0, active: false, past: false, pointer: e.pointerId };
+    });
+    $('list').addEventListener('pointermove', function (e) {
+        var s = swipe; if (!s || e.pointerId !== s.pointer) return;
+        var dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+        if (!s.active) {
+            if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+            if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+            if ((dx > 0 ? 1 : -1) !== s.dir) { swipe = null; return; }
+            s.active = true;
+            cancelHold();
+            try { s.row.setPointerCapture(s.pointer); } catch (err) {}
+            s.li.classList.add(s.dir > 0 ? 'sw-right' : 'sw-left');
+        }
+        e.preventDefault();
+        s.d = s.dir > 0 ? Math.max(0, dx) : Math.min(0, dx);
+        s.row.style.transform = 'translateX(' + s.d + 'px)';
+        var past = Math.abs(s.d) > Math.min(90, s.row.offsetWidth * 0.4);
+        if (past !== s.past && past && navigator.vibrate) try { navigator.vibrate(10); } catch (err) {}
+        s.past = past;
+        s.li.classList.toggle('sw-past', past);
+    });
+    function endSwipe(e) {
+        var s = swipe; if (!s || e.pointerId !== s.pointer) return;
+        swipe = null;
+        if (!s.active) return;
+        swiped = true;
+        s.row.classList.add('snap');
+        if (e.type === 'pointerup' && s.past) {
+            s.row.style.transform = 'translateX(' + (s.dir * s.row.offsetWidth) + 'px)';
+            setStatus(s.id, s.dir > 0 ? 'bought' : 'idea').catch(function () { springBack(s); });
+        } else springBack(s);
+    }
+    function springBack(s) {
+        s.row.style.transform = '';
+        setTimeout(function () { s.li.classList.remove('sw-right', 'sw-left', 'sw-past'); s.row.classList.remove('snap'); }, 220);
+    }
+    $('list').addEventListener('pointerup', endSwipe);
+    $('list').addEventListener('pointercancel', endSwipe);
+
+    function setStatus(id, next) {
         var i = ideas.filter(function (x) { return x.id === id; })[0];
-        if (!i) return;
-        var next = STATUS_NEXT[i.status];
-        btn.disabled = true;
-        api('gf_idea_save', Object.assign({}, i, { status: next })).then(function (res) {
+        if (!i) return Promise.reject(new Error('That idea is gone.'));
+        return api('gf_idea_save', Object.assign({}, i, { status: next })).then(function (res) {
             replaceIdea(res.idea);
             render();
             toast(next === 'bought' ? 'Bought: ' + i.title : next === 'given' ? 'Given. It is filed under Given before.' : 'Back to an idea.');
-        }).catch(function (err) { btn.disabled = false; toast(err.message, true); });
+        }).catch(function (err) { toast(err.message, true); throw err; });
+    }
+
+    function cycle(btn, id) {
+        var i = ideas.filter(function (x) { return x.id === id; })[0];
+        if (!i) return;
+        btn.disabled = true;
+        setStatus(id, STATUS_NEXT[i.status]).catch(function () { btn.disabled = false; });
     }
 
     // Quick add. A pasted link becomes the idea's link, and whatever text came
@@ -698,26 +989,214 @@
     $('list').addEventListener('submit', function (e) {
         var f = e.target.closest('.quick'); if (!f) return;
         e.preventDefault();
-        var input = f.querySelector('input'), btn = f.querySelector('button');
+        var input = f.querySelector('input');
         var text = input.value.trim();
         if (!text) { input.focus(); return; }
-        var link = '', m = text.match(/https?:\/\/\S+/i);
-        if (m) {
-            link = m[0];
-            text = (text.slice(0, m.index) + ' ' + text.slice(m.index + link.length)).replace(/\s+/g, ' ').trim();
-            if (!text) { try { text = 'Something from ' + new URL(link).hostname.replace(/^www\./, ''); } catch (err) { text = 'Saved link'; } }
-        }
+        var it = splitLink(text);
         var pid = +f.dataset.pid;
-        btn.disabled = input.disabled = true;
-        api('gf_idea_save', { person_id: pid, title: text, link: link, status: 'idea' }).then(function (res) {
+        input.disabled = true;
+        api('gf_idea_save', { person_id: pid, title: it.title, link: it.link, status: 'idea' }).then(function (res) {
             ideas.push(res.idea);
             save();
             render();
             var again = document.querySelector('.quick[data-pid="' + pid + '"] input');
             if (again) again.focus();
         }).catch(function (err) {
-            btn.disabled = input.disabled = false;
+            input.disabled = false;
             toast(err.message, true);
+        });
+    });
+
+    // A link in a line of text becomes the idea's link and the rest its name;
+    // a bare link is named after its site until edited.
+    function splitLink(text) {
+        var link = '', m = text.match(/https?:\/\/[^\s"<>]+/i);
+        if (m) {
+            link = m[0].replace(/[).,;]+$/, '');
+            text = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+            text = text.replace(/^[\s\-\u2013\u2014:|,]+|[\s\-\u2013\u2014:|,(]+$/g, '');
+            if (!text) { try { text = 'Something from ' + new URL(link).hostname.replace(/^www\./, ''); } catch (err) { text = 'Saved link'; } }
+        }
+        return { title: text.slice(0, 200), link: link };
+    }
+
+    // ── Add a list ──
+    // One idea per line. List markers ("- ", "* ", "1. ", "[ ] ") are dropped,
+    // a link is picked up as above, and a "$25" anywhere on the line becomes
+    // the price. Blank lines, repeats within the list, and names the person
+    // already has as a current idea are skipped. Lines are saved one at a time
+    // through gf_idea_save, in order, so a failure part way leaves what is not
+    // yet saved in the box to try again.
+    var LIST_MAX = 100;
+    function parseList(text, pid) {
+        var have = {};
+        if (pid) ideas.forEach(function (i) { if (i.person_id === pid && i.status !== 'given') have[i.title.toLowerCase()] = true; });
+        var out = [], seen = {}, skipped = 0;
+        text.split(/\r?\n/).forEach(function (raw) {
+            var line = raw.replace(/^\s*(?:[-*\u2022\u00b7\u2013\u2014]+|\d{1,3}[.)]|\[[ xX]?\])\s*/, '').trim();
+            if (!line) return;
+            var price = '', pm = line.match(/(^|\s|\()\$\s?(\d{1,7}(?:,\d{3})*(?:\.\d{1,2})?)(?=$|[\s),;])/);
+            if (pm) {
+                price = pm[2].replace(/,/g, '');
+                line = (line.slice(0, pm.index) + pm[1] + line.slice(pm.index + pm[0].length)).replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+                line = line.replace(/^[\s\-\u2013\u2014:|,]+|[\s\-\u2013\u2014:|,]+$/g, '');
+            }
+            var it = splitLink(line);
+            if (!it.title) return;
+            var key = it.title.toLowerCase();
+            if (seen[key] || have[key]) { skipped++; return; }
+            seen[key] = true;
+            it.price = price;
+            out.push(it);
+        });
+        return { items: out, skipped: skipped };
+    }
+
+    function openList() {
+        var sorted = people.slice().sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); });
+        $('dl-person').innerHTML = sorted.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') +
+            '<option value="new">+ New person</option>';
+        $('dl-person').value = sorted.length ? String(sorted[0].id) : 'new';
+        $('dl-name').value = '';
+        $('dl-items').value = '';
+        $('dl-file').value = '';
+        $('dl-err').textContent = '';
+        $('dl-note').textContent = '';
+        listChanged();
+        $('dlg-list').showModal();
+        $('dl-items').focus();
+    }
+    function listPid() { var v = $('dl-person').value; return v === 'new' ? 0 : +v; }
+    var scanning = false;
+    function listChanged() {
+        var isNew = $('dl-person').value === 'new';
+        $('dl-name').hidden = !isNew;
+        var r = parseList($('dl-items').value, listPid());
+        var n = r.items.length;
+        $('dl-count').textContent = scanning ? 'Reading the photo…' : (n ? n + ' idea' + (n === 1 ? '' : 's') : '') +
+            (r.skipped ? (n ? ', ' : '') + r.skipped + ' already listed' : '');
+        $('dl-save').textContent = n > LIST_MAX ? 'Up to ' + LIST_MAX + ' at a time' : n ? 'Add ' + n : 'Add';
+        $('dl-save').disabled = scanning || !n || n > LIST_MAX || (isNew && !$('dl-name').value.trim());
+    }
+    $('btn-add-list').addEventListener('click', openList);
+    $('dl-person').addEventListener('change', function () { listChanged(); if (this.value === 'new') $('dl-name').focus(); });
+    $('dl-name').addEventListener('input', listChanged);
+    $('dl-items').addEventListener('input', listChanged);
+    function appendLines(t) {
+        var box = $('dl-items');
+        box.value = (box.value.trim() ? box.value.replace(/\s+$/, '') + '\n' : '') + t;
+        listChanged();
+    }
+    $('dl-file').addEventListener('change', function () {
+        var f = this.files && this.files[0]; if (!f) return;
+        this.value = '';   // so picking the same file again still fires change
+        $('dl-err').textContent = '';
+        if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name)) { scanList(f); return; }
+        if (f.size > 200000) { $('dl-err').textContent = 'That file is too big for a list.'; return; }
+        f.text().then(appendLines).catch(function () { $('dl-err').textContent = 'Could not read that file.'; });
+    });
+
+    // A photo or screenshot of a list goes to gf_scan, which has Claude read it
+    // (the same pattern as Confidence Pool's sheet scan). The items come back
+    // as lines in the box, to check and edit before Add saves anything. The
+    // image is shrunk to a 1568px JPEG here first: it uploads faster, and it
+    // turns an iPhone HEIC photo into something the server accepts.
+    function shrinkImage(f) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(f), img = new Image();
+            img.onload = function () {
+                var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1568 / Math.max(w, h));
+                var c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                c.toBlob(function (b) { b ? resolve(b) : reject(new Error('Could not open that image.')); }, 'image/jpeg', 0.9);
+            };
+            img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not open that image.')); };
+            img.src = url;
+        });
+    }
+    function scanList(f) {
+        scanning = true;
+        $('dl-items').classList.add('busy');
+        $('dl-note').textContent = '';
+        listChanged();
+        shrinkImage(f).then(function (blob) {
+            var fd = new FormData();
+            fd.append('photo', blob, 'list.jpg');
+            return fetch(API + '?action=gf_scan', { method: 'POST', body: fd })
+                .catch(function () { throw new Error('Could not reach davenn.com. Check your connection.'); });
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+                if (!r.ok || !j.success) throw new Error(j.error || 'Could not read that photo.');
+                return j;
+            });
+        }).then(function (j) {
+            if (!j.readable) {
+                $('dl-err').textContent = 'No list found in that photo.' + (j.note ? ' ' + j.note : '');
+                return;
+            }
+            appendLines(j.items.map(function (it) {
+                return it.title + (it.price ? ' $' + it.price : '') + (it.link ? ' ' + it.link : '');
+            }).join('\n'));
+            var n = j.items.length;
+            $('dl-note').textContent = 'Read ' + n + ' item' + (n === 1 ? '' : 's') + ' from the photo. Check them before adding.' +
+                (j.note ? ' ' + j.note : '');
+        }).catch(function (err) {
+            $('dl-err').textContent = err.message;
+        }).then(function () {
+            scanning = false;
+            $('dl-items').classList.remove('busy');
+            listChanged();
+        });
+    }
+
+    $('form-list').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = $('dl-save'), pid = listPid();
+        var items = parseList($('dl-items').value, pid).items;
+        if (!items.length || items.length > LIST_MAX) return;
+        btn.disabled = true;
+        $('dl-err').textContent = '';
+        var made = 0;
+        var personReady = pid ? Promise.resolve(personById(pid)) :
+            api('gf_person_save', { name: $('dl-name').value.trim() }).then(function (res) {
+                people.push(res.person);
+                save();
+                // Later lines go to this person even if a save below fails.
+                $('dl-person').insertAdjacentHTML('afterbegin', '<option value="' + res.person.id + '">' + esc(res.person.name) + '</option>');
+                $('dl-person').value = String(res.person.id);
+                $('dl-name').hidden = true;
+                return res.person;
+            });
+        personReady.then(function (person) {
+            pid = person.id;
+            return items.reduce(function (chain, it) {
+                return chain.then(function () {
+                    btn.textContent = 'Adding ' + (made + 1) + ' of ' + items.length + '…';
+                    return api('gf_idea_save', { person_id: pid, title: it.title, link: it.link, price: it.price, status: 'idea' })
+                        .then(function (res) { ideas.push(res.idea); made++; });
+                });
+            }, Promise.resolve()).then(function () { return person; });
+        }).then(function (person) {
+            save();
+            setOpen(person.id, true);
+            if (filter === 'got' && !hasBought(person.id)) { filter = 'all'; store(FILTER_KEY, filter); }
+            query = ''; $('search').value = '';
+            $('dlg-list').close();
+            render();
+            var card = $('person-' + person.id);
+            if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); flash(person.id); }
+            toast('Added ' + made + ' idea' + (made === 1 ? '' : 's') + ' for ' + person.name + '.');
+        }).catch(function (err) {
+            save();
+            render();
+            // Leave only the lines not yet saved, so Add tries just those.
+            $('dl-items').value = items.slice(made).map(function (it) {
+                return it.title + (it.price ? ' $' + it.price : '') + (it.link ? ' ' + it.link : '');
+            }).join('\n');
+            $('dl-err').textContent = (made ? 'Added ' + made + ', then: ' : '') + err.message;
+            listChanged();
         });
     });
 
@@ -736,6 +1215,64 @@
     // ── Dialogs ──
     document.querySelectorAll('dialog [data-close]').forEach(function (b) {
         b.addEventListener('click', function () { b.closest('dialog').close(); });
+    });
+    // Keep dialogs above the on-screen keyboard. The keyboard shrinks the visual
+    // viewport but not the layout one that a fixed dialog is centred in, so the
+    // visible band is published as --vv-top / --vv-bottom for the dialog CSS.
+    // Where the keyboard resizes the layout instead, both stay 0.
+    (function () {
+        var vv = window.visualViewport; if (!vv) return;
+        var root = document.documentElement;
+        function fit() {
+            var top = Math.max(0, Math.round(vv.offsetTop));
+            var bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+            root.style.setProperty('--vv-top', top + 'px');
+            root.style.setProperty('--vv-bottom', bottom + 'px');
+            root.classList.toggle('kb', bottom > 80);
+        }
+        vv.addEventListener('resize', fit);
+        vv.addEventListener('scroll', fit);
+        fit();
+    })();
+
+    // Every dialog closes without saving on a tap outside it, or on a swipe
+    // down that starts anywhere but a box being typed in. A press that starts
+    // inside and is dragged out (selecting text) does not count as outside.
+    document.querySelectorAll('dialog').forEach(function (d) {
+        var downOutside = false, drag = null;
+        function outside(e) {
+            var r = d.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        }
+        d.addEventListener('pointerdown', function (e) {
+            downOutside = e.target === d && outside(e);
+            drag = null;
+            if (!downOutside && !e.target.closest('input, textarea, select')) {
+                drag = { y0: e.clientY, dy: 0, id: e.pointerId };
+            }
+        });
+        d.addEventListener('pointermove', function (e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            drag.dy = Math.max(0, e.clientY - drag.y0);
+            if (drag.dy > 6) { d.classList.add('drag'); d.style.transform = 'translateY(' + drag.dy + 'px)'; }
+        });
+        function endDrag(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            var dy = drag.dy; drag = null;
+            d.classList.remove('drag');
+            if (dy > 80) { d.close(); return; }
+            if (dy > 6) {
+                d.classList.add('settle'); d.style.transform = '';
+                setTimeout(function () { d.classList.remove('settle'); }, 220);
+            }
+        }
+        d.addEventListener('pointerup', endDrag);
+        d.addEventListener('pointercancel', endDrag);
+        d.addEventListener('click', function (e) {
+            if (downOutside && e.target === d && outside(e)) d.close();
+            downOutside = false;
+        });
+        d.addEventListener('close', function () { d.style.transform = ''; d.classList.remove('drag', 'settle'); });
     });
 
     var editingPerson = null;
@@ -759,7 +1296,7 @@
         api('gf_person_save', body).then(function (res) {
             var p = res.person;
             if (editingPerson) people = people.map(function (x) { return x.id === p.id ? p : x; });
-            else people.push(p);
+            else { people.push(p); setOpen(p.id, true); }
             save();
             $('dlg-person').close();
             if (!editingPerson && filter === 'got') { filter = 'all'; store(FILTER_KEY, filter); }
@@ -783,6 +1320,7 @@
         api('gf_person_delete', { id: p.id }).then(function () {
             people = people.filter(function (x) { return x.id !== p.id; });
             ideas = ideas.filter(function (i) { return i.person_id !== p.id; });
+            setOpen(p.id, false);
             save();
             $('dlg-person').close();
             render();
@@ -797,14 +1335,19 @@
         $('di-title').value = i.title;
         $('di-link').value = i.link;
         $('di-price').value = i.price != null ? i.price : '';
-        $('di-status').value = i.status;
         $('di-note').value = i.note;
-        $('di-person').innerHTML = people.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
-            .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
-        $('di-person').value = i.person_id;
         $('di-err').textContent = '';
         $('dlg-idea').showModal();
+        growNote();
     }
+
+    // Notes start as one line and grow with what is typed.
+    function growNote() {
+        var t = $('di-note');
+        t.style.height = 'auto';
+        t.style.height = t.scrollHeight + 2 + 'px';
+    }
+    $('di-note').addEventListener('input', growNote);
 
     $('form-idea').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -812,14 +1355,15 @@
         $('di-save').disabled = true;
         api('gf_idea_save', {
             id: i.id,
-            person_id: +$('di-person').value,
+            person_id: i.person_id,
             title: $('di-title').value.trim(),
             link: withScheme($('di-link').value.trim()),
             price: $('di-price').value.trim(),
             note: $('di-note').value.trim(),
-            status: $('di-status').value,
+            status: i.status,
         }).then(function (res) {
             replaceIdea(res.idea);
+            setOpen(res.idea.person_id, true);
             $('dlg-idea').close();
             render();
             flash(res.idea.person_id);
@@ -841,26 +1385,96 @@
     });
 
     // ── Start ──
-    if (user) signedIn(); else signedOut();
+    start();
+})();
+</script>
+<script>
+// Christmas extras: a flip-clock count of days to go beside the title, and a
+// light snowfall behind the page. Both only while html.xmas is set; the snow
+// is skipped for reduced motion (and hidden by CSS as well).
+(function () {
+    var html = document.documentElement;
+    if (!html.classList.contains('xmas')) return;
+
+    // Days are calendar days ("sleeps"), so the count changes at midnight. In
+    // January, and on 26-31 December, there is nothing to count down to.
+    var clock = document.getElementById('xmas-clock');
+    function tick() {
+        var now = new Date();
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var days = now.getMonth() === 0 ? -1 : Math.round((new Date(now.getFullYear(), 11, 25) - today) / 86400000);
+        // The line above the title is empty the rest of the time.
+        if (days === 0) { var eb = document.getElementById('eyebrow'); eb.textContent = 'Merry Christmas'; eb.hidden = false; }
+        clock.hidden = days < 1;
+        if (days >= 1) {
+            var text = (days < 10 ? '0' : '') + days;
+            clock.setAttribute('aria-label', days + (days === 1 ? ' day' : ' days') + ' to Christmas');
+            clock.querySelector('.flip-cap').textContent = days === 1 ? 'day' : 'days';
+            var tiles = clock.querySelectorAll('.flip-d');
+            for (var i = 0; i < tiles.length; i++) {
+                var ch = text.charAt(text.length - tiles.length + i);
+                if (tiles[i].textContent !== ch) {
+                    tiles[i].textContent = ch;
+                    tiles[i].classList.remove('go'); void tiles[i].offsetWidth; tiles[i].classList.add('go');
+                }
+            }
+        }
+        var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        setTimeout(tick, next - now + 1000);
+    }
+    tick();
+
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var snow = document.createElement('div');
+    snow.className = 'snow';
+    snow.setAttribute('aria-hidden', 'true');
+    var n = window.innerWidth < 600 ? 22 : 40, out = '';
+    for (var i = 0; i < n; i++) {
+        var size = (2 + Math.random() * 4).toFixed(1), dur = (9 + Math.random() * 12).toFixed(1);
+        out += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + size + 'px;height:' + size + 'px;' +
+            'opacity:' + (0.35 + Math.random() * 0.6).toFixed(2) + ';animation-duration:' + dur + 's;' +
+            'animation-delay:-' + (Math.random() * dur).toFixed(1) + 's;--drift:' + Math.round(Math.random() * 60 - 30) + 'px"></i>';
+    }
+    snow.innerHTML = out;
+    document.body.appendChild(snow);
 })();
 </script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 <script>
+// The install icon is always there in the browser. Where the browser offers
+// its own install prompt (Chrome, Edge, Android) it opens that; elsewhere
+// (iPhone and iPad, Safari, Firefox) it shows how to add it by hand.
 let _installEvt = null;
 const installBtn = document.getElementById('btn-install');
+if (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) installBtn.hidden = true;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _installEvt = e;
-  installBtn.classList.add('ready');
 });
 window.addEventListener('appinstalled', () => {
   _installEvt = null;
-  installBtn.classList.remove('ready');
+  installBtn.hidden = true;
 });
 installBtn.addEventListener('click', () => {
-  if (!_installEvt) return;
-  _installEvt.prompt();
-  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); });
+  if (_installEvt) {
+    _installEvt.prompt();
+    _installEvt.userChoice.then(c => { _installEvt = null; if (c.outcome === 'accepted') installBtn.hidden = true; });
+    return;
+  }
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const steps = ios ? [
+    'Open this page in <b>Safari</b>.',
+    'Tap the <b>Share</b> button (the square with an arrow pointing up).',
+    'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.'
+  ] : /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua) ? [
+    'In the menu bar, choose <b>File</b>, then <b>Add to Dock</b>.'
+  ] : [
+    'Open your browser menu.',
+    'Choose <b>Install app</b> or <b>Add to Home screen</b>.'
+  ];
+  document.getElementById('install-steps').innerHTML = steps.map(t => '<li>' + t + '</li>').join('');
+  document.getElementById('dlg-install').showModal();
 });
 </script>
 <script>

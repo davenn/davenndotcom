@@ -235,6 +235,38 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bg_events (
     INDEX idx_start (start_at)
 )");
 
+// Insulin pump records, pulled from Glooko by the davenn-mcp poller: boluses,
+// basal segments, pod events, alarms and Omnipod 5 mode intervals. source_id is
+// stable per Glooko record, so re-sending a window updates rows rather than
+// adding them. raw keeps each record as Glooko sent it: the API is unofficial
+// and its fields carry no guarantee, so a wrong mapping can be re-derived from
+// what is stored instead of fetched again.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bg_pump (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    source_id  VARCHAR(120) NOT NULL,
+    kind       VARCHAR(16)  NOT NULL,
+    start_at   DATETIME     NOT NULL,
+    end_at     DATETIME     DEFAULT NULL,
+    units      DECIMAL(8,3) DEFAULT NULL,
+    rate       DECIMAL(8,3) DEFAULT NULL,
+    carbs      DECIMAL(6,1) DEFAULT NULL,
+    label      VARCHAR(64)  DEFAULT NULL,
+    raw        MEDIUMTEXT   DEFAULT NULL,
+    updated_at DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_source (source_id),
+    INDEX idx_start (start_at)
+)");
+
+// How far the poller has read each Glooko feed. Kept here, not in the poller,
+// because its host sleeps and restarts: a restart resumes from these instead of
+// re-reading months of history.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bg_pump_cursor (
+    feed            VARCHAR(32) PRIMARY KEY,
+    last_updated_at VARCHAR(40) NOT NULL,
+    last_guid       VARCHAR(64) NOT NULL,
+    updated_at      DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
 // WildcatsXC. A runner is identified by match_key — name and school,
 // normalised — so the same athlete on two sheets is one row. Results hang off
 // a meet and an athlete; one result per athlete per meet. One shared team
@@ -327,6 +359,16 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ml_movies (
     poster     VARCHAR(300) DEFAULT NULL,
     created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
 )");
+// The table was created in the database's default character set, which
+// cannot hold a four-byte emoji, so every drafted emoji was stored as "?".
+// Convert it once; the check is a cheap metadata read on later requests.
+try {
+    $ml_coll = $pdo->query("SELECT TABLE_COLLATION FROM information_schema.TABLES
+                            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ml_movies'")->fetchColumn();
+    if ($ml_coll && strpos($ml_coll, 'utf8mb4') !== 0) {
+        $pdo->exec("ALTER TABLE ml_movies CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    }
+} catch (PDOException $e) {}
 
 // One row per Movie List draft request, kept for a day. Adding a movie is
 // open to anyone and every draft is a paid Claude call, so this caps how many
@@ -336,6 +378,158 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ml_draft_log (
     ip         VARCHAR(45) NOT NULL,
     created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
     KEY idx_ip (ip, created_at)
+)");
+
+// Cribbage online games, one row per game between two players. The whole game
+// (hands, deck, pegging, scores) is one JSON document in `state`, read and
+// written under a row lock, and only ever sent to a player trimmed to what
+// that seat may see. Seats are claimed with a random token the server keeps
+// only as a SHA-256 hash; there are no accounts. version counts changes, so a
+// poll that has nothing new answers in a few bytes. Rows untouched for 60
+// days are deleted when a new game is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_games (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(6)     NOT NULL UNIQUE,
+    tok0       CHAR(64)    NOT NULL,
+    tok1       CHAR(64)    DEFAULT NULL,
+    name0      VARCHAR(16) NOT NULL DEFAULT '',
+    name1      VARCHAR(16) NOT NULL DEFAULT '',
+    state      MEDIUMTEXT  NOT NULL,
+    version    INT         NOT NULL DEFAULT 1,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per attempt to make or join a cribbage game, kept for a day, so
+// one address cannot mint games or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
+)");
+
+// Turn notifications for online cribbage: one browser push subscription per
+// seat of a game, given by cr_push. endpoint is the push service's address
+// for that browser (only known push services are accepted); p256dh and auth
+// are the keys messages are encrypted to. Deleted with the seat's game, when
+// the player turns notifications off or leaves, and when the push service
+// says the subscription is gone.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_push (
+    game_id    INT           NOT NULL,
+    seat       TINYINT       NOT NULL,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, seat)
+)");
+
+// The site's VAPID key pair for web push (one row, id 1), made on first use
+// by crVapid(). The public half is handed to browsers; the private half signs
+// each push so push services know it came from this site.
+$pdo->exec("CREATE TABLE IF NOT EXISTS cr_vapid (
+    id         TINYINT  NOT NULL PRIMARY KEY,
+    pem        TEXT     NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
+// Sheepshead games, one row per game for four to six phones. The whole game
+// (seats, hands, blind, tricks, money, the hand log) is one JSON document in
+// `state`, read and written under a row lock, and only ever sent trimmed to
+// what one seat (or the TV, which sees no hands) may see. A seat is claimed
+// with a random token the server keeps only as a SHA-256 hash, inside the
+// state; there are no accounts. version counts changes, so a poll that has
+// nothing new answers in a few bytes. Rows untouched for 60 days are deleted
+// when a new game is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_games (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(5)    NOT NULL UNIQUE,
+    state      MEDIUMTEXT NOT NULL,
+    version    INT        NOT NULL DEFAULT 1,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per attempt to make or join a Sheepshead game, kept for a day, so
+// one address cannot mint games or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
+)");
+
+// Turn notifications for Sheepshead: one browser push subscription per seat
+// of a game, given by sh_push and sent through Cribbage's crPushSend. Deleted
+// with the game, when the player turns notifications off or leaves the seat,
+// and when the push service says the subscription is gone.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_push (
+    game_id    INT           NOT NULL,
+    seat       TINYINT       NOT NULL,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, seat)
+)");
+
+// Bonk Arena rooms, one row per room. A room is one phone hosting a battle
+// for up to eight phones. The game itself runs on the host's phone and goes
+// straight from phone to phone (WebRTC), so the server only introduces the
+// phones to each other and, for a phone that cannot connect directly, relays:
+// snap is the host's latest game snapshot, which such a phone reads instead.
+// next_pid numbers the players, so a pid is never reused within a room. Rooms
+// untouched for a day are deleted when a new one is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_rooms (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(4)    NOT NULL UNIQUE,
+    snap       MEDIUMTEXT DEFAULT NULL,
+    next_pid   INT        NOT NULL DEFAULT 1,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per phone in a Bonk Arena room; pid 0 is the host. tok is the
+// SHA-256 of the random token the phone sends as X-BK-Token: there are no
+// accounts. input is the phone's latest controller state, and relay_at when
+// it last sent one through the server, for phones that could not connect
+// directly; the host reads both from bk_host.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_players (
+    room_id    INT          NOT NULL,
+    pid        INT          NOT NULL,
+    tok        CHAR(64)     NOT NULL,
+    name       VARCHAR(16)  NOT NULL DEFAULT '',
+    critter    TINYINT      NOT NULL DEFAULT 0,
+    input      VARCHAR(255) NOT NULL DEFAULT '',
+    relay_at   DATETIME     DEFAULT NULL,
+    created_at DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (room_id, pid),
+    UNIQUE KEY uq_tok (tok)
+)");
+
+// The connection handshake between two phones of a Bonk Arena room: each
+// row is one WebRTC offer or answer, addressed to a pid. Kept ten minutes.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    room_id    INT        NOT NULL,
+    to_pid     INT        NOT NULL,
+    from_pid   INT        NOT NULL,
+    body       MEDIUMTEXT NOT NULL,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_to (room_id, to_pid, id)
+)");
+
+// One row per attempt to make or join a Bonk Arena room, kept for a day, so
+// one address cannot mint rooms or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bk_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
 )");
 
 // Which Movie List films Cali has watched, one row each, and how many tissues
@@ -391,6 +585,72 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS gf_ideas (
     KEY idx_user (user_id),
     FOREIGN KEY (user_id)   REFERENCES tb_users(id)  ON DELETE CASCADE,
     FOREIGN KEY (person_id) REFERENCES gf_people(id) ON DELETE CASCADE
+)");
+
+// One row per gf_scan (photo of a list read by Claude), for gfScanLimit().
+// user_id is the list owner's (gfOwner), so the cap covers the whole list.
+// Rows older than a day are pruned on the next scan.
+$pdo->exec("CREATE TABLE IF NOT EXISTS gf_scan_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT      NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_user_time (user_id, created_at)
+)");
+
+// Secret Santa: one family exchange. ss_people is everyone who signed up,
+// with the 4-digit PIN kept as typed (the organizer can look it up for anyone
+// who forgets) and the token their devices keep once signed in. giftee_id is
+// who they buy for, empty until the organizer starts the draw.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_people (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(40)  NOT NULL,
+    name_key   VARCHAR(40)  NOT NULL UNIQUE,
+    pin        CHAR(4)      NOT NULL,
+    token      CHAR(48)     NOT NULL UNIQUE,
+    is_admin   TINYINT      NOT NULL DEFAULT 0,
+    interests  TEXT         NULL,
+    giftee_id  INT          NULL,
+    created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
+)");
+
+// One row (id 1): when the names were drawn, and the organizer's latest
+// notice, which every page shows at the top.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_state (
+    id         TINYINT  NOT NULL PRIMARY KEY,
+    drawn_at   DATETIME NULL,
+    notice     TEXT     NULL,
+    notice_at  DATETIME NULL
+)");
+
+// The anonymous chats. Each pair (santa, giftee) has one conversation: it is
+// the santa's "Anonymous questions" chat and the giftee's "From my Secret
+// Santa" chat. from_santa says which side wrote the message.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_msgs (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    santa_id   INT           NOT NULL,
+    giftee_id  INT           NOT NULL,
+    from_santa TINYINT       NOT NULL,
+    body       VARCHAR(1000) NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_pair (santa_id, giftee_id, id)
+)");
+
+// One web push subscription per person, for the organizer's notices and new
+// chat messages. Signed with the site's VAPID key (cr_vapid).
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_push (
+    person_id  INT           NOT NULL PRIMARY KEY,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+)");
+
+// Wrong PINs, one row each, for ssTryLimit(). Pruned after a day.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ss_tries (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip_time (ip, created_at)
 )");
 
 // Analytics: one row per page view, sent by the beacon at the bottom of every
@@ -481,6 +741,44 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS an_cache (
     k          VARCHAR(80) NOT NULL PRIMARY KEY,
     v          MEDIUMTEXT  NOT NULL,
     fetched_at DATETIME    NOT NULL
+)");
+
+// DIY Projects — private per Toolshare account. No start date means the
+// project has not started yet, which is why the column is nullable.
+// cover_photo_id has no foreign key because diy_photos points back here; the
+// photo endpoints keep it valid instead.
+$pdo->exec("CREATE TABLE IF NOT EXISTS diy_projects (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    user_id        INT           NOT NULL,
+    title          VARCHAR(120)  NOT NULL,
+    category       VARCHAR(60)   DEFAULT NULL,
+    status         ENUM('ideation','design','planning','in_progress','done') NOT NULL DEFAULT 'ideation',
+    start_date     DATE          DEFAULT NULL,
+    end_date       DATE          DEFAULT NULL,
+    notes          TEXT          DEFAULT NULL,
+    cover_photo_id INT           DEFAULT NULL,
+    created_at     DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id, status),
+    FOREIGN KEY (user_id) REFERENCES tb_users(id) ON DELETE CASCADE
+)");
+
+// One row per progress photo. The image and its thumbnail are files under
+// uploads/diy/ (see diyPhotoDir), named by `file`; user_id is copied from the
+// project so serving a photo is a one-row ownership check.
+$pdo->exec("CREATE TABLE IF NOT EXISTS diy_photos (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT          NOT NULL,
+    user_id    INT          NOT NULL,
+    file       VARCHAR(40)  NOT NULL,
+    width      INT          NOT NULL,
+    height     INT          NOT NULL,
+    bytes      INT          NOT NULL,
+    created_at DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_project (project_id),
+    INDEX idx_user (user_id),
+    FOREIGN KEY (project_id) REFERENCES diy_projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id)    REFERENCES tb_users(id)     ON DELETE CASCADE
 )");
 
 // ── HELPERS ────────────────────────────────────────────────────────────────
@@ -646,9 +944,10 @@ $action = $_GET['action'] ?? '';
 // actions are pooled under one name so junk URLs cannot grow the table. The
 // beacon and the dashboard are left out; an_hits already counts the beacon.
 $an_unknown = false;
+$an_skip = false;   // set by a branch whose request should not count (cr_state's idle polls)
 register_shutdown_function(function () use ($pdo, $method, $action) {
-    global $an_unknown;
-    if ($action === 'an_hit' || $action === 'an_stats') return;
+    global $an_unknown, $an_skip;
+    if ($an_skip || $action === 'an_hit' || $action === 'an_stats') return;
     try {
         $err    = error_get_last();
         $fatal  = $err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true);
@@ -1628,6 +1927,304 @@ if ($method === 'POST' && $action === 'dt_save_tasks') {
 }
 
 // ══════════════════════════════════════════════════════════════
+// DIY PROJECTS — private project tracker on Toolshare accounts
+// ══════════════════════════════════════════════════════════════
+
+const DIY_STATUSES = ['ideation', 'design', 'planning', 'in_progress', 'done'];
+// Photos arrive already downscaled by the browser (about 2048px on the long
+// edge, a few hundred KB), so these caps only stop abuse.
+const DIY_MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const DIY_MAX_THUMB_BYTES = 1024 * 1024;
+// Registration is open to anyone, so cap what one account can put on the disk.
+const DIY_USER_QUOTA_BYTES = 1024 * 1024 * 1024;
+
+function diyBad(string $msg): void {
+    http_response_code(400); echo json_encode(['error' => $msg]); exit;
+}
+
+// Where one user's photos live. Nothing under uploads/diy/ is served by URL:
+// the deny-all .htaccess written here blocks direct requests, so a photo reaches
+// a browser only through diy_photo, after the token check. The deploy skips
+// uploads/, so that file cannot ship with the site and is written on first use.
+function diyPhotoDir(int $user_id): string {
+    $root = __DIR__ . '/uploads/diy/';
+    if (!is_dir($root)) mkdir($root, 0755, true);
+    if (!is_file($root . '.htaccess')) {
+        file_put_contents($root . '.htaccess',
+            "Options -Indexes\n" .
+            "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n" .
+            "<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n");
+    }
+    return $root . 'u' . $user_id . '/';
+}
+
+function diyPhotoPath(int $user_id, string $file, bool $thumb): string {
+    return diyPhotoDir($user_id) . $file . ($thumb ? '-t' : '') . '.jpg';
+}
+
+function diyUnlinkPhoto(int $user_id, string $file): void {
+    @unlink(diyPhotoPath($user_id, $file, false));
+    @unlink(diyPhotoPath($user_id, $file, true));
+}
+
+// One of the caller's projects, or a 404. Someone else's project answers
+// exactly like a missing one, so ids cannot be walked to learn what exists.
+function diyOwnProject(PDO $pdo, int $id, int $user_id): array {
+    $stmt = $pdo->prepare("SELECT * FROM diy_projects WHERE id = ? AND user_id = ?");
+    $stmt->execute([$id, $user_id]);
+    $p = $stmt->fetch();
+    if (!$p) { http_response_code(404); echo json_encode(['error' => 'Project not found.']); exit; }
+    return $p;
+}
+
+function diyPhotoCount(PDO $pdo, int $project_id): int {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM diy_photos WHERE project_id = ?");
+    $stmt->execute([$project_id]);
+    return (int)$stmt->fetchColumn();
+}
+
+function diyProjectOut(array $p, int $photo_count): array {
+    return [
+        'id'             => (int)$p['id'],
+        'title'          => $p['title'],
+        'category'       => $p['category'],
+        'status'         => $p['status'],
+        'start_date'     => $p['start_date'],
+        'end_date'       => $p['end_date'],
+        'notes'          => $p['notes'],
+        'cover_photo_id' => $p['cover_photo_id'] !== null ? (int)$p['cover_photo_id'] : null,
+        'photo_count'    => $photo_count,
+        'created_at'     => $p['created_at'],
+        'updated_at'     => $p['updated_at'],
+    ];
+}
+
+// Validate whichever editable fields $body carries into column => value pairs.
+// Keys that are absent are left out, so an edit can send only what changed; a
+// blank category, date or notes clears it. Ends the request on anything invalid.
+function diyFields(array $body): array {
+    $out = [];
+    if (array_key_exists('title', $body)) {
+        $title = trim((string)$body['title']);
+        if ($title === '') diyBad('Title is required.');
+        $out['title'] = mb_substr($title, 0, 120);
+    }
+    if (array_key_exists('category', $body)) {
+        $cat = trim((string)$body['category']);
+        $out['category'] = $cat === '' ? null : mb_substr($cat, 0, 60);
+    }
+    if (array_key_exists('status', $body)) {
+        if (!in_array($body['status'], DIY_STATUSES, true)) diyBad('Unknown status.');
+        $out['status'] = $body['status'];
+    }
+    foreach (['start_date', 'end_date'] as $key) {
+        if (!array_key_exists($key, $body)) continue;
+        $d = trim((string)$body[$key]);
+        if ($d === '') { $out[$key] = null; continue; }
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            diyBad('Dates must be YYYY-MM-DD.');
+        }
+        $out[$key] = $d;
+    }
+    if (array_key_exists('notes', $body)) {
+        $notes = trim((string)$body['notes']);
+        // 16,000 characters is the most that always fits a TEXT column in utf8mb4.
+        $out['notes'] = $notes === '' ? null : mb_substr($notes, 0, 16000);
+    }
+    return $out;
+}
+
+function diyCheckDates(?string $start, ?string $end): void {
+    if ($start !== null && $end !== null && $end < $start) diyBad('The end date is before the start date.');
+}
+
+// GET ?action=diy_projects — every project of the signed-in user, for the
+// canvas and the board, most recently changed first. The page lays them out.
+if ($method === 'GET' && $action === 'diy_projects') {
+    $me   = requireAuth($pdo);
+    $stmt = $pdo->prepare("
+        SELECT p.*, (SELECT COUNT(*) FROM diy_photos f WHERE f.project_id = p.id) AS photo_count
+        FROM   diy_projects p
+        WHERE  p.user_id = ?
+        ORDER  BY p.updated_at DESC, p.id DESC
+    ");
+    $stmt->execute([$me['id']]);
+    $projects = array_map(fn($p) => diyProjectOut($p, (int)$p['photo_count']), $stmt->fetchAll());
+    echo json_encode(['projects' => $projects]); exit;
+}
+
+// GET ?action=diy_project&id=X — one project and its photos, oldest first,
+// for the detail view.
+if ($method === 'GET' && $action === 'diy_project') {
+    $me   = requireAuth($pdo);
+    $p    = diyOwnProject($pdo, intval($_GET['id'] ?? 0), (int)$me['id']);
+    $stmt = $pdo->prepare("SELECT id, width, height, created_at FROM diy_photos WHERE project_id = ? ORDER BY id");
+    $stmt->execute([$p['id']]);
+    $photos = array_map(fn($f) => [
+        'id' => (int)$f['id'], 'width' => (int)$f['width'], 'height' => (int)$f['height'], 'created_at' => $f['created_at'],
+    ], $stmt->fetchAll());
+    echo json_encode(['project' => diyProjectOut($p, count($photos)), 'photos' => $photos]); exit;
+}
+
+// POST ?action=diy_add_project  body: { title, category?, status?, start_date?, end_date?, notes? }
+// Only the title is required. A project starts in Ideation unless told
+// otherwise, and with no start date: it has not started yet.
+if ($method === 'POST' && $action === 'diy_add_project') {
+    $me   = requireAuth($pdo);
+    $body = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($body)) $body = [];
+    $f = diyFields($body + ['title' => '']);
+    $f += ['status' => 'ideation'];
+    diyCheckDates($f['start_date'] ?? null, $f['end_date'] ?? null);
+    $cols = array_keys($f);
+    $pdo->prepare("INSERT INTO diy_projects (user_id, " . implode(', ', $cols) . ") VALUES (?" . str_repeat(', ?', count($cols)) . ")")
+        ->execute(array_merge([$me['id']], array_values($f)));
+    $p = diyOwnProject($pdo, (int)$pdo->lastInsertId(), (int)$me['id']);
+    echo json_encode(['success' => true, 'project' => diyProjectOut($p, 0)]); exit;
+}
+
+// POST ?action=diy_edit_project  body: { id, and any of title, category, status, start_date, end_date, notes }
+// Partial: only the fields sent change, so the detail view saves one field as
+// it is edited and a drag on the board sends just the status. Status moves
+// freely in either direction; nothing here enforces an order.
+if ($method === 'POST' && $action === 'diy_edit_project') {
+    $me   = requireAuth($pdo);
+    $body = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($body)) $body = [];
+    $p = diyOwnProject($pdo, intval($body['id'] ?? 0), (int)$me['id']);
+    $f = diyFields($body);
+    if (!$f) diyBad('Nothing to change.');
+    $merged = array_merge($p, $f);
+    diyCheckDates($merged['start_date'], $merged['end_date']);
+    $set = implode(', ', array_map(fn($col) => "$col = ?", array_keys($f)));
+    $pdo->prepare("UPDATE diy_projects SET $set WHERE id = ?")->execute(array_merge(array_values($f), [$p['id']]));
+    $p = diyOwnProject($pdo, (int)$p['id'], (int)$me['id']);
+    echo json_encode(['success' => true, 'project' => diyProjectOut($p, diyPhotoCount($pdo, (int)$p['id']))]); exit;
+}
+
+// DELETE ?action=diy_delete_project&id=X — the project, its photo rows (by
+// cascade) and their image files. Rows go first: a file left behind by a
+// failed unlink is harmless, a row pointing at a missing file is not.
+if ($method === 'DELETE' && $action === 'diy_delete_project') {
+    $me   = requireAuth($pdo);
+    $p    = diyOwnProject($pdo, intval($_GET['id'] ?? 0), (int)$me['id']);
+    $stmt = $pdo->prepare("SELECT file FROM diy_photos WHERE project_id = ?");
+    $stmt->execute([$p['id']]);
+    $files = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    $pdo->prepare("DELETE FROM diy_projects WHERE id = ?")->execute([$p['id']]);
+    foreach ($files as $file) diyUnlinkPhoto((int)$me['id'], $file);
+    echo json_encode(['success' => true]); exit;
+}
+
+// POST ?action=diy_upload_photo  multipart: project_id, photo, thumb
+// The browser has already downscaled the image and re-encoded it as JPEG, which
+// also strips its metadata — a phone photo's GPS position would otherwise give
+// away where the house is. Both parts are checked to really be JPEGs before
+// they are kept, under random names. A project's first photo becomes its cover.
+if ($method === 'POST' && $action === 'diy_upload_photo') {
+    $me  = requireAuth($pdo);
+    $uid = (int)$me['id'];
+    // A body over post_max_size arrives as an empty $_POST, which would
+    // otherwise surface as a baffling "Project not found".
+    if (!$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        http_response_code(413); echo json_encode(['error' => 'That photo is too large.']); exit;
+    }
+    $p = diyOwnProject($pdo, intval($_POST['project_id'] ?? 0), $uid);
+    $dims = null;
+    foreach (['photo' => DIY_MAX_PHOTO_BYTES, 'thumb' => DIY_MAX_THUMB_BYTES] as $part => $max) {
+        $up = $_FILES[$part] ?? null;
+        if (!$up || $up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) diyBad('Upload failed. Please try again.');
+        if ($up['size'] > $max) diyBad('That photo is too large.');
+        $info = @getimagesize($up['tmp_name']);
+        if (!$info || $info[2] !== IMAGETYPE_JPEG) diyBad('Photos must be JPEG images.');
+        if ($part === 'photo') $dims = $info;
+    }
+    $bytes = (int)$_FILES['photo']['size'] + (int)$_FILES['thumb']['size'];
+    $used  = $pdo->prepare("SELECT COALESCE(SUM(bytes), 0) FROM diy_photos WHERE user_id = ?");
+    $used->execute([$uid]);
+    if ((int)$used->fetchColumn() + $bytes > DIY_USER_QUOTA_BYTES) {
+        http_response_code(413); echo json_encode(['error' => 'Photo storage is full (1 GB per account).']); exit;
+    }
+
+    $dir = diyPhotoDir($uid);
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    $file = bin2hex(random_bytes(16));
+    if (!move_uploaded_file($_FILES['photo']['tmp_name'], diyPhotoPath($uid, $file, false))
+        || !move_uploaded_file($_FILES['thumb']['tmp_name'], diyPhotoPath($uid, $file, true))) {
+        diyUnlinkPhoto($uid, $file);
+        http_response_code(500); echo json_encode(['error' => 'Could not save photo.']); exit;
+    }
+    $pdo->prepare("INSERT INTO diy_photos (project_id, user_id, file, width, height, bytes) VALUES (?, ?, ?, ?, ?, ?)")
+        ->execute([$p['id'], $uid, $file, $dims[0], $dims[1], $bytes]);
+    $photo_id = (int)$pdo->lastInsertId();
+    // A new photo counts as activity, so it also moves the project up the list.
+    $pdo->prepare("UPDATE diy_projects SET cover_photo_id = COALESCE(cover_photo_id, ?), updated_at = NOW() WHERE id = ?")
+        ->execute([$photo_id, $p['id']]);
+    $p = diyOwnProject($pdo, (int)$p['id'], $uid);
+    $row = $pdo->prepare("SELECT created_at FROM diy_photos WHERE id = ?");
+    $row->execute([$photo_id]);
+    echo json_encode([
+        'success'        => true,
+        'photo'          => ['id' => $photo_id, 'width' => (int)$dims[0], 'height' => (int)$dims[1], 'created_at' => $row->fetchColumn()],
+        'cover_photo_id' => (int)$p['cover_photo_id'],
+    ]); exit;
+}
+
+// GET ?action=diy_photo&id=X&size=thumb|full — the image itself, to its owner
+// only. The page fetches it with the token and shows it from a blob, because an
+// <img> cannot send the header. A stored photo never changes, so the browser
+// may keep it for a year: privately, and keyed to the token that fetched it.
+if ($method === 'GET' && $action === 'diy_photo') {
+    $me   = requireAuth($pdo);
+    $stmt = $pdo->prepare("SELECT file FROM diy_photos WHERE id = ? AND user_id = ?");
+    $stmt->execute([intval($_GET['id'] ?? 0), $me['id']]);
+    $file = $stmt->fetchColumn();
+    $path = $file ? diyPhotoPath((int)$me['id'], $file, ($_GET['size'] ?? '') === 'thumb') : '';
+    if (!$path || !is_file($path)) { http_response_code(404); echo json_encode(['error' => 'Photo not found.']); exit; }
+    header('Content-Type: image/jpeg');
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: private, max-age=31536000, immutable');
+    header('Vary: X-Auth-Token');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path); exit;
+}
+
+// POST ?action=diy_set_cover  body: { project_id, photo_id } — the photo must
+// belong to that project.
+if ($method === 'POST' && $action === 'diy_set_cover') {
+    $me   = requireAuth($pdo);
+    $body = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($body)) $body = [];
+    $p    = diyOwnProject($pdo, intval($body['project_id'] ?? 0), (int)$me['id']);
+    $stmt = $pdo->prepare("SELECT id FROM diy_photos WHERE id = ? AND project_id = ?");
+    $stmt->execute([intval($body['photo_id'] ?? 0), $p['id']]);
+    $photo_id = $stmt->fetchColumn();
+    if (!$photo_id) { http_response_code(404); echo json_encode(['error' => 'Photo not found.']); exit; }
+    $pdo->prepare("UPDATE diy_projects SET cover_photo_id = ? WHERE id = ?")->execute([$photo_id, $p['id']]);
+    echo json_encode(['success' => true, 'cover_photo_id' => (int)$photo_id]); exit;
+}
+
+// DELETE ?action=diy_delete_photo&id=X — the photo and its files. If it was the
+// cover, the project's oldest remaining photo takes over, or none is left.
+if ($method === 'DELETE' && $action === 'diy_delete_photo') {
+    $me   = requireAuth($pdo);
+    $uid  = (int)$me['id'];
+    $stmt = $pdo->prepare("SELECT * FROM diy_photos WHERE id = ? AND user_id = ?");
+    $stmt->execute([intval($_GET['id'] ?? 0), $uid]);
+    $photo = $stmt->fetch();
+    if (!$photo) { http_response_code(404); echo json_encode(['error' => 'Photo not found.']); exit; }
+    $pdo->prepare("DELETE FROM diy_photos WHERE id = ?")->execute([$photo['id']]);
+    $pdo->prepare("UPDATE diy_projects SET cover_photo_id = (SELECT MIN(id) FROM diy_photos WHERE project_id = ?)
+                   WHERE id = ? AND cover_photo_id = ?")
+        ->execute([$photo['project_id'], $photo['project_id'], $photo['id']]);
+    diyUnlinkPhoto($uid, $photo['file']);
+    $cover = $pdo->prepare("SELECT cover_photo_id FROM diy_projects WHERE id = ?");
+    $cover->execute([$photo['project_id']]);
+    $cover_id = $cover->fetchColumn();
+    echo json_encode(['success' => true, 'cover_photo_id' => $cover_id !== null ? (int)$cover_id : null]); exit;
+}
+
+// ══════════════════════════════════════════════════════════════
 // UPDATE NOTIFICATIONS — SUBSCRIBERS
 // ══════════════════════════════════════════════════════════════
 
@@ -1884,6 +2481,10 @@ if ($method === 'GET' && $action === 'resetTestPhone') {
 // Reads are gated by a low-privilege, read-only token so wall displays and
 // microcontrollers never hold the admin secret or the Dexcom credentials.
 function bgReadAuth(): bool {
+    // TEMPORARY, Nov 24 2026: reads are open without the token for Levi's clinic
+    // visit, and close again by themselves at midnight Central (1795586400).
+    // Writes (notes, refresh) still need it. Revert this commit to remove.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && time() < 1795586400) return true;
     $token = $_ENV['BG_READ_TOKEN'] ?? '';
     if (!$token) return false;
     $given = $_SERVER['HTTP_X_BG_TOKEN'] ?? ($_GET['token'] ?? '');
@@ -1911,29 +2512,16 @@ function bgTzOffsetMinutes(): int {
     }
 }
 
-// POST ?action=bg_ingest  header: X-Admin-Secret
-// body: { readings: [ { at: ISO8601, mgdl: int, trend: string|null } ] }
-// Idempotent — the poller deliberately re-sends an overlapping window, and
-// replaying it just refreshes rows already stored.
-if ($method === 'POST' && $action === 'bg_ingest') {
-    $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
-    $given        = $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '';
-    if (!$admin_secret || !hash_equals($admin_secret, $given)) {
-        http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
-    }
-
-    $body     = json_decode(file_get_contents('php://input'), true);
-    $readings = $body['readings'] ?? null;
-    if (!is_array($readings)) {
-        http_response_code(400); echo json_encode(['error' => 'Missing readings array.']); exit;
-    }
-
+// Stores readings in the shape the poller sends them, { at, mgdl, trend }, for
+// both bg_ingest (the poller pushing) and bgPullFromPoller (this side pulling).
+// Throws on a database failure; callers decide how to report it.
+function bgStoreReadings(PDO $pdo, array $readings): array {
+    $stored = 0; $skipped = 0;
     $stmt = $pdo->prepare(
         "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
     );
 
-    $stored = 0; $skipped = 0;
     foreach ($readings as $r) {
         if (!is_array($r)) { $skipped++; continue; }
         $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
@@ -1952,15 +2540,109 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
         $stored++;
     }
+    return ['stored' => $stored, 'skipped' => $skipped];
+}
 
-    // The poller sizes its next window from this, so a restart or an outage
-    // asks Dexcom for exactly the gap rather than a fixed guess.
-    $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+// The poller pushes readings to bg_ingest, but twice (Dec 8 and Dec 20, 2026)
+// this host answered those pushes with a bot-check page instead of running
+// api.php, so nothing was saved for most of a day. Calls from here out to the
+// poller kept working throughout, so the store also fetches what it is
+// missing: GET <poller>/readings?since=<newest stored> returns what the poller
+// has read from Dexcom since. The poller answers from memory, so a pull never
+// adds a request to Dexcom. Best-effort — any failure leaves the store as it
+// was — and at most once a minute unless $force.
+function bgPullFromPoller(PDO $pdo, int $timeout, bool $force = false): ?array {
+    $poll_url = $_ENV['BG_POLL_URL']  ?? '';
+    $secret   = $_ENV['ADMIN_SECRET'] ?? '';
+    $base     = strtok($poll_url, '?');
+    if (!$secret || !is_string($base) || !preg_match('#^https?://.+/poll/?$#', $base)) return null;
+    $url = preg_replace('#/poll/?$#', '/readings', $base);
+
+    $stamp = sys_get_temp_dir() . '/bg_pull_last';
+    $last  = is_readable($stamp) ? (int)file_get_contents($stamp) : 0;
+    if (!$force && time() - $last < 60) return null;
+    @file_put_contents($stamp, (string)time());
+
+    try {
+        $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return null;
+    }
+    if ($latest) $url .= '?since=' . rawurlencode(gmdate('c', strtotime($latest . ' UTC')));
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['X-Admin-Secret: ' . $secret],
+        CURLOPT_CONNECTTIMEOUT => min($timeout, 5),
+        CURLOPT_TIMEOUT        => $timeout,
+    ]);
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $data = is_string($body) ? json_decode($body, true) : null;
+    if ($code !== 200 || !is_array($data['readings'] ?? null)) {
+        return ['pulled' => false, 'status' => $code];
+    }
+    try {
+        return ['pulled' => true] + bgStoreReadings($pdo, $data['readings']);
+    } catch (Throwable $e) {
+        return ['pulled' => false, 'error' => 'Could not store readings.'];
+    }
+}
+
+// A reading lands every 5 minutes and the poller pushes it within half a
+// minute, so the newest stored row (snapped to the 5-minute grid) is never more
+// than about 8 minutes old while pushes work. Past 10, pull; otherwise don't.
+function bgPullIfStale(PDO $pdo): void {
+    try {
+        $age = $pdo->query('SELECT TIMESTAMPDIFF(SECOND, MAX(reading_at), UTC_TIMESTAMP()) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return;
+    }
+    if ($age === null || (int)$age > 600) bgPullFromPoller($pdo, 6);
+}
+
+// POST ?action=bg_ingest  header: X-Admin-Secret
+// body: { readings: [ { at: ISO8601, mgdl: int, trend: string|null } ] }
+// Idempotent — the poller deliberately re-sends an overlapping window, and
+// replaying it just refreshes rows already stored.
+// A database failure answers 500 with the reason in JSON. Left uncaught, PHP
+// can print the error as a page with a 200 status, which the poller reads as
+// success while nothing is saved; a real error status makes it report the
+// failure instead.
+if ($method === 'POST' && $action === 'bg_ingest') {
+    $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
+    $given        = $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '';
+    if (!$admin_secret || !hash_equals($admin_secret, $given)) {
+        http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
+    }
+
+    $body     = json_decode(file_get_contents('php://input'), true);
+    $readings = $body['readings'] ?? null;
+    if (!is_array($readings)) {
+        http_response_code(400); echo json_encode(['error' => 'Missing readings array.']); exit;
+    }
+
+    try {
+        $result = bgStoreReadings($pdo, $readings);
+
+        // The poller sizes its next window from this, so a restart or an outage
+        // asks Dexcom for exactly the gap rather than a fixed guess.
+        $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'error'  => 'Could not store readings: ' . $e->getMessage(),
+            'stored' => 0,
+        ]); exit;
+    }
 
     echo json_encode([
         'success'       => true,
-        'stored'        => $stored,
-        'skipped'       => $skipped,
+        'stored'        => $result['stored'],
+        'skipped'       => $result['skipped'],
         'latest_stored' => $latest ? gmdate('c', strtotime($latest . ' UTC')) : null,
     ]); exit;
 }
@@ -2010,20 +2692,28 @@ if ($method === 'POST' && $action === 'bg_refresh') {
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    // The poll above has just read Dexcom, so whatever its push failed to
+    // deliver is waiting on the poller now; fetch it rather than lose it.
+    $pull = bgPullFromPoller($pdo, 10, true);
+
     // A timeout is not proof of failure — the poll may well have run on the
     // other end. The caller re-reads regardless, so report what we saw.
     echo json_encode([
         'triggered' => $code >= 200 && $code < 300,
         'status'    => $code,
         'poller'    => $body ? json_decode($body, true) : null,
+        'pull'      => $pull,
     ]); exit;
 }
 
 // GET ?action=bg_latest&token=…  → the newest stored reading.
 // minutes_ago is what a display should use to decide it has gone stale: show
 // the age, and never present an old number as though it were current.
+// When the newest stored reading is over 10 minutes old, it first pulls what
+// the poller holds (bgPullFromPoller), so an open page heals a failed push.
 if ($method === 'GET' && $action === 'bg_latest') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     $row = $pdo->query("SELECT reading_at, observed_at, mgdl, trend FROM bg_readings ORDER BY reading_at DESC LIMIT 1")->fetch();
     if (!$row) { echo json_encode(['reading' => null]); exit; }
     $ts = strtotime(($row['observed_at'] ?: $row['reading_at']) . ' UTC');
@@ -2049,6 +2739,7 @@ if ($method === 'GET' && $action === 'bg_latest') {
 //   0 unknown · 1 up-up · 2 up · 3 up-45 · 4 flat · 5 down-45 · 6 down · 7 down-down
 if ($method === 'GET' && $action === 'bg_embed') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
 
@@ -2189,6 +2880,183 @@ if ($method === 'GET' && $action === 'bg_daily') {
         'low_threshold'  => $low,
         'high_threshold' => $high,
         'daily'          => $out,
+    ]); exit;
+}
+
+// GET ?action=bg_export&token=…&days=90 → every stored reading in the window.
+//
+// For longer-range analysis than bg_history allows: clinic reports, the
+// ambulatory glucose profile (median and percentile bands by time of day), and
+// anything else that needs individual readings rather than daily rollups.
+// Read-only, same read token as the other glucose reads.
+//
+// Kept compact on purpose — 90 days is roughly 26,000 rows — so each reading is
+// a two-element array [unix_seconds, mgdl], oldest first, and rows are streamed
+// rather than collected, keeping PHP's memory flat on shared hosting.
+if ($method === 'GET' && $action === 'bg_export') {
+    bgRequireRead();
+    $days = intval($_GET['days'] ?? 90);
+    if ($days < 1 || $days > 180) {
+        http_response_code(400); echo json_encode(['error' => 'days must be 1-180.']); exit;
+    }
+    header('Cache-Control: no-store');
+
+    $since = gmdate('Y-m-d H:i:s', time() - $days * 86400);
+    $stmt  = $pdo->prepare("SELECT reading_at, observed_at, mgdl FROM bg_readings WHERE reading_at >= ? ORDER BY reading_at");
+    $stmt->execute([$since]);
+
+    echo '{"days":' . $days
+       . ',"timezone":' . json_encode($_ENV['BG_TIMEZONE'] ?? 'America/New_York')
+       . ',"readings":[';
+    $first = true;
+    while ($row = $stmt->fetch()) {
+        // observed_at is the real reading time; reading_at is snapped to the grid.
+        $ts = strtotime(($row['observed_at'] ?: $row['reading_at']) . ' UTC');
+        echo ($first ? '' : ',') . '[' . (int)$ts . ',' . (int)$row['mgdl'] . ']';
+        $first = false;
+    }
+    echo ']}'; exit;
+}
+
+// POST ?action=bg_pump_ingest  header: X-Admin-Secret
+// body: { records: [ { source_id, kind, start_at, end_at?, units?, rate?, carbs?, label?, raw? } ],
+//         replace?: { kinds: ['mode','delivery'], from, to },
+//         cursors?: { <feed>: { last_updated_at, last_guid } } }
+// Insulin pump data from the poller's Glooko sync. Idempotent on source_id, so
+// the poller can re-send a window freely. Omnipod 5 mode intervals are redrawn on
+// every sync and may come back split or merged differently, so for those the
+// poller names a window to replace instead. Everything lands in one transaction
+// and cursors are saved with their records, so a failed batch is fetched again
+// rather than skipped. An empty call returns the saved cursors, which is how a
+// restarted poller finds its place.
+if ($method === 'POST' && $action === 'bg_pump_ingest') {
+    $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
+    $given        = $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '';
+    if (!$admin_secret || !hash_equals($admin_secret, $given)) {
+        http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
+    }
+
+    $body    = json_decode(file_get_contents('php://input'), true);
+    $records = $body['records'] ?? [];
+    if (!is_array($body) || !is_array($records)) {
+        http_response_code(400); echo json_encode(['error' => 'Body must be JSON with a records array.']); exit;
+    }
+
+    $kinds    = ['bolus', 'carbs', 'basal', 'temp_basal', 'suspend', 'event', 'alarm', 'mode', 'delivery'];
+    $redrawn  = ['mode', 'delivery'];
+    $utc      = function ($v) { $t = is_string($v) ? strtotime($v) : false; return $t === false ? null : gmdate('Y-m-d H:i:s', $t); };
+    $num      = function ($v) { return is_numeric($v) ? (float)$v : null; };
+
+    $stored = 0; $skipped = 0; $replaced = 0;
+    try {
+        $pdo->beginTransaction();
+
+        $replace = $body['replace'] ?? null;
+        if (is_array($replace)) {
+            $rk   = array_values(array_intersect((array)($replace['kinds'] ?? []), $redrawn));
+            $from = $utc($replace['from'] ?? null);
+            $to   = $utc($replace['to'] ?? null);
+            if ($rk && $from && $to && $from < $to) {
+                $in  = implode(',', array_fill(0, count($rk), '?'));
+                $del = $pdo->prepare("DELETE FROM bg_pump WHERE kind IN ($in) AND start_at >= ? AND start_at < ?");
+                $del->execute(array_merge($rk, [$from, $to]));
+                $replaced = $del->rowCount();
+            }
+        }
+
+        $ins = $pdo->prepare(
+            "INSERT INTO bg_pump (source_id, kind, start_at, end_at, units, rate, carbs, label, raw)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE kind = VALUES(kind), start_at = VALUES(start_at), end_at = VALUES(end_at),
+                units = VALUES(units), rate = VALUES(rate), carbs = VALUES(carbs), label = VALUES(label),
+                raw = COALESCE(VALUES(raw), raw)"
+        );
+        foreach ($records as $r) {
+            $sid   = is_array($r) && is_string($r['source_id'] ?? null) ? $r['source_id'] : '';
+            $kind  = is_array($r) ? ($r['kind'] ?? '') : '';
+            $start = is_array($r) ? $utc($r['start_at'] ?? null) : null;
+            if ($sid === '' || strlen($sid) > 120 || !in_array($kind, $kinds, true) || !$start) { $skipped++; continue; }
+            $raw = isset($r['raw']) ? json_encode($r['raw'], JSON_UNESCAPED_SLASHES) : null;
+            if ($raw !== null && strlen($raw) > 20000) $raw = null;
+            $label = is_scalar($r['label'] ?? null) ? substr((string)$r['label'], 0, 64) : null;
+            $ins->execute([
+                $sid, $kind, $start, $utc($r['end_at'] ?? null),
+                $num($r['units'] ?? null), $num($r['rate'] ?? null), $num($r['carbs'] ?? null),
+                $label, $raw,
+            ]);
+            $stored++;
+        }
+
+        $cur = $pdo->prepare(
+            "INSERT INTO bg_pump_cursor (feed, last_updated_at, last_guid, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE last_updated_at = VALUES(last_updated_at), last_guid = VALUES(last_guid),
+                updated_at = UTC_TIMESTAMP()"
+        );
+        foreach ((array)($body['cursors'] ?? []) as $feed => $c) {
+            if (!is_string($feed) || !preg_match('/^[a-z_]{1,32}$/', $feed) || !is_array($c)) continue;
+            $lu = $c['last_updated_at'] ?? null; $lg = $c['last_guid'] ?? null;
+            if (!is_string($lu) || !is_string($lg) || strlen($lu) > 40 || strlen($lg) > 64) continue;
+            $cur->execute([$feed, $lu, $lg]);
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        http_response_code(500); echo json_encode(['error' => 'Could not store pump records.']); exit;
+    }
+
+    $cursors = [];
+    foreach ($pdo->query('SELECT feed, last_updated_at, last_guid FROM bg_pump_cursor') as $c) {
+        $cursors[$c['feed']] = ['last_updated_at' => $c['last_updated_at'], 'last_guid' => $c['last_guid']];
+    }
+    $latest = $pdo->query('SELECT MAX(start_at) FROM bg_pump')->fetchColumn();
+
+    echo json_encode([
+        'success'  => true,
+        'stored'   => $stored,
+        'skipped'  => $skipped,
+        'replaced' => $replaced,
+        'cursors'  => (object)$cursors,
+        'latest'   => $latest ? gmdate('c', strtotime($latest . ' UTC')) : null,
+    ]); exit;
+}
+
+// GET ?action=bg_pump&token=…&hours=24
+// Insulin pump records overlapping a window, oldest first: boluses with insulin
+// and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals.
+// Up to 90 days. raw is left out; it exists to re-derive rows, not to display.
+// last_synced_at says how fresh the pump data is: Glooko itself trails the pump
+// by up to about an hour.
+if ($method === 'GET' && $action === 'bg_pump') {
+    bgRequireRead();
+    $hours = intval($_GET['hours'] ?? 24);
+    if ($hours < 1 || $hours > 2160) {
+        http_response_code(400); echo json_encode(['error' => 'hours must be 1-2160.']); exit;
+    }
+    $since = gmdate('Y-m-d H:i:s', time() - $hours * 3600);
+    $stmt  = $pdo->prepare(
+        "SELECT kind, start_at, end_at, units, rate, carbs, label FROM bg_pump
+         WHERE start_at >= ? OR (end_at IS NOT NULL AND end_at >= ?) ORDER BY start_at"
+    );
+    $stmt->execute([$since, $since]);
+    $iso = function ($v) { return $v ? gmdate('c', strtotime($v . ' UTC')) : null; };
+    $out = [];
+    foreach ($stmt as $r) {
+        $out[] = [
+            'kind'     => $r['kind'],
+            'start_at' => $iso($r['start_at']),
+            'end_at'   => $iso($r['end_at']),
+            'units'    => $r['units'] === null ? null : (float)$r['units'],
+            'rate'     => $r['rate'] === null ? null : (float)$r['rate'],
+            'carbs'    => $r['carbs'] === null ? null : (float)$r['carbs'],
+            'label'    => $r['label'],
+        ];
+    }
+    $synced = $pdo->query('SELECT MAX(updated_at) FROM bg_pump_cursor')->fetchColumn();
+    echo json_encode([
+        'hours'          => $hours,
+        'records'        => $out,
+        'last_synced_at' => $synced ? gmdate('c', strtotime($synced . ' UTC')) : null,
     ]); exit;
 }
 
@@ -4574,6 +5442,1552 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 }
 
 // ══════════════════════════════════════════════════════════════
+// CRIBBAGE (online, two players)
+// ══════════════════════════════════════════════════════════════
+// The server runs the game: it shuffles, deals, checks every move and scores
+// it, and sends each player only their own cards. The rules below are a port
+// of the ENGINE block in cribbage.html, kept function for function so the two
+// can be compared; tools/test-cribbage.mjs plays random hands through both and
+// fails if they ever disagree. A card is a number 0..51: rank = c % 13 + 1,
+// suit = floor(c / 13).
+
+// CR-ENGINE:START
+function crRank(int $c): int { return $c % 13 + 1; }
+function crSuit(int $c): int { return intdiv($c, 13); }
+function crVal(int $c): int { return min(10, $c % 13 + 1); }
+function crSum(array $cards): int { $t = 0; foreach ($cards as $c) $t += crVal($c); return $t; }
+function crPairLabel(int $n): string {
+    return [1 => 'Pair', 2 => 'Two pairs', 3 => 'Three of a kind', 4 => 'Three of a kind and a pair', 6 => 'Four of a kind'][$n] ?? "$n pairs";
+}
+function crTotal(array $items): array {
+    return ['items' => $items, 'total' => array_sum(array_column($items, 'pts'))];
+}
+
+// A counted hand: four cards plus the starter. The crib only scores a flush
+// when the starter matches too.
+function crScoreHand(array $hand, ?int $starter, bool $isCrib): array {
+    $all = $hand;
+    if ($starter !== null) $all[] = $starter;
+    $n = count($all);
+    $items = [];
+
+    $fifteens = 0;
+    for ($m = 1; $m < (1 << $n); $m++) {
+        $s = 0;
+        for ($i = 0; $i < $n; $i++) if ($m & (1 << $i)) $s += crVal($all[$i]);
+        if ($s === 15) $fifteens++;
+    }
+    if ($fifteens) $items[] = ['label' => $fifteens === 1 ? 'Fifteen' : "$fifteens fifteens", 'pts' => 2 * $fifteens];
+
+    $pairs = 0;
+    for ($i = 0; $i < $n; $i++) for ($j = $i + 1; $j < $n; $j++) if (crRank($all[$i]) === crRank($all[$j])) $pairs++;
+    if ($pairs) $items[] = ['label' => crPairLabel($pairs), 'pts' => 2 * $pairs];
+
+    $counts = array_fill(0, 15, 0);
+    foreach ($all as $c) $counts[crRank($c)]++;
+    for ($i = 1; $i <= 13;) {
+        if (!$counts[$i]) { $i++; continue; }
+        $j = $i;
+        while ($j < 13 && $counts[$j + 1]) $j++;
+        $len = $j - $i + 1;
+        if ($len >= 3) {
+            $mult = 1;
+            for ($k = $i; $k <= $j; $k++) $mult *= $counts[$k];
+            $pre = [1 => '', 2 => 'Double ', 3 => 'Triple ', 4 => 'Double double '][$mult] ?? '';
+            $items[] = ['label' => ucfirst($pre . "run of $len"), 'pts' => $len * $mult];
+        }
+        $i = $j + 1;
+    }
+
+    if (count($hand) === 4 && count(array_unique(array_map('crSuit', $hand))) === 1) {
+        if ($starter !== null && crSuit($starter) === crSuit($hand[0])) $items[] = ['label' => 'Flush of five', 'pts' => 5];
+        elseif (!$isCrib) $items[] = ['label' => 'Flush', 'pts' => 4];
+    }
+
+    if ($starter !== null) {
+        foreach ($hand as $c) {
+            if (crRank($c) === 11 && crSuit($c) === crSuit($starter)) { $items[] = ['label' => 'Nobs', 'pts' => 1]; break; }
+        }
+    }
+    return crTotal($items);
+}
+
+// Points for the card just played onto the pegging sequence.
+function crPegScore(array $seq): array {
+    $items = [];
+    $count = crSum($seq);
+    if ($count === 15) $items[] = ['label' => 'Fifteen', 'pts' => 2];
+    if ($count === 31) $items[] = ['label' => 'Thirty-one', 'pts' => 2];
+
+    $n = count($seq);
+    $last = $seq[$n - 1];
+    $same = 1;
+    while ($same < $n && crRank($seq[$n - 1 - $same]) === crRank($last)) $same++;
+    if ($same >= 2) $items[] = ['label' => crPairLabel(intdiv($same * ($same - 1), 2)), 'pts' => $same * ($same - 1)];
+
+    for ($len = $n; $len >= 3; $len--) {
+        $r = array_map('crRank', array_slice($seq, -$len));
+        sort($r);
+        $ok = true;
+        for ($i = 1; $i < $len && $ok; $i++) if ($r[$i] !== $r[$i - 1] + 1) $ok = false;
+        if ($ok) { $items[] = ['label' => "Run of $len", 'pts' => $len]; break; }
+    }
+    return crTotal($items);
+}
+
+function crCanPlay(array $hand, int $count): bool {
+    foreach ($hand as $c) if (crVal($c) + $count <= 31) return true;
+    return false;
+}
+
+// Pegging, the same state machine as the page's: crPegNeeds says what has to
+// happen next, and the caller does it.
+function crPegStart(array $hands, int $pone): array {
+    return ['left' => [array_values($hands[0]), array_values($hands[1])], 'seq' => [], 'count' => 0,
+            'turn' => $pone, 'last' => null, 'go' => [false, false], 'played' => []];
+}
+function crPegNeeds(array $P): array {
+    if (!$P['left'][0] && !$P['left'][1]) return ['kind' => 'end'];
+    $p = $P['turn']; $o = 1 - $p;
+    if (crCanPlay($P['left'][$p], $P['count'])) return ['kind' => 'play', 'p' => $p];
+    if (crCanPlay($P['left'][$o], $P['count'])) return ['kind' => $P['left'][$p] && !$P['go'][$p] ? 'go' : 'pass', 'p' => $p];
+    return ['kind' => 'reset', 'p' => $p];
+}
+function crPegPlay(array &$P, int $p, int $c): array {
+    $P['left'][$p] = array_values(array_filter($P['left'][$p], fn($x) => $x !== $c));
+    $P['seq'][] = $c;
+    $P['played'][] = $c;
+    $P['count'] += crVal($c);
+    $P['last'] = $p;
+    $P['turn'] = 1 - $p;
+    return crPegScore($P['seq']);
+}
+function crPegGo(array &$P, int $p): void { $P['go'][$p] = true; $P['turn'] = 1 - $p; }
+function crPegResetAward(array $P): ?array {
+    return $P['count'] > 0 && $P['count'] < 31 && $P['last'] !== null ? ['p' => $P['last'], 'pts' => 1] : null;
+}
+function crPegClear(array &$P): void {
+    $P['seq'] = []; $P['count'] = 0; $P['go'] = [false, false];
+    $P['turn'] = 1 - $P['last'];
+}
+// CR-ENGINE:END
+
+// ── The game ──
+// $S is the game document. phase: waiting (one player) → discard → peg →
+// count → discard … until someone reaches 121 → over. events lists what the
+// last move did, in order, for the page to put into words.
+function crSort(array $cards): array {
+    usort($cards, fn($a, $b) => (crRank($a) - crRank($b)) ?: (crSuit($a) - crSuit($b)));
+    return $cards;
+}
+
+function crDeal(array &$S): void {
+    $d = range(0, 51);
+    for ($i = 51; $i > 0; $i--) { $j = random_int(0, $i); [$d[$i], $d[$j]] = [$d[$j], $d[$i]]; }
+    $S['hands']   = [crSort(array_slice($d, 0, 6)), crSort(array_slice($d, 6, 6))];
+    $S['starter'] = $d[12];                       // secret until both have discarded
+    $S['cut']     = false;
+    $S['crib']    = [];
+    $S['tossed']  = [false, false];
+    $S['peg']     = null;
+    $S['counts']  = [];
+    $S['base']    = null;
+    $S['ready']   = [false, false];
+    $S['phase']   = 'discard';
+    $S['hand']++;
+    $S['events']  = [['e' => 'deal']];
+}
+
+function crNewState(): array {
+    return ['phase' => 'waiting', 'game' => 1, 'hand' => 0, 'scores' => [0, 0], 'dealer' => random_int(0, 1),
+            'wins' => [0, 0], 'winner' => null, 'loser' => 0, 'left' => [false, false], 'events' => []];
+}
+
+function crAward(array &$S, int $p, int $pts): void {
+    if (!$pts || $S['phase'] === 'over') return;
+    $S['scores'][$p] = min(121, $S['scores'][$p] + $pts);
+    if ($S['scores'][$p] < 121) return;
+    $S['phase']  = 'over';
+    $S['winner'] = $p;
+    $S['loser']  = $S['scores'][1 - $p];
+    $S['wins'][$p]++;
+    $S['ready']  = [false, false];
+}
+
+// Count the hands once pegging is over: the pone's hand, the dealer's, then
+// the crib, stopping the moment someone reaches 121.
+function crCount(array &$S): void {
+    $S['base'] = $S['scores'];
+    $pone = 1 - $S['dealer'];
+    for ($step = 0; $step < 3; $step++) {
+        $p     = $step === 0 ? $pone : $S['dealer'];
+        $cards = $step === 2 ? $S['crib'] : $S['hands'][$p];
+        $sc    = crScoreHand($cards, $S['starter'], $step === 2);
+        $S['counts'][] = ['p' => $p, 'crib' => $step === 2, 'cards' => crSort($cards), 'items' => $sc['items'], 'total' => $sc['total']];
+        crAward($S, $p, $sc['total']);
+        if ($S['phase'] === 'over') return;
+    }
+    $S['phase'] = 'count';
+    $S['ready'] = [false, false];
+}
+
+// Run pegging forward through everything nobody has to choose: silent passes,
+// the go point when neither can play (the cleared pile is kept as `pile` so
+// the page can still show it), and the last card. Stops at a play or a go.
+function crAdvance(array &$S): void {
+    while ($S['phase'] === 'peg') {
+        $P =& $S['peg'];
+        $need = crPegNeeds($P);
+        if ($need['kind'] === 'play' || $need['kind'] === 'go') return;
+        if ($need['kind'] === 'pass') { crPegGo($P, $need['p']); continue; }
+        $a = crPegResetAward($P);
+        if ($a) $S['events'][] = ['e' => $need['kind'] === 'end' ? 'last' : 'gopt', 'p' => $a['p']];
+        if ($need['kind'] === 'end') {
+            if ($a) crAward($S, $a['p'], 1);
+            if ($S['phase'] === 'peg') crCount($S);
+            return;
+        }
+        $P['pile'] = $P['seq'];
+        $P['pileCount'] = $P['count'];
+        crPegClear($P);
+        if ($a) crAward($S, $a['p'], 1);
+    }
+}
+
+// Apply one player's move, or answer the reason it cannot be made.
+function crMove(array &$S, int $me, array $b): ?string {
+    $kind = (string)($b['move'] ?? '');
+    $opp  = 1 - $me;
+    if ($kind === 'leave') {
+        $S['left'][$me] = true;
+        $S['events'] = [['e' => 'left', 'p' => $me]];
+        return null;
+    }
+    if ($S['left'][$opp]) return 'Your opponent has left this game.';
+    if ($S['phase'] === 'waiting') return 'Nobody has joined yet.';
+
+    if ($kind === 'discard') {
+        $cards = array_map('intval', (array)($b['cards'] ?? []));
+        if ($S['phase'] !== 'discard' || $S['tossed'][$me]) return 'It is not time to discard.';
+        if (count($cards) !== 2 || $cards[0] === $cards[1]
+            || !in_array($cards[0], $S['hands'][$me], true) || !in_array($cards[1], $S['hands'][$me], true)) return 'Pick two of your cards.';
+        $S['hands'][$me] = array_values(array_diff($S['hands'][$me], $cards));
+        array_push($S['crib'], ...$cards);
+        $S['tossed'][$me] = true;
+        $S['events'] = [['e' => 'toss', 'p' => $me]];
+        if (!$S['tossed'][$opp]) return null;
+        $S['cut'] = true;
+        $S['events'][] = ['e' => 'cut', 'c' => $S['starter']];
+        if (crRank($S['starter']) === 11) {
+            $S['events'][] = ['e' => 'heels', 'p' => $S['dealer']];
+            crAward($S, $S['dealer'], 2);
+        }
+        if ($S['phase'] === 'over') return null;
+        $S['peg'] = crPegStart($S['hands'], 1 - $S['dealer']) + ['pile' => [], 'pileCount' => 0];
+        $S['phase'] = 'peg';
+        crAdvance($S);
+        return null;
+    }
+
+    if ($kind === 'play' || $kind === 'go') {
+        if ($S['phase'] !== 'peg') return 'It is not time to peg.';
+        $P =& $S['peg'];
+        $need = crPegNeeds($P);
+        if (($need['p'] ?? -1) !== $me) return 'It is not your turn.';
+        if ($kind === 'go') {
+            if ($need['kind'] !== 'go') return 'You have a card you can play.';
+            crPegGo($P, $me);
+            $S['events'] = [['e' => 'go', 'p' => $me]];
+        } else {
+            $c = (int)($b['card'] ?? -1);
+            if ($need['kind'] !== 'play' || !in_array($c, $P['left'][$me], true) || crVal($c) + $P['count'] > 31) return 'That card cannot be played.';
+            $P['pile'] = []; $P['pileCount'] = 0;
+            $sc = crPegPlay($P, $me, $c);
+            $S['events'] = [['e' => 'play', 'p' => $me, 'c' => $c, 'items' => $sc['items']]];
+            crAward($S, $me, $sc['total']);
+        }
+        unset($P);
+        crAdvance($S);
+        return null;
+    }
+
+    // Ready for the next hand once the counts are seen, or for a rematch once
+    // the game is over. Both players have to be ready; the loser of a game
+    // deals the first hand of the next.
+    if ($kind === 'ready') {
+        if ($S['phase'] !== 'count' && $S['phase'] !== 'over') return 'Nothing to be ready for.';
+        $S['ready'][$me] = true;
+        if (!$S['ready'][$opp]) { $S['events'] = [['e' => 'ready', 'p' => $me]]; return null; }
+        if ($S['phase'] === 'over') {
+            $S['dealer'] = 1 - $S['winner'];
+            $S['scores'] = [0, 0];
+            $S['winner'] = null;
+            $S['loser']  = 0;
+            $S['game']++;
+        } else {
+            $S['dealer'] = 1 - $S['dealer'];
+        }
+        crDeal($S);
+        return null;
+    }
+    return 'Unknown move.';
+}
+
+// The game as one seat may see it: their own cards, how many the other holds,
+// and the other's hand only once pegging is over and it is counted.
+function crView(array $row, int $me): array {
+    $S = json_decode($row['state'], true);
+    $opp = 1 - $me;
+    $ph = $S['phase'];
+    $v = [
+        'code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me,
+        'names' => [$row['name0'], $row['name1']],
+        'phase' => $ph, 'game' => $S['game'], 'hand' => $S['hand'],
+        'scores' => $S['scores'], 'dealer' => $S['dealer'], 'wins' => $S['wins'],
+        'winner' => $S['winner'], 'loser' => $S['loser'], 'left' => $S['left'],
+        'events' => $S['events'],
+    ];
+    if ($ph === 'waiting') return $v;
+    $P = $S['peg'];
+    $pegging = $P && ($ph === 'peg' || ($ph === 'over' && !$S['counts']));
+    $v += [
+        'ready'   => $S['ready'],
+        'tossed'  => $S['tossed'],
+        'mine'    => $pegging ? $P['left'][$me] : $S['hands'][$me],
+        'oppLeft' => $pegging ? count($P['left'][$opp]) : ($S['peg'] ? 0 : count($S['hands'][$opp])),
+        'oppHand' => $S['counts'] ? $S['hands'][$opp] : null,
+        'starter' => $S['cut'] ? $S['starter'] : null,
+        'counts'  => $S['counts'],
+        'base'    => $S['base'],
+        'peg'     => $P ? ['seq' => $P['seq'], 'count' => $P['count'], 'turn' => $P['turn'],
+                           'pile' => $P['pile'], 'pileCount' => $P['pileCount']] : null,
+        'need'    => $ph === 'peg' ? crPegNeeds($P) : null,
+    ];
+    return $v;
+}
+
+// A name as typed, made safe to store: no control characters, at most 16.
+function crName($s): string {
+    return mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 16);
+}
+
+// Which seat the X-CR-Token header holds in this game, or answer 401.
+function crSeat(array $row): int {
+    $h = hash('sha256', (string)($_SERVER['HTTP_X_CR_TOKEN'] ?? ''));
+    if (hash_equals($row['tok0'], $h)) return 0;
+    if ($row['tok1'] !== null && hash_equals($row['tok1'], $h)) return 1;
+    http_response_code(401); echo json_encode(['error' => 'This device is not playing in that game.']); exit;
+}
+
+// Caps making and joining games per address per hour; joins are capped too
+// so codes cannot be guessed at speed.
+function crLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM cr_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM cr_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) {
+        http_response_code(429); echo json_encode(['error' => 'Too many games from here this hour. Try again later.']); exit;
+    }
+    $pdo->prepare("INSERT INTO cr_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+
+function crCode($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
+
+// POST ?action=cr_new  body: { name }
+// Starts an online cribbage game and takes the first seat. Answers the game's
+// six-character code, which the player sends to a friend, and a seat token the
+// page keeps and sends as X-CR-Token from then on. No account: losing the
+// token means losing the seat. Capped at 20 games per address per hour.
+if ($method === 'POST' && $action === 'cr_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    crLimit($pdo, 'new', 20);
+    $pdo->exec("DELETE FROM cr_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
+    $pdo->exec("DELETE FROM cr_push WHERE game_id NOT IN (SELECT id FROM cr_games)");
+    $token = bin2hex(random_bytes(16));
+    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
+    for ($try = 0; ; $try++) {
+        $code = '';
+        for ($i = 0; $i < 6; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        try {
+            $pdo->prepare("INSERT INTO cr_games (code, tok0, name0, state) VALUES (?, ?, ?, ?)")
+                ->execute([$code, hash('sha256', $token), crName($b['name'] ?? ''), json_encode(crNewState())]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 4) throw $e;                 // a duplicate code, five times running
+        }
+    }
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ?");
+    $st->execute([$code]);
+    echo json_encode(['token' => $token, 'state' => crView($st->fetch(), 0)]);
+    exit;
+}
+
+// POST ?action=cr_join  body: { code, name }
+// Takes the second seat of a game from its code and deals the first hand.
+// A game with both seats taken answers 409. Capped at 30 tries per address
+// per hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'cr_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    crLimit($pdo, 'join', 30);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ? FOR UPDATE");
+    $st->execute([crCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No game with that code.']); exit; }
+    if ($row['tok1'] !== null) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That game already has two players.']); exit; }
+    $S = json_decode($row['state'], true);
+    crDeal($S);
+    $token = bin2hex(random_bytes(16));
+    $name = crName($b['name'] ?? '');
+    $pdo->prepare("UPDATE cr_games SET tok1 = ?, name1 = ?, state = ?, version = version + 1 WHERE id = ?")
+        ->execute([hash('sha256', $token), $name, json_encode($S), $row['id']]);
+    $pdo->commit();
+    $before = json_decode($row['state'], true);
+    $row = array_merge($row, ['tok1' => '', 'name1' => $name, 'state' => json_encode($S), 'version' => $row['version'] + 1]);
+    echo json_encode(['token' => $token, 'state' => crView($row, 1)]);
+    crNotify($pdo, $row, $before, $S, 1);
+    exit;
+}
+
+// GET ?action=cr_state&code=X&v=N  header: X-CR-Token
+// The game as this seat sees it. The page polls this while it waits on the
+// other player; if the game is still at version N it answers only
+// {v, same: true}, and that poll is left out of the an_api request counts,
+// which polling would otherwise swamp.
+if ($method === 'GET' && $action === 'cr_state') {
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ?");
+    $st->execute([crCode($_GET['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { http_response_code(404); echo json_encode(['error' => 'That game no longer exists.']); exit; }
+    $me = crSeat($row);
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true]);
+        exit;
+    }
+    echo json_encode(crView($row, $me));
+    exit;
+}
+
+// POST ?action=cr_move  body: { code, move, cards?, card? }  header: X-CR-Token
+// One move: discard (cards: the two for the crib), play (card), go, ready
+// (for the next hand, or a rematch once the game is over) or leave. The
+// server checks it is this seat's move and legal, then runs on through
+// anything automatic. Answers the new state, or 409 with the reason and the
+// current state, so the page can catch up. Then, if the move hands the other
+// player something to do, sends them a turn notification (crNotify).
+if ($method === 'POST' && $action === 'cr_move') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ? FOR UPDATE");
+    $st->execute([crCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'That game no longer exists.']); exit; }
+    $me = crSeat($row);
+    $S = json_decode($row['state'], true);
+    $before = $S;
+    $err = crMove($S, $me, $b);
+    if ($err !== null) {
+        $pdo->rollBack();
+        http_response_code(409); echo json_encode(['error' => $err, 'state' => crView($row, $me)]); exit;
+    }
+    $row['state'] = json_encode($S);
+    $row['version'] = (int)$row['version'] + 1;
+    $pdo->prepare("UPDATE cr_games SET state = ?, version = ? WHERE id = ?")->execute([$row['state'], $row['version'], $row['id']]);
+    $pdo->commit();
+    if (($b['move'] ?? '') === 'leave') $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+    echo json_encode(crView($row, $me));
+    crNotify($pdo, $row, $before, $S, $me);
+    exit;
+}
+
+// ── Turn notifications (Web Push) ──
+// A player can ask to be told when it is their move while the app is closed.
+// The page subscribes through the browser's push service and hands the
+// subscription to cr_push; after each move the server sends the other player
+// a short encrypted message (RFC 8291), signed with this site's VAPID key
+// (RFC 8292). Both are done here with openssl, since there is no library to
+// install. The VAPID key pair is made on first use and kept in cr_vapid.
+// Messages only ever go to the known push services (crPushHostOk), never to
+// an address a page could choose.
+
+// CR-PUSH:START
+function crB64u(string $bin): string { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
+function crB64uDec(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
+
+// An uncompressed P-256 point (65 bytes) as an OpenSSL public key.
+function crP256Public(string $raw) {
+    $der = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $raw;
+    return openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n");
+}
+// A P-256 key's public half as the 65-byte uncompressed point.
+function crP256Raw($key): string {
+    $ec = openssl_pkey_get_details($key)['ec'];
+    return "\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT);
+}
+function crP256New() {
+    return openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+}
+
+// The VAPID JWT for one push service origin, signed ES256 with $pem.
+function crVapidJwt(string $pem, string $aud, string $sub, int $now): string {
+    $seg = crB64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256'])) . '.' . crB64u(json_encode(['aud' => $aud, 'exp' => $now + 12 * 3600, 'sub' => $sub]));
+    openssl_sign($seg, $der, $pem, OPENSSL_ALGO_SHA256);
+    // DER (SEQUENCE of two INTEGERs) to the raw r||s that JWS wants.
+    $o = 3 + (ord($der[1]) & 0x80 ? ord($der[1]) & 0x7f : 0);
+    $rl = ord($der[$o]); $r = substr($der, $o + 1, $rl);
+    $o += 1 + $rl + 1;
+    $sl = ord($der[$o]); $s = substr($der, $o + 1, $sl);
+    $fix = fn($n) => str_pad(ltrim($n, "\0"), 32, "\0", STR_PAD_LEFT);
+    return $seg . '.' . crB64u($fix($r) . $fix($s));
+}
+
+// Encrypt a payload for one subscription (aes128gcm, RFC 8291). $p256dh and
+// $auth are the subscription's keys, base64url as the browser gives them.
+function crPushEncrypt(string $payload, string $p256dh, string $auth): ?string {
+    $ua = crB64uDec($p256dh); $secret = crB64uDec($auth);
+    if (strlen($ua) !== 65 || strlen($secret) !== 16) return null;
+    $as = crP256New(); $uaKey = crP256Public($ua);
+    if (!$as || !$uaKey) return null;
+    $shared = openssl_pkey_derive($uaKey, $as, 32);
+    if ($shared === false) return null;
+    $asRaw = crP256Raw($as);
+    $ikm   = hash_hkdf('sha256', $shared, 32, "WebPush: info\0" . $ua . $asRaw, $secret);
+    $salt  = random_bytes(16);
+    $cek   = hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt);
+    $nonce = hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt);
+    $ct = openssl_encrypt($payload . "\x02", 'aes-128-gcm', $cek, OPENSSL_RAW_DATA, $nonce, $tag);
+    if ($ct === false) return null;
+    return $salt . pack('N', 4096) . chr(65) . $asRaw . $ct . $tag;
+}
+
+// Only the browsers' own push services: Google (Chrome, Android), Mozilla,
+// Apple and Microsoft. Anything else is refused, so the server can never be
+// made to post to an address of a page's choosing.
+function crPushHostOk(string $url): bool {
+    $p = parse_url($url);
+    if (($p['scheme'] ?? '') !== 'https' || isset($p['port']) || isset($p['user'])) return false;
+    return (bool)preg_match('/^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]*\.push\.apple\.com|[a-z0-9.-]*\.notify\.windows\.com)$/i', $p['host'] ?? '');
+}
+// CR-PUSH:END
+
+// This site's VAPID key pair, made the first time it is needed. Null if the
+// host's openssl cannot make EC keys.
+function crVapid(PDO $pdo): ?array {
+    static $v = null;
+    if ($v) return $v;
+    $pem = $pdo->query("SELECT pem FROM cr_vapid WHERE id = 1")->fetchColumn();
+    if (!$pem) {
+        $k = crP256New();
+        if (!$k || !openssl_pkey_export($k, $out)) return null;
+        $pdo->prepare("INSERT IGNORE INTO cr_vapid (id, pem) VALUES (1, ?)")->execute([$out]);
+        $pem = $pdo->query("SELECT pem FROM cr_vapid WHERE id = 1")->fetchColumn();
+    }
+    $key = openssl_pkey_get_private($pem);
+    if (!$key) return null;
+    return $v = ['pem' => $pem, 'public' => crB64u(crP256Raw($key))];
+}
+
+// Send one notification to a seat, if it has a subscription. A subscription
+// the push service says is gone (404, 410) is deleted.
+function crPushSeat(PDO $pdo, int $gameId, int $seat, array $msg): void {
+    $st = $pdo->prepare("SELECT * FROM cr_push WHERE game_id = ? AND seat = ?");
+    $st->execute([$gameId, $seat]);
+    $sub = $st->fetch();
+    if (!$sub) return;
+    $code = crPushSend($pdo, $sub, $msg);
+    if ($code === 404 || $code === 410) {
+        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$gameId, $seat]);
+    }
+}
+
+// Send one encrypted message to one subscription (a row with endpoint,
+// p256dh and auth). Returns the push service's HTTP status, or 0 when
+// nothing was sent. Shared by Cribbage and Secret Santa.
+function crPushSend(PDO $pdo, array $sub, array $msg): int {
+    if (!crPushHostOk($sub['endpoint'])) return 0;
+    $vapid = crVapid($pdo);
+    if (!$vapid) return 0;
+    $body = crPushEncrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), $sub['p256dh'], $sub['auth']);
+    if ($body === null) return 0;
+    $p = parse_url($sub['endpoint']);
+    $jwt = crVapidJwt($vapid['pem'], 'https://' . $p['host'], 'https://davenn.com', time());
+    $ch = curl_init($sub['endpoint']);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 6,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: vapid t=' . $jwt . ', k=' . $vapid['public'],
+            'Content-Encoding: aes128gcm', 'Content-Type: application/octet-stream',
+            'TTL: 86400', 'Urgency: high', 'Topic: ' . preg_replace('/[^A-Za-z0-9_-]/', '', $msg['tag'] ?? 'cr'),
+        ],
+    ]);
+    curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code;
+}
+
+// Does this seat have something to do? (Its move, its discard, or the counts
+// and the next hand or rematch to agree to.)
+function crNeeds(array $S, int $t): bool {
+    if (!empty($S['left'][0]) || !empty($S['left'][1])) return false;
+    $ph = $S['phase'];
+    if ($ph === 'discard') return !$S['tossed'][$t];
+    if ($ph === 'peg') return (crPegNeeds($S['peg'])['p'] ?? -1) === $t;
+    if ($ph === 'count' || $ph === 'over') return !$S['ready'][$t];
+    return false;
+}
+
+function crCardName(int $c): string {
+    return ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][$c % 13] . ['♠', '♥', '♦', '♣'][intdiv($c, 13)];
+}
+
+// After seat $mover's move, the words to tell the other seat, or null when
+// there is nothing new for it to do. $before is the game before the move.
+function crTurnMessage(?array $before, array $S, int $mover, string $name): ?string {
+    $t = 1 - $mover;
+    $who = $name !== '' ? $name : 'Your opponent';
+    $events = $S['events'] ?? [];
+    $kinds = array_column($events, 'e');
+    if (in_array('left', $kinds, true)) return "$who left the game.";
+    if ($before && $before['phase'] === 'waiting') return "$who joined your game. Pick two cards for the crib.";
+    if ($S['phase'] === 'over' && in_array('ready', $kinds, true)) return "$who wants a rematch.";
+    if (!crNeeds($S, $t)) return null;
+    $newHand = $before && $before['hand'] !== $S['hand'];
+    if ($before && crNeeds($before, $t) && !$newHand && $before['phase'] === $S['phase']) return null;
+
+    if ($S['phase'] === 'over') {
+        $w = $S['winner'];
+        return ($w === $t ? 'You won ' : "$who won ") . $S['scores'][$w] . ' to ' . $S['loser'] . '.';
+    }
+    if ($S['phase'] === 'discard') return 'New hand. Pick two cards for the crib.';
+    $parts = [];
+    foreach ($events as $e) {
+        if ($e['e'] === 'play' && $e['p'] === $mover) {
+            $pts = implode(', ', array_map(fn($i) => strtolower($i['label']) . ' for ' . $i['pts'], $e['items']));
+            $parts[] = "$who played " . crCardName($e['c']) . ($pts ? ": $pts." : '.');
+        } elseif ($e['e'] === 'go' && $e['p'] === $mover) $parts[] = "$who says go.";
+        elseif ($e['e'] === 'cut') $parts[] = 'Cut: ' . crCardName($e['c']) . '.';
+    }
+    if ($S['phase'] === 'count') $parts[] = 'Pegging is over. Count the hands.';
+    else $parts[] = crPegNeeds($S['peg'])['kind'] === 'go' ? 'You can’t play: say go.' : 'Your turn.';
+    return implode(' ', $parts);
+}
+
+// Tell the other seat what the move means for it, if anything. Runs after
+// the answer has gone to the mover where PHP-FPM allows, so a slow push
+// service never holds up the move.
+function crNotify(PDO $pdo, array $row, ?array $before, array $S, int $mover): void {
+    $text = crTurnMessage($before, $S, $mover, $mover ? $row['name1'] : $row['name0']);
+    if ($text === null) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    try {
+        crPushSeat($pdo, (int)$row['id'], 1 - $mover, ['title' => 'Cribbage', 'body' => $text, 'tag' => 'cr' . $row['code'], 'url' => '/cribbage.html?go=online']);
+    } catch (Throwable $e) {}
+}
+
+// GET ?action=cr_push_key
+// The site's VAPID public key, which the page passes to the browser when it
+// subscribes to turn notifications. Public by design. 503 if this host
+// cannot make the key.
+if ($method === 'GET' && $action === 'cr_push_key') {
+    $v = crVapid($pdo);
+    if (!$v) { http_response_code(503); echo json_encode(['error' => 'Notifications are not available.']); exit; }
+    echo json_encode(['key' => $v['public']]);
+    exit;
+}
+
+// POST ?action=cr_push  body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
+// header: X-CR-Token
+// Turns turn notifications on or off for this seat of a game. The
+// subscription must point at a known push service. One per seat; a new one
+// replaces the old.
+if ($method === 'POST' && $action === 'cr_push') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $st = $pdo->prepare("SELECT * FROM cr_games WHERE code = ?");
+    $st->execute([crCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { http_response_code(404); echo json_encode(['error' => 'That game no longer exists.']); exit; }
+    $me = crSeat($row);
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM cr_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        http_response_code(400); echo json_encode(['error' => 'That is not a push subscription this site can use.']); exit;
+    }
+    $pdo->prepare("REPLACE INTO cr_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SHEEPSHEAD (online, four to six players, house rules)
+// ══════════════════════════════════════════════════════════════
+// The server runs the game: it shuffles, deals, checks every move, plays the
+// bots and keeps the money, and sends each phone only its own cards. The
+// house rules (the owner's, settled when the app was made) are:
+//   4 players: 8 cards each, no blind, no picker. The players of the first
+//     two jacks played are partners against the other two; one player who
+//     plays both of them is alone against three. 60-60 is a push.
+//   5 players: 6 each, 2 in the blind. Pick or pass from the dealer's left;
+//     if everyone passes the dealer must pick. The partner is whoever holds
+//     the jack of diamonds, kept secret until it is played. A picker who
+//     holds it is alone, unless the dealer was forced to pick: then they may
+//     go alone or call the next jack they do not hold (hearts, spades, clubs).
+//   6 players: the joker is added as the top trump, 5 each, 3 in the blind.
+//     The picker takes 2 of the 3 and the player on their left gets the
+//     third; the picker buries 2 and that player buries 1. The picker rolls a
+//     die for a partner: 1-5 count seats left from the dealer, skipping the
+//     dealer, and 6 counts as 1, so the dealer's left is twice as likely. A
+//     roll that lands on the picker goes to the player on their left.
+// The picker's side needs 61 of the 120 points. Buried cards count for the
+// burier's side only if that side takes a trick. A losing side under 30
+// points pays double (schneider), with none it pays triple (reinert). One
+// payout is 25 cents, and each defender pays or gets one: with a partner,
+// the partner's share is one and the picker's the rest; alone, the picker
+// has them all. In 4-handed each loser pays one to the other side, and a
+// lone player pays or gets one with each of the three. Everyone starts with
+// $3 and can buy back in for $3 at any time.
+// A card is two characters, rank (7 8 9 T J Q K A) and suit (C S H D), or
+// 'ZZ' for the joker. tools/test-sheepshead.mjs plays thousands of bot hands
+// through this block and checks the rules and the money.
+
+// SH-ENGINE:START
+const SH_UNIT = 25;     // cents per payout
+const SH_STAKE = 300;   // cents to start with, and to buy back in
+const SH_BOTS = ['Otto', 'Gus', 'Elsie', 'Marge', 'Lars', 'Hank', 'Dot', 'Vern'];
+
+function shTrump(string $c): bool { return $c === 'ZZ' || $c[0] === 'Q' || $c[0] === 'J' || $c[1] === 'D'; }
+function shSuit(string $c): string { return shTrump($c) ? 'T' : $c[1]; }
+function shPts(string $c): int { return ['A' => 11, 'T' => 10, 'K' => 4, 'Q' => 3, 'J' => 2][$c[0]] ?? 0; }
+// Rank within trump (65 and up) or within a fail suit (1-6). Higher wins.
+function shPower(string $c): int {
+    if ($c === 'ZZ') return 100;
+    $so = ['C' => 3, 'S' => 2, 'H' => 1, 'D' => 0][$c[1]];
+    if ($c[0] === 'Q') return 87 + $so;
+    if ($c[0] === 'J') return 77 + $so;
+    $ro = strpos('789KTA', $c[0]);
+    return $c[1] === 'D' ? 65 + $ro : 1 + $ro;
+}
+function shCardName(string $c): string {
+    if ($c === 'ZZ') return 'Joker';
+    return ($c[0] === 'T' ? '10' : $c[0]) . ['C' => '♣', 'S' => '♠', 'H' => '♥', 'D' => '♦'][$c[1]];
+}
+
+function shDeck(int $n): array {
+    $d = [];
+    foreach (['C', 'S', 'H', 'D'] as $s) foreach (str_split('789TJQKA') as $r) $d[] = $r . $s;
+    if ($n === 6) $d[] = 'ZZ';
+    for ($i = count($d) - 1; $i > 0; $i--) { $j = random_int(0, $i); [$d[$i], $d[$j]] = [$d[$j], $d[$i]]; }
+    return $d;
+}
+
+// Hand order: trump high to low, then clubs, hearts, spades (so the colours
+// alternate), each high to low.
+function shSort(array $h): array {
+    $k = fn($c) => shTrump($c) ? 1000 + shPower($c) : ['C' => 300, 'H' => 200, 'S' => 100][$c[1]] + shPower($c);
+    usort($h, fn($a, $b) => $k($b) <=> $k($a));
+    return $h;
+}
+
+// Must follow the suit led (trump is one suit); otherwise anything.
+function shLegal(array $hand, array $trick): array {
+    if (!$trick) return $hand;
+    $led = shSuit($trick[0][1]);
+    $same = array_values(array_filter($hand, fn($c) => shSuit($c) === $led));
+    return $same ?: $hand;
+}
+function shBeats(string $a, string $b): bool {
+    if (shTrump($a) !== shTrump($b)) return shTrump($a);
+    return shSuit($a) === shSuit($b) && shPower($a) > shPower($b);
+}
+// The [seat, card] winning a trick so far.
+function shTrickBest(array $trick): array {
+    $best = $trick[0];
+    foreach ($trick as $p) if (shBeats($p[1], $best[1])) $best = $p;
+    return $best;
+}
+function shHandPts(array $cards): int { return array_sum(array_map('shPts', $cards)); }
+
+function shNewState(string $name, string $tokHash, int $n): array {
+    return [
+        'n' => max(4, min(6, $n)), 'phase' => 'lobby', 'host' => 0, 'hn' => 0, 'dealer' => 0,
+        'seats' => [shNewSeat($name, $tokHash)],
+        'log' => [], 'ev' => null, 't' => microtime(true),
+    ];
+}
+function shNewSeat(string $name, ?string $tokHash): array {
+    return ['name' => $name, 'bot' => $tokHash === null, 'tok' => $tokHash, 'bal' => SH_STAKE, 'buy' => 0];
+}
+
+// Fill the empty seats with bots and deal the first hand.
+function shStart(array &$S): void {
+    $used = array_column($S['seats'], 'name');
+    $pool = array_values(array_filter(SH_BOTS, fn($b) => !in_array($b, $used, true)));
+    while (count($S['seats']) < $S['n']) $S['seats'][] = shNewSeat(array_shift($pool) ?? 'Bot', null);
+    $S['dealer'] = random_int(0, $S['n'] - 1);
+    $S['hn'] = 1;
+    shDeal($S);
+}
+
+function shDeal(array &$S): void {
+    $n = $S['n'];
+    $d = shDeck($n);
+    $each = [4 => 8, 5 => 6, 6 => 5][$n];
+    $S['hands'] = [];
+    for ($i = 0; $i < $n; $i++) $S['hands'][] = array_slice($d, $i * $each, $each);
+    $S['blind'] = array_slice($d, $n * $each);
+    foreach (['picker', 'pickTurn', 'pcard', 'partner', 'next', 'dice', 'last', 'res'] as $k) $S[$k] = null;
+    $S['forced'] = false; $S['alone'] = false; $S['pknown'] = false;
+    $S['buried'] = array_fill(0, $n, null);
+    $S['trick'] = []; $S['jacks'] = [];
+    $S['won'] = array_fill(0, $n, 0); $S['tk'] = array_fill(0, $n, 0);
+    $S['ready'] = array_fill(0, $n, false);
+    $first = ($S['dealer'] + 1) % $n;
+    if ($n === 4) { $S['phase'] = 'play'; $S['turn'] = $first; }
+    else { $S['phase'] = 'pick'; $S['pickTurn'] = $first; $S['turn'] = null; }
+}
+
+function shHolder(array $S, string $c): ?int {
+    foreach ($S['hands'] as $i => $h) if (in_array($c, $h, true)) return $i;
+    return null;
+}
+// The jack a forced picker holding the jack of diamonds may call instead.
+function shCallJack(array $hand): ?string {
+    foreach (['JH', 'JS', 'JC'] as $j) if (!in_array($j, $hand, true)) return $j;
+    return null;
+}
+function shBuryCount(array $S, int $seat): int {
+    if ($S['phase'] !== 'bury') return 0;
+    if ($seat === $S['picker'] && $S['buried'][$seat] === null) return 2;
+    if ($S['n'] === 6 && $seat === $S['next'] && $S['buried'][$seat] === null) return 1;
+    return 0;
+}
+
+// Whose move it is: the seats the table is waiting on, with what each must do.
+function shDue(array $S): array {
+    switch ($S['phase']) {
+        case 'lobby': return [$S['host'] => 'start'];
+        case 'pick':  return [$S['pickTurn'] => 'pick'];
+        case 'call':  return [$S['picker'] => 'call'];
+        case 'take':  return [$S['picker'] => 'take'];
+        case 'roll':  return [$S['picker'] => 'roll'];
+        case 'bury':
+            $o = [];
+            foreach ($S['buried'] as $i => $b) if (shBuryCount($S, $i)) $o[$i] = 'bury';
+            return $o;
+        case 'play':  return [$S['turn'] => 'play'];
+        case 'done':
+            $o = [];
+            foreach ($S['seats'] as $i => $p) if (!$p['bot'] && !$S['ready'][$i]) $o[$i] = 'next';
+            return $o;
+    }
+    return [];
+}
+
+function shRemove(array &$hand, array $cards): void {
+    foreach ($cards as $c) array_splice($hand, array_search($c, $hand, true), 1);
+}
+
+// One move by one seat. Returns null, or the reason it is refused.
+function shMove(array &$S, int $me, array $b): ?string {
+    $m = (string)($b['move'] ?? '');
+    $n = $S['n'];
+    $ph = $S['phase'];
+    $isHost = $me === $S['host'];
+
+    if ($m === 'buyin') {
+        if ($ph === 'lobby' || $ph === 'ended') return 'Buy back in once the game is going.';
+        $S['seats'][$me]['bal'] += SH_STAKE; $S['seats'][$me]['buy']++;
+        $S['ev'] = ['e' => 'buyin', 'p' => $me];
+        return null;
+    }
+    if ($m === 'end') {
+        if (!$isHost) return 'Only the host can end the game.';
+        $S['phase'] = 'ended'; $S['ev'] = ['e' => 'end'];
+        return null;
+    }
+    if ($m === 'players') {
+        if ($ph !== 'lobby' || !$isHost) return 'Only the host can change that, before the game starts.';
+        $k = (int)($b['n'] ?? 0);
+        if ($k < 4 || $k > 6) return 'Sheepshead here is for 4, 5 or 6 players.';
+        if ($k < count($S['seats'])) return count($S['seats']) . ' people have already joined.';
+        $S['n'] = $k;
+        return null;
+    }
+    if ($m === 'start') {
+        if ($ph !== 'lobby' || !$isHost) return 'Only the host can start the game.';
+        shStart($S); $S['ev'] = ['e' => 'deal'];
+        return null;
+    }
+    if ($m === 'bot') {
+        // The host hands a seat whose player has wandered off to a bot.
+        $t = (int)($b['seat'] ?? -1);
+        if (!$isHost || $ph === 'lobby' || $t === $me || !isset($S['seats'][$t]) || $S['seats'][$t]['bot']) return 'Only the host can hand someone else’s seat to a bot.';
+        $S['seats'][$t]['bot'] = true; $S['seats'][$t]['tok'] = null;
+        if ($ph === 'done') $S['ready'][$t] = true;
+        $S['ev'] = ['e' => 'bot', 'p' => $t];
+        shMaybeNext($S);
+        return null;
+    }
+    if ($m === 'leave') {
+        shLeave($S, $me);
+        return null;
+    }
+    if ($m === 'deal') {
+        if ($ph !== 'done' || !$isHost) return 'Only the host can deal before everyone is ready.';
+        shNextHand($S);
+        return null;
+    }
+
+    $due = shDue($S);
+    if (($due[$me] ?? null) === null) return 'It isn’t your move.';
+    $kind = $due[$me];
+
+    if ($kind === 'pick') {
+        if ($m === 'pass') {
+            if ($me === $S['dealer']) return 'Everyone passed, so the dealer has to pick.';
+            $S['pickTurn'] = ($me + 1) % $n;
+            $S['ev'] = ['e' => 'pass', 'p' => $me];
+            return null;
+        }
+        if ($m !== 'pick') return 'Pick or pass.';
+        $S['picker'] = $me; $S['pickTurn'] = null;
+        $S['forced'] = $me === $S['dealer'];
+        $S['ev'] = ['e' => 'pick', 'p' => $me, 'forced' => $S['forced']];
+        if ($n === 6) { $S['phase'] = 'take'; return null; }
+        $S['hands'][$me] = array_merge($S['hands'][$me], $S['blind']);
+        $S['blind'] = [];
+        $S['pcard'] = 'JD';
+        if (in_array('JD', $S['hands'][$me], true)) {
+            if ($S['forced'] && shCallJack($S['hands'][$me]) !== null) { $S['phase'] = 'call'; return null; }
+            $S['alone'] = true;                 // secret until the jack of diamonds turns up
+        } else {
+            $S['partner'] = shHolder($S, 'JD');
+        }
+        $S['phase'] = 'bury';
+        return null;
+    }
+    if ($kind === 'call') {
+        if ($m !== 'call') return 'Go alone or call a jack.';
+        if (!empty($b['alone'])) {
+            $S['alone'] = true; $S['pknown'] = true; $S['pcard'] = null;
+            $S['ev'] = ['e' => 'alone', 'p' => $me];
+        } else {
+            $j = shCallJack($S['hands'][$me]);
+            $S['pcard'] = $j; $S['partner'] = shHolder($S, $j);
+            $S['ev'] = ['e' => 'call', 'p' => $me, 'c' => $j];
+        }
+        $S['phase'] = 'bury';
+        return null;
+    }
+    if ($kind === 'take') {
+        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
+        if ($m !== 'take' || count($cards) !== 2 || array_diff($cards, $S['blind'])) return 'Take two cards from the blind.';
+        $rest = array_values(array_diff($S['blind'], $cards));
+        $S['next'] = ($me + 1) % $n;
+        $S['hands'][$me] = array_merge($S['hands'][$me], $cards);
+        $S['hands'][$S['next']] = array_merge($S['hands'][$S['next']], $rest);
+        $S['blind'] = [];
+        $S['phase'] = 'roll';
+        $S['ev'] = ['e' => 'take', 'p' => $me, 'to' => $S['next']];
+        return null;
+    }
+    if ($kind === 'roll') {
+        if ($m !== 'roll') return 'Roll for your partner.';
+        $r = random_int(1, 6);
+        $p = ($S['dealer'] + ($r === 6 ? 1 : $r)) % $n;
+        if ($p === $me) $p = ($me + 1) % $n;
+        $S['dice'] = $r; $S['partner'] = $p; $S['pknown'] = true;
+        $S['phase'] = 'bury';
+        $S['ev'] = ['e' => 'roll', 'p' => $me, 'r' => $r, 'to' => $p];
+        return null;
+    }
+    if ($kind === 'bury') {
+        $k = shBuryCount($S, $me);
+        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
+        if ($m !== 'bury' || count($cards) !== $k || array_diff($cards, $S['hands'][$me])) return "Bury $k card" . ($k > 1 ? 's' : '') . '.';
+        shRemove($S['hands'][$me], $cards);
+        $S['buried'][$me] = $cards;
+        $S['ev'] = ['e' => 'bury', 'p' => $me];
+        if (!shDue($S)) { $S['phase'] = 'play'; $S['turn'] = ($S['dealer'] + 1) % $n; }
+        return null;
+    }
+    if ($kind === 'play') {
+        $c = (string)($b['card'] ?? '');
+        if ($m !== 'play' || !in_array($c, $S['hands'][$me], true)) return 'Play a card from your hand.';
+        if (!in_array($c, shLegal($S['hands'][$me], $S['trick']), true)) return 'You have to follow suit.';
+        shRemove($S['hands'][$me], [$c]);
+        $S['trick'][] = [$me, $c];
+        if ($n === 4 && $c[0] === 'J') $S['jacks'][] = $me;
+        if ($c === $S['pcard']) $S['pknown'] = true;
+        $S['ev'] = ['e' => 'play', 'p' => $me, 'c' => $c];
+        if (count($S['trick']) < $n) { $S['turn'] = ($me + 1) % $n; return null; }
+        $w = shTrickBest($S['trick'])[0];
+        $pts = shHandPts(array_column($S['trick'], 1));
+        $S['won'][$w] += $pts; $S['tk'][$w]++;
+        $S['last'] = ['cards' => $S['trick'], 'win' => $w, 'pts' => $pts];
+        $S['trick'] = [];
+        $S['turn'] = $w;
+        $S['ev'] = ['e' => 'trick', 'p' => $me, 'c' => $c, 'w' => $w, 'pts' => $pts];
+        if (!$S['hands'][$w]) shScore($S);
+        return null;
+    }
+    if ($kind === 'next') {
+        if ($m !== 'next') return 'Tap Next hand when you’re ready.';
+        $S['ready'][$me] = true;
+        shMaybeNext($S);
+        return null;
+    }
+    return 'Unknown move.';
+}
+
+// Deal the next hand once every person at the table is ready (or the host
+// says so: move 'deal').
+function shMaybeNext(array &$S): void {
+    if ($S['phase'] !== 'done' || shDue($S)) return;
+    shNextHand($S);
+}
+function shNextHand(array &$S): void {
+    foreach ($S['seats'] as &$p) if ($p['bot'] && $p['bal'] <= 0) { $p['bal'] += SH_STAKE; $p['buy']++; }
+    unset($p);
+    $S['dealer'] = ($S['dealer'] + 1) % $S['n'];
+    $S['hn']++;
+    shDeal($S);
+    $S['ev'] = ['e' => 'deal'];
+}
+
+// A player leaves: in the lobby their seat goes; in a game a bot takes it
+// over, keeping its money, and anyone can take it back by joining. When the
+// host goes, the next person becomes host; when the last person goes, the
+// game is over.
+function shLeave(array &$S, int $me): void {
+    if ($S['phase'] === 'lobby') {
+        array_splice($S['seats'], $me, 1);
+        $S['host'] = 0;
+    } else {
+        $S['seats'][$me]['bot'] = true; $S['seats'][$me]['tok'] = null;
+        if ($S['phase'] === 'done') $S['ready'][$me] = true;
+        if ($me === $S['host']) foreach ($S['seats'] as $i => $p) if (!$p['bot']) { $S['host'] = $i; break; }
+    }
+    $S['ev'] = ['e' => 'left', 'p' => $me];
+    $humans = array_filter($S['seats'], fn($p) => !$p['bot']);
+    if (!$humans) { $S['phase'] = 'ended'; return; }
+    shMaybeNext($S);
+}
+
+// Count the hand, settle the money and log it.
+function shScore(array &$S): void {
+    $n = $S['n'];
+    $res = ['push' => false, 'buried' => $S['buried']];
+    $won = $S['won'];
+    if ($n === 4) {
+        $side = array_values(array_unique([$S['jacks'][0], $S['jacks'][1]]));
+    } else {
+        $side = [$S['picker']];
+        if ($S['partner'] !== null) $side[] = $S['partner'];
+    }
+    $sideTricks = array_sum(array_map(fn($i) => $S['tk'][$i], $side));
+    $pts = array_sum(array_map(fn($i) => $won[$i], $side));
+    // Buried points go to the burier's side if it took a trick, else to the other.
+    foreach ($S['buried'] as $i => $cards) {
+        if (!$cards) continue;
+        $onSide = in_array($i, $side, true);
+        $tookTrick = $onSide ? $sideTricks > 0 : array_sum($S['tk']) - $sideTricks > 0;
+        if ($onSide === $tookTrick) $pts += shHandPts($cards);
+    }
+    $other = 120 - $pts;
+    $win = $pts >= 61;
+    if ($n === 4 && $pts === 60) { $res['push'] = true; $mult = 0; }
+    else { $lose = $win ? $other : $pts; $mult = $lose === 0 ? 3 : ($lose < 30 ? 2 : 1); }
+    $sign = $win ? 1 : -1;
+    $delta = array_fill(0, $n, 0);
+    $u = SH_UNIT * $mult;
+    if ($n === 4) {
+        $lone = count($side) === 1;
+        foreach (range(0, 3) as $i) {
+            $mine = in_array($i, $side, true);
+            $delta[$i] = ($mine ? $sign : -$sign) * $u * ($lone && $mine ? 3 : 1);
+        }
+    } else {
+        $def = $n - count($side);
+        foreach (range(0, $n - 1) as $i) if (!in_array($i, $side, true)) $delta[$i] = -$sign * $u;
+        if ($S['partner'] !== null) { $delta[$S['partner']] = $sign * $u; $delta[$S['picker']] = $sign * $u * ($def - 1); }
+        else $delta[$S['picker']] = $sign * $u * $def;
+    }
+    foreach ($delta as $i => $d) $S['seats'][$i]['bal'] += $d;
+    $res += ['side' => $side, 'pts' => $pts, 'win' => $win, 'mult' => $mult, 'delta' => $delta,
+             'picker' => $S['picker'], 'partner' => $S['partner'], 'alone' => $S['picker'] !== null && $S['partner'] === null,
+             'forced' => $S['forced'], 'won' => $won, 'tk' => $S['tk']];
+    $S['res'] = $res;
+    $S['pknown'] = true;
+    $S['phase'] = 'done';
+    foreach ($S['seats'] as $i => $p) $S['ready'][$i] = $p['bot'];
+    $S['log'][] = [
+        'hn' => $S['hn'], 'dealer' => $S['dealer'], 'picker' => $S['picker'], 'partner' => $S['partner'],
+        'alone' => $res['alone'], 'forced' => $S['forced'], 'side' => $side, 'pts' => $pts, 'win' => $win,
+        'mult' => $mult, 'push' => $res['push'], 'delta' => $delta,
+        'bal' => array_column($S['seats'], 'bal'), 'buy' => array_column($S['seats'], 'buy'),
+    ];
+}
+
+// ── Bots ──
+// Simple, honest players: they see only their own cards and what has been
+// played, and know their partner only when a real player would.
+
+function shStrength(array $hand): array {
+    $s = 0; $t = 0;
+    foreach ($hand as $c) {
+        if (shTrump($c)) { $t++; $s += $c === 'ZZ' ? 4 : ($c[0] === 'Q' ? 3 : ($c[0] === 'J' ? 2 : 1)); }
+        elseif ($c[0] === 'A') $s += 1;
+    }
+    return [$s, $t];
+}
+
+// Is $other on $me's side, as far as $me can know?
+function shKnownFriend(array $S, int $me, int $other): bool {
+    if ($me === $other) return true;
+    if ($S['n'] === 4) {
+        if (count($S['jacks']) < 2) return false;
+        $side = array_unique([$S['jacks'][0], $S['jacks'][1]]);
+        return in_array($me, $side, true) === in_array($other, $side, true);
+    }
+    $pk = $S['picker'];
+    $iAmPartner = $me === $S['partner'];
+    if ($me === $pk) return $S['pknown'] && $other === $S['partner'];
+    if ($iAmPartner) return $other === $pk;
+    // A defender: everyone but the picker and the partner, once known.
+    return $other !== $pk && $S['pknown'] && $other !== $S['partner'];
+}
+function shOnPickerSide(array $S, int $me): bool {
+    if ($S['n'] === 4) {
+        $jacks = count(array_filter($S['hands'][$me], fn($c) => $c[0] === 'J'));
+        return $jacks >= 1 || in_array($me, array_slice($S['jacks'], 0, 2), true);
+    }
+    return $me === $S['picker'] || $me === $S['partner'];
+}
+
+function shBotBury(array $hand, int $k): array {
+    $count = [];
+    foreach ($hand as $c) if (!shTrump($c)) $count[$c[1]] = ($count[$c[1]] ?? 0) + 1;
+    $score = [];
+    foreach ($hand as $c) {
+        if (shTrump($c)) { $score[$c] = -200 + shPower($c); continue; }  // only if nothing else
+        $v = $c[0] === 'A' ? -20 : shPts($c) * 2;
+        if ($count[$c[1]] === 1) $v += 6;                                 // leaves a void
+        $score[$c] = $v - shPower($c) / 10;
+    }
+    arsort($score);
+    return array_slice(array_keys($score), 0, $k);
+}
+
+function shBotPlay(array $S, int $me): string {
+    $hand = $S['hands'][$me];
+    $legal = shLegal($hand, $S['trick']);
+    if (count($legal) === 1) return $legal[0];
+    $byPower = fn($a, $b) => shPower($a) <=> shPower($b);
+    $low = function ($cards) use ($byPower) {   // least points, then weakest; trump last
+        usort($cards, fn($a, $b) => [shTrump($a), shPts($a), shPower($a)] <=> [shTrump($b), shPts($b), shPower($b)]);
+        return $cards[0];
+    };
+    if (!$S['trick']) {
+        $trumps = array_values(array_filter($legal, 'shTrump'));
+        $fail = array_values(array_filter($legal, fn($c) => !shTrump($c)));
+        if (shOnPickerSide($S, $me) && count($trumps) >= 2) { usort($trumps, $byPower); return end($trumps); }
+        foreach ($fail as $c) if ($c[0] === 'A') return $c;
+        return $fail ? $low($fail) : $low($trumps);
+    }
+    [$ws, $wc] = shTrickBest($S['trick']);
+    $last = count($S['trick']) === $S['n'] - 1;
+    if (shKnownFriend($S, $me, $ws) && ($last || shPower($wc) >= 87)) {
+        // Partner has it: give them points, but not a high trump.
+        usort($legal, fn($a, $b) => [shPts($b) - (shTrump($b) && shPower($b) >= 77 ? 30 : 0), -shPower($b)]
+                                  <=> [shPts($a) - (shTrump($a) && shPower($a) >= 77 ? 30 : 0), -shPower($a)]);
+        return $legal[0];
+    }
+    $beat = array_values(array_filter($legal, fn($c) => shBeats($c, $wc)));
+    $trickPts = shHandPts(array_column($S['trick'], 1));
+    if ($beat && !shKnownFriend($S, $me, $ws) && ($last || $trickPts > 0 || shOnPickerSide($S, $me))) {
+        usort($beat, $byPower);
+        return $last ? $beat[0] : end($beat);
+    }
+    return $low($legal);
+}
+
+// The one move a bot at seat $me makes now.
+function shBotMove(array $S, int $me, string $kind): array {
+    $hand = $S['hands'][$me];
+    switch ($kind) {
+        case 'pick':
+            if ($me === $S['dealer']) return ['move' => 'pick'];
+            [$s, $t] = shStrength($hand);
+            $h = count($hand);
+            $go = ($S['n'] === 5 ? ($t >= 4 && $s >= 8) : ($t >= 3 && $s >= 7)) || $t >= $h - 1;
+            return ['move' => $go ? 'pick' : 'pass'];
+        case 'call':
+            return ['move' => 'call', 'alone' => shStrength($hand)[0] >= 16];
+        case 'take':
+            $b = $S['blind'];
+            usort($b, fn($x, $y) => (shTrump($y) ? 100 + shPower($y) : shPts($y) * 3 + shPower($y))
+                                  <=> (shTrump($x) ? 100 + shPower($x) : shPts($x) * 3 + shPower($x)));
+            return ['move' => 'take', 'cards' => array_slice($b, 0, 2)];
+        case 'roll':
+            return ['move' => 'roll'];
+        case 'bury':
+            return ['move' => 'bury', 'cards' => shBotBury($hand, shBuryCount($S, $me))];
+        case 'play':
+            return ['move' => 'play', 'card' => shBotPlay($S, $me)];
+    }
+    return ['move' => 'next'];
+}
+
+// The bot that is due to move, if any, and what it must do.
+function shBotDue(array $S): ?array {
+    if (in_array($S['phase'], ['lobby', 'done', 'ended'], true)) return null;
+    foreach (shDue($S) as $seat => $kind) if ($S['seats'][$seat]['bot']) return [$seat, $kind];
+    return null;
+}
+// How long a bot waits before moving, so people can follow the play: longer
+// after a trick is taken, so everyone sees who took it.
+function shBotDelay(array $S): float {
+    $e = $S['ev']['e'] ?? '';
+    if ($e === 'trick') return 2.2;
+    if ($e === 'deal') return 1.5;
+    return 1.0;
+}
+// SH-ENGINE:END
+
+// The game as one seat may see it, or as the TV sees it ($me null): no one
+// else's cards, the blind only to the picker choosing from it, and who the
+// hidden partner is only once a real player would know.
+function shView(array $row, array $S, ?int $me): array {
+    $ph = $S['phase'];
+    $seats = [];
+    foreach ($S['seats'] as $i => $p) {
+        $seats[] = ['name' => $p['name'], 'bot' => $p['bot'], 'bal' => $p['bal'], 'buy' => $p['buy'],
+                    'cards' => isset($S['hands'][$i]) ? count($S['hands'][$i]) : 0, 'tk' => $S['tk'][$i] ?? 0];
+    }
+    $due = shDue($S);
+    $v = [
+        'code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me, 'n' => $S['n'], 'phase' => $ph,
+        'host' => $S['host'], 'hn' => $S['hn'], 'dealer' => $S['dealer'], 'seats' => $seats,
+        'due' => (object)$due, 'ev' => $S['ev'], 'log' => $S['log'],
+        'bot' => shBotDue($S) !== null,
+    ];
+    if ($ph === 'lobby' || !isset($S['hands'])) return $v;
+    $knowsPartner = $S['pknown'] || ($me !== null && $me === $S['partner']);
+    $v += [
+        'picker' => $S['picker'], 'forced' => $S['forced'], 'pickTurn' => $S['pickTurn'],
+        'pcard' => $S['pcard'], 'partner' => $knowsPartner ? $S['partner'] : null,
+        'alone' => $S['pknown'] ? $S['alone'] : false, 'pknown' => $S['pknown'],
+        'next' => $S['next'], 'dice' => $S['dice'], 'turn' => $S['turn'],
+        'trick' => $S['trick'], 'last' => $S['last'], 'jacks' => $S['jacks'],
+        'blindCount' => count($S['blind']), 'res' => $ph === 'done' || $ph === 'ended' ? $S['res'] : null,
+        'ready' => $S['ready'],
+    ];
+    if ($me === null || !isset($S['hands'][$me])) return $v;
+    $hand = $S['hands'][$me];
+    $v['mine'] = shSort($hand);
+    $v['need'] = $due[$me] ?? null;
+    $v['legal'] = ($due[$me] ?? null) === 'play' ? shLegal($hand, $S['trick']) : [];
+    $v['buried'] = $S['buried'][$me];
+    $v['buryCount'] = shBuryCount($S, $me);
+    if ($ph === 'take' && $me === $S['picker']) $v['blind'] = shSort($S['blind']);
+    if ($ph === 'call' && $me === $S['picker']) $v['callJack'] = shCallJack($hand);
+    return $v;
+}
+
+function shName($s): string {
+    return mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 16);
+}
+function shCode($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
+function shErr(int $code, string $msg, array $extra = []): void {
+    http_response_code($code); echo json_encode(['error' => $msg] + $extra); exit;
+}
+
+// Which seat the X-SH-Token header holds in this game, or answer 401.
+function shSeat(array $S): int {
+    $h = hash('sha256', (string)($_SERVER['HTTP_X_SH_TOKEN'] ?? ''));
+    foreach ($S['seats'] as $i => $p) if ($p['tok'] !== null && hash_equals($p['tok'], $h)) return $i;
+    shErr(401, 'This device is not playing in that game.');
+}
+
+// Caps making and joining games per address per hour; joins are capped too
+// so codes cannot be guessed at speed.
+function shLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM sh_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM sh_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) shErr(429, 'Too many tries from here this hour. Try again later.');
+    $pdo->prepare("INSERT INTO sh_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+
+// Lets a due bot make its move, if it has waited long enough. Bots move only
+// when somebody looks (a phone's poll or the TV's), one move per look, which
+// paces them without anything running on the server between requests. The
+// first check is a plain read, so a poll with no bot to move takes no lock.
+function shTick(PDO $pdo, string $code): void {
+    $st = $pdo->prepare("SELECT state FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $raw = $st->fetchColumn();
+    if (!$raw) return;
+    $S = json_decode($raw, true);
+    if (!shBotDue($S) || microtime(true) - $S['t'] < shBotDelay($S)) return;
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    $S = json_decode($row['state'], true);
+    $due = shBotDue($S);
+    if (!$due || microtime(true) - $S['t'] < shBotDelay($S)) { $pdo->rollBack(); return; }
+    $before = $S;
+    if (shMove($S, $due[0], shBotMove($S, $due[0], $due[1])) !== null) { $pdo->rollBack(); return; }
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    $GLOBALS['sh_after'] = [$row, $before, $S];
+}
+
+function shSave(PDO $pdo, array &$row, array &$S): void {
+    $S['t'] = microtime(true);
+    $row['state'] = json_encode($S, JSON_UNESCAPED_UNICODE);
+    $row['version'] = (int)$row['version'] + 1;
+    $pdo->prepare("UPDATE sh_games SET state = ?, version = ? WHERE id = ?")->execute([$row['state'], $row['version'], $row['id']]);
+}
+
+// What to tell a person who has just been handed something to do.
+function shTurnText(array $S, string $kind): ?string {
+    switch ($kind) {
+        case 'pick': return $S['pickTurn'] === $S['dealer'] && $S['n'] > 4 ? 'Everyone passed. You have to pick.' : 'Your call: pick or pass.';
+        case 'call': return 'You were forced to pick and hold the J♦. Go alone or call a jack.';
+        case 'take': return 'You picked. Take two cards from the blind.';
+        case 'roll': return 'Roll for your partner.';
+        case 'play': return 'Your turn to play.';
+    }
+    return null;
+}
+
+// After a change, tell each person who now has a move to make, and did not
+// before, through their push subscription if they have one. Runs after the
+// answer has gone where PHP-FPM allows, so a slow push service never holds
+// up the game.
+function shNotify(PDO $pdo, array $row, array $before, array $S): void {
+    $was = shDue($before);
+    $send = [];
+    foreach (shDue($S) as $seat => $kind) {
+        if ($S['seats'][$seat]['bot'] || $kind === 'next' || $kind === 'start') continue;
+        if (($was[$seat] ?? null) === $kind && $before['hn'] === $S['hn']) continue;
+        $k = shBuryCount($S, $seat);
+        $text = $kind === 'bury' ? "Bury $k card" . ($k > 1 ? 's.' : '.') : shTurnText($S, $kind);
+        if ($text !== null) $send[$seat] = $text;
+    }
+    if (!$send) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    foreach ($send as $seat => $text) {
+        try {
+            $st = $pdo->prepare("SELECT * FROM sh_push WHERE game_id = ? AND seat = ?");
+            $st->execute([$row['id'], $seat]);
+            $sub = $st->fetch();
+            if (!$sub) continue;
+            $code = crPushSend($pdo, $sub, ['title' => 'Sheepshead', 'body' => $text, 'tag' => 'sh' . $row['code'],
+                                            'url' => '/sheepshead.html', 'icon' => '/icons/sheepshead-192.png']);
+            if ($code === 404 || $code === 410) $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $seat]);
+        } catch (Throwable $e) {}
+    }
+}
+
+// POST ?action=sh_new  body: { name, n }
+// Starts a Sheepshead game for n players (4-6) and takes the first seat, as
+// host. Answers the game's five-character code, which others join with, and
+// a seat token the page keeps and sends as X-SH-Token from then on. No
+// account: losing the token means losing the seat (a bot keeps it warm, and
+// joining again takes it back). Capped at 20 games per address per hour.
+if ($method === 'POST' && $action === 'sh_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    shLimit($pdo, 'new', 20);
+    $pdo->exec("DELETE FROM sh_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
+    $pdo->exec("DELETE FROM sh_push WHERE game_id NOT IN (SELECT id FROM sh_games)");
+    $token = bin2hex(random_bytes(16));
+    $S = shNewState($name, hash('sha256', $token), (int)($b['n'] ?? 5));
+    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
+    for ($try = 0; ; $try++) {
+        $code = '';
+        for ($i = 0; $i < 5; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        try {
+            $pdo->prepare("INSERT INTO sh_games (code, state) VALUES (?, ?)")->execute([$code, json_encode($S, JSON_UNESCAPED_UNICODE)]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 4) throw $e;                 // a duplicate code, five times running
+        }
+    }
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    echo json_encode(['token' => $token, 'state' => shView($row, $S, 0)]);
+    exit;
+}
+
+// POST ?action=sh_join  body: { code, name }
+// Takes a seat in a game from its code (or the link in the TV's QR code).
+// Before the game starts it is a new seat; once it has started, it is a seat
+// a bot is playing, whose cards and money the newcomer takes over. A game
+// with every seat held by a person answers 409. Capped at 30 tries per
+// address per hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'sh_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    shLimit($pdo, 'join', 30);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); shErr(404, 'No game with that code.'); }
+    $S = json_decode($row['state'], true);
+    if ($S['phase'] === 'ended') { $pdo->rollBack(); shErr(409, 'That game is over.'); }
+    $token = bin2hex(random_bytes(16));
+    $before = $S;
+    if ($S['phase'] === 'lobby') {
+        if (count($S['seats']) >= $S['n']) { $pdo->rollBack(); shErr(409, 'That game is full. The host can make room for up to 6.'); }
+        $S['seats'][] = shNewSeat($name, hash('sha256', $token));
+        $me = count($S['seats']) - 1;
+    } else {
+        $me = null;
+        foreach ($S['seats'] as $i => $p) if ($p['bot']) { $me = $i; break; }
+        if ($me === null) { $pdo->rollBack(); shErr(409, 'Every seat in that game is taken.'); }
+        $S['seats'][$me]['bot'] = false;
+        $S['seats'][$me]['name'] = $name;
+        $S['seats'][$me]['tok'] = hash('sha256', $token);
+        if ($S['phase'] === 'done') $S['ready'][$me] = false;
+    }
+    $S['ev'] = ['e' => 'join', 'p' => $me];
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    echo json_encode(['token' => $token, 'state' => shView($row, $S, $me)]);
+    shNotify($pdo, $row, $before, $S);
+    exit;
+}
+
+// GET ?action=sh_state&code=X&v=N  header: X-SH-Token
+// The game as this seat sees it. Phones poll this; each poll may let a due
+// bot move first (shTick). If the game is still at version N it answers only
+// {v, same: true}, and that poll is left out of the an_api request counts,
+// which polling would otherwise swamp.
+if ($method === 'GET' && $action === 'sh_state') {
+    $code = shCode($_GET['code'] ?? '');
+    shTick($pdo, $code);
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    $S = json_decode($row['state'], true);
+    $me = shSeat($S);
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true]);
+    } else {
+        echo json_encode(shView($row, $S, $me));
+    }
+    if (!empty($GLOBALS['sh_after'])) shNotify($pdo, ...$GLOBALS['sh_after']);
+    exit;
+}
+
+// GET ?action=sh_watch&code=X&v=N
+// The table as the TV shows it: everything everyone can see, and no one's
+// cards. Open to anyone with the code, which is the same code that joins
+// the game. Polls like sh_state, and lets a due bot move the same way.
+if ($method === 'GET' && $action === 'sh_watch') {
+    $code = shCode($_GET['code'] ?? '');
+    shTick($pdo, $code);
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true]);
+    } else {
+        echo json_encode(shView($row, json_decode($row['state'], true), null));
+    }
+    if (!empty($GLOBALS['sh_after'])) shNotify($pdo, ...$GLOBALS['sh_after']);
+    exit;
+}
+
+// POST ?action=sh_move  body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
+// One move: pick, pass, call (alone or the next jack), take (two blind
+// cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+// next hand), buyin, leave; and for the host: players (n, in the lobby),
+// start, deal (without waiting for everyone), bot (hand a seat to a bot)
+// and end. The server checks it is this seat's move and legal. Answers the
+// new state, or 409 with the reason and the current state, so the page can
+// catch up. Then tells anyone it hands a move to (shNotify).
+if ($method === 'POST' && $action === 'sh_move') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); shErr(404, 'That game no longer exists.'); }
+    $S = json_decode($row['state'], true);
+    $me = shSeat($S);
+    $before = $S;
+    $err = shMove($S, $me, $b);
+    if ($err !== null) { $pdo->rollBack(); shErr(409, $err, ['state' => shView($row, $before, $me)]); }
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    if (($b['move'] ?? '') === 'leave') {
+        $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['left' => true]);
+    } else {
+        echo json_encode(shView($row, $S, $me));
+    }
+    shNotify($pdo, $row, $before, $S);
+    exit;
+}
+
+// POST ?action=sh_push  body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
+// header: X-SH-Token
+// Turns turn notifications on or off for this seat of a game. The page gets
+// the key to subscribe with from cr_push_key, which Cribbage shares. The
+// subscription must point at a known push service. One per seat.
+if ($method === 'POST' && $action === 'sh_push') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    $me = shSeat(json_decode($row['state'], true));
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        shErr(400, 'That is not a push subscription this site can use.');
+    }
+    $pdo->prepare("REPLACE INTO sh_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
 // MOVIE LIST
 // ══════════════════════════════════════════════════════════════
 
@@ -4608,6 +7022,123 @@ function mlRow(array $r): array {
         'rt'       => $r['rt'],
         'poster'   => $r['poster'],
     ];
+}
+
+/**
+ * The poster for a film, from TMDB's search API: the bare file name the page
+ * expands (e.g. "abc123.jpg"), "" when TMDB has no poster for it, or null when
+ * the lookup could not run (no TMDB_API_KEY, or TMDB did not answer), so a
+ * later lookup can try again. The year narrows the search and is dropped if
+ * nothing matches with it; among the results an exact title match wins. The
+ * key may be a v3 API key or a v4 read access token.
+ */
+function mlTmdbPoster(string $title, int $year): ?string {
+    $key = trim((string)($_ENV['TMDB_API_KEY'] ?? ''));
+    if ($key === '' || $title === '') return null;
+    $bearer = strlen($key) > 40;
+
+    $search = function (bool $with_year) use ($key, $bearer, $title, $year): ?array {
+        $q = ['query' => $title, 'include_adult' => 'false', 'language' => 'en-US', 'page' => 1];
+        if ($with_year && $year > 1880) $q['primary_release_year'] = $year;
+        if (!$bearer) $q['api_key'] = $key;
+        $ch = curl_init('https://api.themoviedb.org/3/search/movie?' . http_build_query($q));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => array_merge(['accept: application/json'], $bearer ? ['Authorization: Bearer ' . $key] : []),
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 8,
+        ]);
+        $res  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (!$res || $code !== 200) return null;
+        $d = json_decode($res, true);
+        return is_array($d['results'] ?? null) ? $d['results'] : null;
+    };
+
+    $results = $search(true);
+    if ($results === null) return null;
+    if (!$results && $year > 1880) {
+        $results = $search(false);
+        if ($results === null) return null;
+    }
+    $want = mb_strtolower($title);
+    $pick = null;
+    foreach ($results as $r) {
+        if (empty($r['poster_path'])) continue;
+        $names = [mb_strtolower((string)($r['title'] ?? '')), mb_strtolower((string)($r['original_title'] ?? ''))];
+        if (in_array($want, $names, true)) { $pick = $r; break; }
+        if ($pick === null) $pick = $r;
+    }
+    $file = $pick ? ltrim((string)$pick['poster_path'], '/') : '';
+    return preg_match('/^[A-Za-z0-9]{10,60}\.(jpg|png)$/', $file) ? $file : '';
+}
+
+/**
+ * The poster for a film from English Wikipedia, for when TMDB cannot supply
+ * one (no TMDB_API_KEY, or TMDB has none). Returns an https link to the image
+ * on upload.wikimedia.org, "" when no film article with an image matches, or
+ * null when Wikipedia did not answer, so a later lookup can try again.
+ *
+ * A full-text search for "<title> <year> film" returns candidate articles with
+ * their lead image (pageimages, pilicense=any, since film posters are
+ * non-free) and their short description, which for a film reads like
+ * "2005 film by James McTeigue". The first result whose description says film
+ * and the year wins; failing that, one that says film and whose title starts
+ * with the movie's title.
+ */
+function mlWikiPoster(string $title, int $year): ?string {
+    if ($title === '') return null;
+    $q = [
+        'action' => 'query', 'format' => 'json', 'formatversion' => 2,
+        'generator' => 'search', 'gsrsearch' => trim($title . ' ' . ($year > 1880 ? $year : '') . ' film'),
+        'gsrlimit' => 6, 'gsrnamespace' => 0,
+        'prop' => 'pageimages|description', 'piprop' => 'thumbnail',
+        'pithumbsize' => 500, 'pilicense' => 'any', 'redirects' => 1,
+    ];
+    $ch = curl_init('https://en.wikipedia.org/w/api.php?' . http_build_query($q));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['accept: application/json'],
+        // Wikimedia asks API clients to identify themselves.
+        CURLOPT_USERAGENT      => 'davenn.com-movielist/1.0 (https://davenn.com/movielist.html)',
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 8,
+    ]);
+    $res  = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if (!$res || $code !== 200) return null;
+    $d = json_decode($res, true);
+    if (!is_array($d)) return null;
+    $pages = $d['query']['pages'] ?? [];
+    if (!is_array($pages)) return '';
+    usort($pages, function ($a, $b) { return ($a['index'] ?? 99) <=> ($b['index'] ?? 99); });
+
+    $want = mb_strtolower($title);
+    $byYear = null; $byTitle = null;
+    foreach ($pages as $p) {
+        $img  = (string)($p['thumbnail']['source'] ?? '');
+        $desc = mb_strtolower((string)($p['description'] ?? ''));
+        if (!preg_match('#^https://upload\.wikimedia\.org/[^\s"\'<>]{1,260}$#', $img)) continue;
+        if (strpos($desc, 'film') === false) continue;
+        if ($byYear === null && $year > 1880 && strpos($desc, (string)$year) !== false) $byYear = $img;
+        if ($byTitle === null && strpos(mb_strtolower((string)($p['title'] ?? '')), $want) === 0) $byTitle = $img;
+    }
+    return $byYear ?? $byTitle ?? '';
+}
+
+/**
+ * The poster for an added movie: TMDB's when it has one, else Wikipedia's.
+ * Same contract as the two lookups: a file name or link, "" for none found,
+ * null when neither lookup could run.
+ */
+function mlFindPoster(string $title, int $year): ?string {
+    $tmdb = mlTmdbPoster($title, $year);
+    if ($tmdb !== null && $tmdb !== '') return $tmdb;
+    $wiki = mlWikiPoster($title, $year);
+    if ($wiki !== null && $wiki !== '') return $wiki;
+    return ($tmdb === null && $wiki === null) ? null : '';
 }
 
 /**
@@ -4789,7 +7320,10 @@ if ($method === 'POST' && $action === 'ml_draft') {
 // Saves a movie and returns it in the ml_movies shape. rt takes a full Rotten
 // Tomatoes link or a bare slug and keeps only the slug. poster is an https
 // image link, or a bare TMDB file name that the page expands. critics,
-// audience, rt and poster may all be left empty.
+// audience, rt and poster may all be left empty; an empty poster is looked up
+// by title and year on TMDB, then Wikipedia (mlFindPoster), and stored as ""
+// when neither has one, or left NULL for ml_poster to retry when no lookup
+// could run.
 if ($method === 'POST' && $action === 'ml_add') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
 
@@ -4811,12 +7345,14 @@ if ($method === 'POST' && $action === 'ml_add') {
     if ($poster !== '' && !preg_match('#^https://[^\s"\'<>]{1,290}$#', $poster) && !preg_match('/^[A-Za-z0-9]{10,60}\.(jpg|png)$/', $poster)) {
         http_response_code(400); echo json_encode(['error' => 'The poster has to be an https image link, or left empty.']); exit;
     }
+    $year = max(0, min(2100, (int)($b['year'] ?? 0)));
+    $found = $poster === '' ? mlFindPoster($title, $year) : $poster;
 
     $pdo->prepare("INSERT INTO ml_movies (title, year, emoji, tissues, vibe, tags, critics, audience, rt, poster)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         ->execute([
             $title,
-            max(0, min(2100, (int)($b['year'] ?? 0))),
+            $year,
             mb_substr(trim((string)($b['emoji'] ?? '')), 0, 8),
             max(1, min(5, (int)($b['tissues'] ?? 3))),
             mb_substr(trim((string)($b['vibe'] ?? '')), 0, 400),
@@ -4824,11 +7360,35 @@ if ($method === 'POST' && $action === 'ml_add') {
             $pct($b['critics'] ?? null),
             $pct($b['audience'] ?? null),
             $rt !== '' ? $rt : null,
-            $poster !== '' ? $poster : null,
+            $found,
         ]);
     $st = $pdo->prepare("SELECT * FROM ml_movies WHERE id = ?");
     $st->execute([(int)$pdo->lastInsertId()]);
     echo json_encode(['success' => true, 'movie' => mlRow($st->fetch())]);
+    exit;
+}
+
+// POST ?action=ml_poster  {id}
+// Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked
+// up (poster NULL), stores it, and returns the movie. The page calls it for
+// such movies after loading the list, which fills in movies added before
+// lookups existed, or while neither source answered. A movie whose poster is
+// already set, or already known to have none (""), is returned unchanged, so
+// each movie costs at most one successful lookup however often this is called.
+if ($method === 'POST' && $action === 'ml_poster') {
+    $b  = json_decode(file_get_contents('php://input'), true) ?: [];
+    $st = $pdo->prepare("SELECT * FROM ml_movies WHERE id = ?");
+    $st->execute([(int)($b['id'] ?? 0)]);
+    $row = $st->fetch();
+    if (!$row) { http_response_code(404); echo json_encode(['error' => 'Unknown movie.']); exit; }
+    if ($row['poster'] === null) {
+        $found = mlFindPoster((string)$row['title'], (int)$row['year']);
+        if ($found !== null) {
+            $pdo->prepare("UPDATE ml_movies SET poster = ? WHERE id = ? AND poster IS NULL")->execute([$found, $row['id']]);
+            $row['poster'] = $found;
+        }
+    }
+    echo json_encode(['success' => true, 'movie' => mlRow($row)]);
     exit;
 }
 
@@ -4902,7 +7462,7 @@ if ($method === 'POST' && $action === 'fn_save') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// GIFTS (unlisted; Toolshare accounts, each list private to its owner)
+// GIFTS (unlisted; one shared list, open to anyone with the link)
 // ══════════════════════════════════════════════════════════════
 
 // The shapes the page works with. Ids and prices come back as numbers, and a
@@ -4929,9 +7489,9 @@ function gfIdea(array $r): array {
 }
 const GF_IDEA_COLS = "id, person_id, title, link, price, note, status, UNIX_TIMESTAMP(status_at) AS status_ts";
 
-// The person with this id if the signed-in user owns it, else a 404 that ends
-// the request. Every write that names a person goes through here, so one
-// account can never reach another account's list by guessing ids.
+// The person with this id if it is on the owner's list, else a 404 that ends
+// the request. Every write that names a person goes through here, so a page
+// can never reach a list another account kept from before Gifts went open.
 function gfOwnedPerson(PDO $pdo, int $uid, int $id): array {
     $st = $pdo->prepare("SELECT * FROM gf_people WHERE id = ? AND user_id = ?");
     $st->execute([$id, $uid]);
@@ -4940,11 +7500,39 @@ function gfOwnedPerson(PDO $pdo, int $uid, int $id): array {
     return $p;
 }
 
-// GET ?action=gf_list  header: X-Auth-Token
-// The signed-in user's whole list in one request: people by name, and ideas
-// oldest first. The page groups ideas under people itself.
+/**
+ * The account that owns the one shared Gifts list, as ['id' => int]. Gifts
+ * used to sign in with a Toolshare account and keep a list per account; by
+ * the owner's choice it now has no sign-in, and every request works on the
+ * owner's list. The owner is GIFTS_USER_ID from .env, or, when that is unset
+ * and exactly one account has ever used Gifts, that account, so the existing
+ * list carries over with no setup. Anything else (a fresh install, or two
+ * accounts with Gifts data) is a 503 until GIFTS_USER_ID is set. Lists other
+ * accounts may have kept stay in the tables, unreachable from the page.
+ */
+function gfOwner(PDO $pdo): array {
+    static $owner = null;
+    if ($owner !== null) return $owner;
+    $id = (int)($_ENV['GIFTS_USER_ID'] ?? 0);
+    if (!$id) {
+        $ids = $pdo->query("SELECT user_id FROM gf_people UNION SELECT user_id FROM gf_ideas LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
+        if (count($ids) === 1) $id = (int)$ids[0];
+    }
+    if ($id) {
+        $st = $pdo->prepare("SELECT id FROM tb_users WHERE id = ?");
+        $st->execute([$id]);
+        if (!$st->fetch()) $id = 0;
+    }
+    if (!$id) { http_response_code(503); echo json_encode(['error' => 'Gifts is not set up on the server yet.']); exit; }
+    return $owner = ['id' => $id];
+}
+
+// GET ?action=gf_list
+// The whole shared list in one request: people by name, and ideas oldest
+// first. The page groups ideas under people itself. Open, like every Gifts
+// endpoint: the list belongs to the owner's account (gfOwner).
 if ($method === 'GET' && $action === 'gf_list') {
-    $me = requireAuth($pdo);
+    $me = gfOwner($pdo);
     $st = $pdo->prepare("SELECT * FROM gf_people WHERE user_id = ? ORDER BY name");
     $st->execute([$me['id']]);
     $people = array_map('gfPerson', $st->fetchAll());
@@ -4954,11 +7542,11 @@ if ($method === 'GET' && $action === 'gf_list') {
     exit;
 }
 
-// POST ?action=gf_person_save  {id?, name, note, birthday}  header: X-Auth-Token
+// POST ?action=gf_person_save  {id?, name, note, birthday}
 // Adds a person (no id) or replaces one's details (id). birthday is 'MM-DD',
 // or empty to leave it unknown; Feb 29 is allowed.
 if ($method === 'POST' && $action === 'gf_person_save') {
-    $me = requireAuth($pdo);
+    $me = gfOwner($pdo);
     $b  = json_decode(file_get_contents('php://input'), true) ?: [];
     $name = mb_substr(trim((string)($b['name'] ?? '')), 0, 80);
     if ($name === '') { http_response_code(400); echo json_encode(['error' => 'A person needs a name.']); exit; }
@@ -4981,10 +7569,10 @@ if ($method === 'POST' && $action === 'gf_person_save') {
     exit;
 }
 
-// POST ?action=gf_person_delete  {id}  header: X-Auth-Token
+// POST ?action=gf_person_delete  {id}
 // Removes a person and, through the foreign key, every idea filed under them.
 if ($method === 'POST' && $action === 'gf_person_delete') {
-    $me = requireAuth($pdo);
+    $me = gfOwner($pdo);
     $b  = json_decode(file_get_contents('php://input'), true) ?: [];
     $st = $pdo->prepare("DELETE FROM gf_people WHERE id = ? AND user_id = ?");
     $st->execute([(int)($b['id'] ?? 0), $me['id']]);
@@ -4993,13 +7581,13 @@ if ($method === 'POST' && $action === 'gf_person_delete') {
     exit;
 }
 
-// POST ?action=gf_idea_save  {id?, person_id, title, link, price, note, status}  header: X-Auth-Token
+// POST ?action=gf_idea_save  {id?, person_id, title, link, price, note, status}
 // Adds an idea (no id) or replaces one (id), which can also move it to another
 // person. link must be http(s) so it is safe to render as a link; price is
 // optional. status_at moves only when status actually changes, so re-saving a
 // given gift's note keeps the date it was given.
 if ($method === 'POST' && $action === 'gf_idea_save') {
-    $me  = requireAuth($pdo);
+    $me  = gfOwner($pdo);
     $uid = (int)$me['id'];
     $b   = json_decode(file_get_contents('php://input'), true) ?: [];
     $pid = (int)gfOwnedPerson($pdo, $uid, (int)($b['person_id'] ?? 0))['id'];
@@ -5039,14 +7627,703 @@ if ($method === 'POST' && $action === 'gf_idea_save') {
     exit;
 }
 
-// POST ?action=gf_idea_delete  {id}  header: X-Auth-Token
+// POST ?action=gf_idea_delete  {id}
 if ($method === 'POST' && $action === 'gf_idea_delete') {
-    $me = requireAuth($pdo);
+    $me = gfOwner($pdo);
     $b  = json_decode(file_get_contents('php://input'), true) ?: [];
     $st = $pdo->prepare("DELETE FROM gf_ideas WHERE id = ? AND user_id = ?");
     $st->execute([(int)($b['id'] ?? 0), $me['id']]);
     if (!$st->rowCount()) { http_response_code(404); echo json_encode(['error' => 'That idea is not on your list.']); exit; }
     echo json_encode(['success' => true]);
+    exit;
+}
+
+/**
+ * Cap on list photos: 30 an hour for the whole list. Gifts is open to anyone
+ * with the link and each scan is a paid Claude call, so this is what bounds
+ * the bill. One cap for everyone, not per address, so it cannot be dodged by
+ * changing address; the cost is that a burst from someone else can make the
+ * owner wait out the hour.
+ */
+function gfScanLimit(PDO $pdo, int $uid): void {
+    $pdo->exec("DELETE FROM gf_scan_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM gf_scan_log WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$uid]);
+    if ((int)$st->fetchColumn() >= 30) {
+        http_response_code(429); echo json_encode(['error' => 'That is a lot of photos for one hour. Try again later.']); exit;
+    }
+    $pdo->prepare("INSERT INTO gf_scan_log (user_id) VALUES (?)")->execute([$uid]);
+}
+
+/**
+ * Ask Claude to read a photo or screenshot of a list of gift ideas. Returns
+ * ['result' => decoded object] or ['error' => message]. Same shape of call as
+ * cpReadSheet (one image, structured output), with server-side fallbacks so a
+ * declined read is retried instead of failing.
+ */
+function gfReadList(string $bytes, string $media_type, string $api_key): array {
+    $prompt = 'This is a photo or screenshot of a list of gift ideas. It might be handwritten, printed, a note on a phone, a wish list, a shopping cart or a store page.
+
+List every separate thing someone could buy as a gift, in the order they appear. For each one:
+- title: a short name for it as written, keeping useful detail such as brand, size or colour. Fix obvious misspellings, but do not invent detail that is not there.
+- price: the price shown beside it as a plain number such as "24.99", or "" if none is shown.
+- link: a web address only if one is written out in full beside it, starting with http:// or https://, or "".
+
+Leave out headings, crossed-out items, totals, shipping lines, and anything that is not a thing to buy. Do not merge separate items or split one item into several. If a word is unreadable, give your best reading and mention it in note. Set readable to false only if the image has no list of things to buy at all.';
+
+    $schema = [
+        'type'       => 'object',
+        'properties' => [
+            'readable' => ['type' => 'boolean'],
+            'note'     => ['type' => 'string', 'description' => 'Anything unclear, or "" if the read was clean.'],
+            'items'    => [
+                'type'  => 'array',
+                'items' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'title' => ['type' => 'string'],
+                        'price' => ['type' => 'string'],
+                        'link'  => ['type' => 'string'],
+                    ],
+                    'required'             => ['title', 'price', 'link'],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required'             => ['readable', 'note', 'items'],
+        'additionalProperties' => false,
+    ];
+
+    $payload = json_encode([
+        'model'         => 'claude-opus-5-5',
+        'max_tokens'    => 16000,
+        // A declined request is retried server-side on the model Anthropic
+        // recommends for that refusal category, instead of failing outright.
+        'fallbacks'     => 'default',
+        'output_config' => [
+            'effort' => 'medium',
+            'format' => ['type' => 'json_schema', 'schema' => $schema],
+        ],
+        'messages'      => [[
+            'role'    => 'user',
+            'content' => [
+                ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $media_type, 'data' => base64_encode($bytes)]],
+                ['type' => 'text',  'text'   => $prompt],
+            ],
+        ]],
+    ]);
+
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => [
+            'x-api-key: ' . $api_key,
+            'anthropic-version: 2023-06-01',
+            'anthropic-beta: server-side-fallback-2026-07-01',
+            'content-type: application/json',
+        ],
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT        => 150,
+    ]);
+    $response  = curl_exec($ch);
+    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $data = json_decode((string)$response, true);
+    if (!$response || $http_code !== 200) {
+        return ['error' => 'Could not read that photo' . (isset($data['error']['message']) ? ': ' . $data['error']['message'] : '.')];
+    }
+    anLogAi((string)($data['model'] ?? 'claude-opus-5-5'), (array)($data['usage'] ?? []));
+    if (($data['stop_reason'] ?? '') === 'refusal') return ['error' => 'Claude declined to read that photo. Type the list instead.'];
+
+    // The last text block is the answer; if a fallback took over, the
+    // declined model's text comes before it.
+    $text = '';
+    foreach ($data['content'] ?? [] as $blk) {
+        if (($blk['type'] ?? '') === 'text') $text = trim($blk['text']);
+    }
+    $result = json_decode($text, true);
+    return is_array($result) ? ['result' => $result] : ['error' => 'Could not read that photo.'];
+}
+
+// POST ?action=gf_scan  (multipart: photo)
+// Reads a photo or screenshot of a gift list into items {title, price, link}.
+// Saves nothing: the page puts the items in the Add a list box as lines for
+// the person to check and edit, and only Add saves them, through
+// gf_idea_save. The photo is never written to disk, and is shrunk with
+// cpPrepareImage first. Rate-limited for the whole list (gfScanLimit).
+if ($method === 'POST' && $action === 'gf_scan') {
+    $me = gfOwner($pdo);
+    $api_key = $_ENV['ANTHROPIC_API_KEY'] ?? '';
+    if (!$api_key) { http_response_code(500); echo json_encode(['error' => 'Photo reading is not configured on the server.']); exit; }
+
+    if (empty($_FILES['photo']['tmp_name'])) {
+        http_response_code(400); echo json_encode(['error' => 'No image provided.']); exit;
+    }
+    $ext      = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
+    $mime_map = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+    if (!isset($mime_map[$ext])) { http_response_code(400); echo json_encode(['error' => 'Use a JPG, PNG, WebP or GIF image.']); exit; }
+    if ($_FILES['photo']['size'] > 10 * 1024 * 1024) { http_response_code(400); echo json_encode(['error' => 'The image must be under 10 MB.']); exit; }
+    gfScanLimit($pdo, (int)$me['id']);
+
+    @set_time_limit(180);
+    [$bytes, $media_type] = cpPrepareImage(file_get_contents($_FILES['photo']['tmp_name']), $mime_map[$ext]);
+    $r = gfReadList($bytes, $media_type, $api_key);
+    if (isset($r['error'])) { http_response_code(502); echo json_encode(['error' => $r['error']]); exit; }
+    $res = $r['result'];
+
+    $items = [];
+    foreach ((array)($res['items'] ?? []) as $it) {
+        if (!is_array($it)) continue;
+        $title = mb_substr(trim((string)($it['title'] ?? '')), 0, 200);
+        if ($title === '') continue;
+        $price = trim(str_replace(['$', ','], '', (string)($it['price'] ?? '')));
+        $link  = trim((string)($it['link'] ?? ''));
+        $items[] = [
+            'title' => $title,
+            'price' => is_numeric($price) && (float)$price >= 0 && (float)$price < 10000000 ? $price : '',
+            'link'  => preg_match('#^https?://[^\s"<>]{1,590}$#i', $link) ? $link : '',
+        ];
+        if (count($items) >= 100) break;
+    }
+    echo json_encode([
+        'success'  => true,
+        'readable' => !empty($res['readable']) && count($items) > 0,
+        'note'     => trim((string)($res['note'] ?? '')),
+        'items'    => $items,
+    ]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECRET SANTA (unlisted; the family exchange, name + 4-digit PIN)
+// ══════════════════════════════════════════════════════════════
+
+// The organizer's account (Davenn) is made on first use from SS_ADMIN_PIN in
+// the server .env, so the PIN never sits in this public repo. Unset, there is
+// no organizer and the admin endpoints answer 403. The ss_state row is made
+// here too.
+// If someone already signed up as "davenn" before the organizer existed (the
+// owner signing up before SS_ADMIN_PIN was set), that row becomes the
+// organizer: its PIN is set to SS_ADMIN_PIN and its token replaced, so only
+// someone who knows the .env PIN can use it from then on. Its interests stay.
+function ssSetup(PDO $pdo): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    // The tables were made in the database's default character set, which
+    // cannot hold a four-byte emoji, so an emoji in a chat, a notice or the
+    // interests box was stored as "?". Convert each once, as ml_movies was;
+    // on later requests this is one cheap metadata read.
+    try {
+        $old = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME IN ('ss_people', 'ss_state', 'ss_msgs') AND TABLE_COLLATION NOT LIKE 'utf8mb4%'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($old as $t) $pdo->exec("ALTER TABLE `$t` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    } catch (PDOException $e) {}
+    $pdo->exec("INSERT IGNORE INTO ss_state (id) VALUES (1)");
+    $pin = (string)($_ENV['SS_ADMIN_PIN'] ?? '');
+    if (!preg_match('/^\d{4}$/', $pin)) return;
+    if ($pdo->query("SELECT COUNT(*) FROM ss_people WHERE is_admin = 1")->fetchColumn()) return;
+    $st = $pdo->prepare("UPDATE ss_people SET is_admin = 1, pin = ?, token = ? WHERE name_key = 'davenn'");
+    $st->execute([$pin, bin2hex(random_bytes(24))]);
+    if ($st->rowCount()) return;
+    $pdo->prepare("INSERT IGNORE INTO ss_people (name, name_key, pin, token, is_admin) VALUES ('Davenn', 'davenn', ?, ?, 1)")
+        ->execute([$pin, bin2hex(random_bytes(24))]);
+}
+
+function ssState(PDO $pdo): array {
+    ssSetup($pdo);
+    return $pdo->query("SELECT * FROM ss_state WHERE id = 1")->fetch() ?: [];
+}
+
+// A name as shown: trimmed, inner spaces collapsed, at most 40 characters.
+// Its lowercase form is the key, so "mary" and "Mary " are the same person.
+function ssName($s): string {
+    return trim(preg_replace('/\s+/u', ' ', (string)$s));
+}
+function ssKey(string $name): string { return mb_strtolower($name); }
+
+// The signed-in person (X-SS-Token), or 401.
+function ssMe(PDO $pdo): array {
+    ssSetup($pdo);
+    $t = (string)($_SERVER['HTTP_X_SS_TOKEN'] ?? '');
+    if (strlen($t) === 48) {
+        $st = $pdo->prepare("SELECT * FROM ss_people WHERE token = ?");
+        $st->execute([$t]);
+        if ($row = $st->fetch()) return $row;
+    }
+    http_response_code(401); echo json_encode(['error' => 'Please log in again.']); exit;
+}
+function ssAdmin(PDO $pdo): array {
+    $me = ssMe($pdo);
+    if (!(int)$me['is_admin']) { http_response_code(403); echo json_encode(['error' => 'Only the organizer can do that.']); exit; }
+    return $me;
+}
+
+// Wrong PINs: 10 per address in 15 minutes, then a wait. Names are listed on
+// the page, so the PIN is the only secret; this keeps it from being guessed.
+function ssTryLimit(PDO $pdo, bool $failed): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    if ($failed) { $pdo->prepare("INSERT INTO ss_tries (ip) VALUES (?)")->execute([$ip]); return; }
+    $pdo->exec("DELETE FROM ss_tries WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ss_tries WHERE ip = ? AND created_at > NOW() - INTERVAL 15 MINUTE");
+    $st->execute([$ip]);
+    if ((int)$st->fetchColumn() >= 10) {
+        http_response_code(429); echo json_encode(['error' => 'Too many tries. Wait 15 minutes, or ask Davenn for your PIN.']); exit;
+    }
+}
+
+// Push a message to some people (ids), or to everyone when $ids is null.
+// Runs after the answer has gone back where PHP-FPM allows, so a slow push
+// service never holds up the page. Gone subscriptions are deleted.
+function ssPush(PDO $pdo, ?array $ids, string $body, string $tag): void {
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    try {
+        if ($ids === null) $subs = $pdo->query("SELECT * FROM ss_push")->fetchAll();
+        else {
+            $ids = array_values(array_filter(array_map('intval', $ids)));
+            if (!$ids) return;
+            $st = $pdo->prepare("SELECT * FROM ss_push WHERE person_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $st->execute($ids);
+            $subs = $st->fetchAll();
+        }
+        foreach ($subs as $sub) {
+            $code = crPushSend($pdo, $sub, ['title' => 'Secret Santa', 'body' => $body, 'tag' => $tag, 'url' => '/secretsanta.html', 'icon' => '/icons/secretsanta-192.png']);
+            if ($code === 404 || $code === 410) $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([$sub['person_id']]);
+        }
+    } catch (Throwable $e) {}
+}
+
+function ssNotice(array $S): ?array {
+    return $S['notice'] ? ['text' => $S['notice'], 'at' => $S['notice_at']] : null;
+}
+
+function ssMsgs(PDO $pdo, int $santa, int $giftee, bool $iAmSanta): array {
+    $st = $pdo->prepare("SELECT id, from_santa, body, created_at FROM ss_msgs WHERE santa_id = ? AND giftee_id = ? ORDER BY id");
+    $st->execute([$santa, $giftee]);
+    return array_map(fn($m) => [
+        'id' => (int)$m['id'], 'mine' => (bool)$m['from_santa'] === $iAmSanta, 'body' => $m['body'], 'at' => $m['created_at'],
+    ], $st->fetchAll());
+}
+
+// GET ?action=ss_home
+// The front page: whether the names have been drawn, everyone who has
+// signed up (names only, in sign-up order), and the organizer's notice.
+if ($method === 'GET' && $action === 'ss_home') {
+    $S = ssState($pdo);
+    $names = $pdo->query("SELECT name FROM ss_people ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    echo json_encode(['started' => !empty($S['drawn_at']), 'names' => $names, 'notice' => ssNotice($S)]);
+    exit;
+}
+
+// POST ?action=ss_signup  body: { name, pin }
+// Joins the exchange with a name and a 4-digit PIN, and signs this device
+// in. Closed once the names are drawn. A name already taken (ignoring case)
+// is refused, since the name is how people log in.
+if ($method === 'POST' && $action === 'ss_signup') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $S = ssState($pdo);
+    if (!empty($S['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Names have already been drawn, so sign up is closed. Ask Davenn.']); exit; }
+    $name = ssName($b['name'] ?? '');
+    $pin = (string)($b['pin'] ?? '');
+    if ($name === '' || mb_strlen($name) > 40) { http_response_code(400); echo json_encode(['error' => 'Type your name.']); exit; }
+    if (!preg_match('/^\d{4}$/', $pin)) { http_response_code(400); echo json_encode(['error' => 'Your PIN needs to be 4 numbers.']); exit; }
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ss_people WHERE name_key = ?");
+    $st->execute([ssKey($name)]);
+    if ($st->fetchColumn()) { http_response_code(409); echo json_encode(['error' => 'Someone has already signed up as ' . $name . '. If that is you, tap Log in. Otherwise add your last initial.']); exit; }
+    $token = bin2hex(random_bytes(24));
+    $pdo->prepare("INSERT INTO ss_people (name, name_key, pin, token) VALUES (?, ?, ?, ?)")->execute([$name, ssKey($name), $pin, $token]);
+    echo json_encode(['token' => $token]);
+    exit;
+}
+
+// POST ?action=ss_login  body: { name, pin }
+// Signs a device in. Every device of one person shares the same token, so
+// signing in on a new phone does not sign out the old one. Wrong PINs are
+// limited by ssTryLimit().
+if ($method === 'POST' && $action === 'ss_login') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    ssSetup($pdo);
+    ssTryLimit($pdo, false);
+    $st = $pdo->prepare("SELECT token, pin FROM ss_people WHERE name_key = ?");
+    $st->execute([ssKey(ssName($b['name'] ?? ''))]);
+    $row = $st->fetch();
+    if (!$row || !hash_equals($row['pin'], (string)($b['pin'] ?? ''))) {
+        ssTryLimit($pdo, true);
+        http_response_code(401); echo json_encode(['error' => 'That name and PIN do not match. Ask Davenn if you forgot.']); exit;
+    }
+    echo json_encode(['token' => $row['token']]);
+    exit;
+}
+
+// GET ?action=ss_me  header: X-SS-Token  (&poll=1 for the page's background refresh)
+// Everything on a person's own page: their name and interests, and once the
+// names are drawn, who they buy for (with that person's interests) and both
+// anonymous chats. Their own Secret Santa's name is never sent.
+if ($method === 'GET' && $action === 'ss_me') {
+    if (!empty($_GET['poll'])) $an_skip = true;
+    $me = ssMe($pdo);
+    $S = ssState($pdo);
+    $out = [
+        'me' => ['name' => $me['name'], 'interests' => (string)$me['interests'], 'admin' => (bool)$me['is_admin']],
+        'started' => !empty($S['drawn_at']), 'notice' => ssNotice($S),
+        'giftee' => null, 'ask' => [], 'santa' => [], 'has_santa' => false,
+    ];
+    if ($out['started'] && $me['giftee_id']) {
+        $st = $pdo->prepare("SELECT id, name, interests FROM ss_people WHERE id = ?");
+        $st->execute([$me['giftee_id']]);
+        if ($g = $st->fetch()) {
+            $out['giftee'] = ['name' => $g['name'], 'interests' => (string)$g['interests']];
+            $out['ask'] = ssMsgs($pdo, (int)$me['id'], (int)$g['id'], true);
+        }
+    }
+    if ($out['started']) {
+        $st = $pdo->prepare("SELECT id FROM ss_people WHERE giftee_id = ?");
+        $st->execute([$me['id']]);
+        if ($santa = $st->fetchColumn()) {
+            $out['has_santa'] = true;
+            $out['santa'] = ssMsgs($pdo, (int)$santa, (int)$me['id'], false);
+        }
+    }
+    echo json_encode($out);
+    exit;
+}
+
+// POST ?action=ss_interests  body: { text }  header: X-SS-Token
+// Saves "My current interests and gift ideas", which their Secret Santa sees.
+if ($method === 'POST' && $action === 'ss_interests') {
+    $me = ssMe($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['text'] ?? ''));
+    if (mb_strlen($text) > 3000) { http_response_code(400); echo json_encode(['error' => 'That is a bit long. Please shorten it.']); exit; }
+    $pdo->prepare("UPDATE ss_people SET interests = ? WHERE id = ?")->execute([$text, $me['id']]);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_send  body: { to: 'giftee' | 'santa', body }  header: X-SS-Token
+// Sends an anonymous message: to the person they buy for ("giftee"), or back
+// to their own Secret Santa ("santa"). The other side gets a push if they
+// turned notifications on. Neither message names who is buying.
+if ($method === 'POST' && $action === 'ss_send') {
+    $me = ssMe($pdo);
+    $S = ssState($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['body'] ?? ''));
+    if ($text === '' || mb_strlen($text) > 1000) { http_response_code(400); echo json_encode(['error' => 'Type a message first (up to 1000 letters).']); exit; }
+    if (empty($S['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Names have not been drawn yet.']); exit; }
+    if (($b['to'] ?? '') === 'giftee') {
+        if (!$me['giftee_id']) { http_response_code(409); echo json_encode(['error' => 'You do not have a person yet.']); exit; }
+        $pdo->prepare("INSERT INTO ss_msgs (santa_id, giftee_id, from_santa, body) VALUES (?, ?, 1, ?)")->execute([$me['id'], $me['giftee_id'], $text]);
+        echo json_encode(['success' => true]);
+        ssPush($pdo, [(int)$me['giftee_id']], 'Your Secret Santa sent you a message.', 'ss-santa');
+        exit;
+    }
+    $st = $pdo->prepare("SELECT id FROM ss_people WHERE giftee_id = ?");
+    $st->execute([$me['id']]);
+    $santa = (int)$st->fetchColumn();
+    if (!$santa) { http_response_code(409); echo json_encode(['error' => 'Nobody has you yet.']); exit; }
+    $pdo->prepare("INSERT INTO ss_msgs (santa_id, giftee_id, from_santa, body) VALUES (?, ?, 0, ?)")->execute([$santa, $me['id'], $text]);
+    echo json_encode(['success' => true]);
+    ssPush($pdo, [$santa], $me['name'] . ' answered your question.', 'ss-ask');
+    exit;
+}
+
+// POST ?action=ss_push  body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token
+// Turns notifications on or off for this person: the organizer's notices
+// and new chat messages. One device per person; a new one replaces the old.
+// The page gets the public key from cr_push_key.
+if ($method === 'POST' && $action === 'ss_push') {
+    $me = ssMe($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([$me['id']]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        http_response_code(400); echo json_encode(['error' => 'This phone cannot get notifications from this page.']); exit;
+    }
+    $pdo->prepare("REPLACE INTO ss_push (person_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)")->execute([$me['id'], $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// GET ?action=ss_admin  header: X-SS-Token (the organizer's)
+// Everyone's name and PIN, so the organizer can help anyone who forgets,
+// and whether each has notifications on. Never who has whom.
+if ($method === 'GET' && $action === 'ss_admin') {
+    ssAdmin($pdo);
+    $rows = $pdo->query("SELECT p.id, p.name, p.pin, p.is_admin, (s.person_id IS NOT NULL) AS push
+        FROM ss_people p LEFT JOIN ss_push s ON s.person_id = p.id ORDER BY p.name")->fetchAll();
+    echo json_encode(['people' => array_map(fn($r) => [
+        'id' => (int)$r['id'], 'name' => $r['name'], 'pin' => $r['pin'], 'admin' => (bool)$r['is_admin'], 'push' => (bool)$r['push'],
+    ], $rows)]);
+    exit;
+}
+
+// POST ?action=ss_draw  header: X-SS-Token (the organizer's)
+// Starts the Secret Santa: shuffles everyone into one circle and gives each
+// person the next one round it. Nobody gets themselves, and with three or
+// more nobody is paired both ways. Closes sign up and tells everyone with
+// notifications on.
+if ($method === 'POST' && $action === 'ss_draw') {
+    ssAdmin($pdo);
+    $pdo->beginTransaction();
+    $S = $pdo->query("SELECT * FROM ss_state WHERE id = 1 FOR UPDATE")->fetch();
+    if (!empty($S['drawn_at'])) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'Names were already drawn.']); exit; }
+    $ids = array_map('intval', $pdo->query("SELECT id FROM ss_people")->fetchAll(PDO::FETCH_COLUMN));
+    if (count($ids) < 3) { $pdo->rollBack(); http_response_code(400); echo json_encode(['error' => 'At least 3 people need to sign up first.']); exit; }
+    for ($i = count($ids) - 1; $i > 0; $i--) { $j = random_int(0, $i); [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]]; }
+    $up = $pdo->prepare("UPDATE ss_people SET giftee_id = ? WHERE id = ?");
+    foreach ($ids as $i => $id) $up->execute([$ids[($i + 1) % count($ids)], $id]);
+    $pdo->exec("UPDATE ss_state SET drawn_at = NOW() WHERE id = 1");
+    $pdo->commit();
+    echo json_encode(['success' => true, 'count' => count($ids)]);
+    ssPush($pdo, null, 'Names are drawn! Open the page to see who you are buying for.', 'ss-draw');
+    exit;
+}
+
+// POST ?action=ss_undraw  header: X-SS-Token (the organizer's)
+// Undoes the draw so someone late can still sign up: clears everyone's
+// person and every chat message, and reopens sign up. Interests are kept.
+if ($method === 'POST' && $action === 'ss_undraw') {
+    ssAdmin($pdo);
+    $pdo->exec("UPDATE ss_people SET giftee_id = NULL");
+    $pdo->exec("DELETE FROM ss_msgs");
+    $pdo->exec("UPDATE ss_state SET drawn_at = NULL WHERE id = 1");
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_remove  body: { id }  header: X-SS-Token (the organizer's)
+// Takes someone off the list (a duplicate, or someone not coming). Only
+// before the draw, and never the organizer.
+if ($method === 'POST' && $action === 'ss_remove') {
+    ssAdmin($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    if (!empty(ssState($pdo)['drawn_at'])) { http_response_code(409); echo json_encode(['error' => 'Undo the draw first.']); exit; }
+    $pdo->prepare("DELETE FROM ss_push WHERE person_id = ?")->execute([(int)($b['id'] ?? 0)]);
+    $pdo->prepare("DELETE FROM ss_people WHERE id = ? AND is_admin = 0")->execute([(int)($b['id'] ?? 0)]);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// POST ?action=ss_notice  body: { text }  header: X-SS-Token (the organizer's)
+// The notification blast: the text shows at the top of everyone's page
+// until replaced, and goes out as a push to everyone who turned
+// notifications on. Empty text clears the notice without sending anything.
+if ($method === 'POST' && $action === 'ss_notice') {
+    ssAdmin($pdo);
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $text = trim((string)($b['text'] ?? ''));
+    if (mb_strlen($text) > 500) { http_response_code(400); echo json_encode(['error' => 'Keep it under 500 letters.']); exit; }
+    if ($text === '') {
+        $pdo->exec("UPDATE ss_state SET notice = NULL, notice_at = NULL WHERE id = 1");
+        echo json_encode(['success' => true, 'sent' => 0]); exit;
+    }
+    $pdo->prepare("UPDATE ss_state SET notice = ?, notice_at = NOW() WHERE id = 1")->execute([$text]);
+    $sent = (int)$pdo->query("SELECT COUNT(*) FROM ss_push")->fetchColumn();
+    echo json_encode(['success' => true, 'sent' => $sent]);
+    ssPush($pdo, null, $text, 'ss-notice');
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// BONK ARENA (real-time battle for up to eight phones)
+// ══════════════════════════════════════════════════════════════
+
+// The game runs on the host's phone. The other phones connect to it directly
+// with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
+// once connected, so these endpoints are only the introductions (bk_new,
+// bk_join, and offers and answers through bk_send / bk_poll / bk_host) and a
+// slow fallback: a phone that cannot connect directly sends its controls with
+// bk_relay a few times a second and gets back the host's latest snapshot,
+// which the host writes through bk_host. No STUN or TURN server is used, so
+// no third party learns anyone's address; a direct connection only forms
+// between phones that can reach each other on their own network.
+
+function bkName($s): string {
+    $n = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 12);
+    return $n === '' ? 'Goober' : $n;
+}
+
+// The phone the X-BK-Token header names, with its room's code, or answer 401.
+function bkMe(PDO $pdo): array {
+    $st = $pdo->prepare("SELECT p.*, r.code FROM bk_players p JOIN bk_rooms r ON r.id = p.room_id WHERE p.tok = ?");
+    $st->execute([hash('sha256', (string)($_SERVER['HTTP_X_BK_TOKEN'] ?? ''))]);
+    $me = $st->fetch();
+    if (!$me) { http_response_code(401); echo json_encode(['error' => 'That room has closed.']); exit; }
+    return $me;
+}
+
+// Caps making and joining rooms per address per hour. A family on one
+// hotspot shares an address, so the caps are generous.
+function bkLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM bk_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM bk_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) {
+        http_response_code(429); echo json_encode(['error' => 'Too many rooms from here this hour. Try again later.']); exit;
+    }
+    $pdo->prepare("INSERT INTO bk_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+
+// Adds a phone to a room as the next pid and answers its token.
+function bkAddPlayer(PDO $pdo, int $roomId, int $pid, array $b): string {
+    $token = bin2hex(random_bytes(16));
+    $pdo->prepare("INSERT INTO bk_players (room_id, pid, tok, name, critter) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$roomId, $pid, hash('sha256', $token), bkName($b['name'] ?? ''), max(0, min(5, (int)($b['critter'] ?? 0)))]);
+    return $token;
+}
+
+// POST ?action=bk_new  body: { name, critter }
+// Opens a room with this phone as its host (pid 0). Answers the four-letter
+// code the others type to join, and the token this phone sends as
+// X-BK-Token from then on. Capped at 30 rooms per address per hour.
+if ($method === 'POST' && $action === 'bk_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    bkLimit($pdo, 'new', 30);
+    $pdo->exec("DELETE FROM bk_rooms WHERE updated_at < NOW() - INTERVAL 1 DAY");
+    $pdo->exec("DELETE FROM bk_players WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
+    $pdo->exec("DELETE FROM bk_msgs WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
+    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ';  // letters only, no I, L or O
+    for ($try = 0; ; $try++) {
+        $code = '';
+        for ($i = 0; $i < 4; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        try {
+            $pdo->prepare("INSERT INTO bk_rooms (code) VALUES (?)")->execute([$code]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 6) throw $e;                 // a duplicate code, seven times running
+        }
+    }
+    $token = bkAddPlayer($pdo, (int)$pdo->lastInsertId(), 0, $b);
+    echo json_encode(['code' => $code, 'pid' => 0, 'token' => $token]);
+    exit;
+}
+
+// POST ?action=bk_join  body: { code, name, critter }
+// Joins a room from its code, as the next pid. Answers the pid and a token
+// for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
+// A room with eight phones answers 409. Capped at 60 tries per address per
+// hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'bk_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    bkLimit($pdo, 'join', 60);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM bk_rooms WHERE code = ? FOR UPDATE");
+    $st->execute([strtoupper(preg_replace('/[^A-Za-z]/', '', (string)($b['code'] ?? '')))]);
+    $room = $st->fetch();
+    if (!$room) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No room with that code.']); exit; }
+    $n = $pdo->prepare("SELECT COUNT(*) FROM bk_players WHERE room_id = ?");
+    $n->execute([$room['id']]);
+    if ((int)$n->fetchColumn() >= 8) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
+    $pid = (int)$room['next_pid'];
+    $pdo->prepare("UPDATE bk_rooms SET next_pid = next_pid + 1 WHERE id = ?")->execute([$room['id']]);
+    $token = bkAddPlayer($pdo, (int)$room['id'], $pid, $b);
+    $pdo->commit();
+    echo json_encode(['code' => $room['code'], 'pid' => $pid, 'token' => $token]);
+    exit;
+}
+
+// POST ?action=bk_send  body: { to, body }  header: X-BK-Token
+// Leaves one handshake message (a WebRTC offer or answer, as JSON text) for
+// another phone in the same room, which picks it up with bk_poll or bk_host.
+// At most 30 a minute per phone; messages are kept ten minutes.
+if ($method === 'POST' && $action === 'bk_send') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    $body = (string)($b['body'] ?? '');
+    if ($body === '' || strlen($body) > 20000) { http_response_code(400); echo json_encode(['error' => 'Bad message.']); exit; }
+    $pdo->exec("DELETE FROM bk_msgs WHERE created_at < NOW() - INTERVAL 10 MINUTE");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM bk_msgs WHERE room_id = ? AND from_pid = ? AND created_at > NOW() - INTERVAL 1 MINUTE");
+    $st->execute([$me['room_id'], $me['pid']]);
+    if ((int)$st->fetchColumn() >= 30) { http_response_code(429); echo json_encode(['error' => 'Slow down.']); exit; }
+    $pdo->prepare("INSERT INTO bk_msgs (room_id, to_pid, from_pid, body) VALUES (?, ?, ?, ?)")
+        ->execute([$me['room_id'], (int)($b['to'] ?? 0), $me['pid'], $body]);
+    echo json_encode(['ok' => true]);
+    exit;
+}
+
+// GET ?action=bk_poll&after=N  header: X-BK-Token
+// Handshake messages for this phone with an id above N. A joining phone polls
+// this until the host answers its offer, then stops. An empty poll is left
+// out of the an_api request counts.
+if ($method === 'GET' && $action === 'bk_poll') {
+    $me = bkMe($pdo);
+    $st = $pdo->prepare("SELECT id, from_pid AS `from`, body FROM bk_msgs WHERE room_id = ? AND to_pid = ? AND id > ? ORDER BY id LIMIT 20");
+    $st->execute([$me['room_id'], $me['pid'], (int)($_GET['after'] ?? 0)]);
+    $msgs = $st->fetchAll();
+    if (!$msgs) $an_skip = true;
+    echo json_encode(['msgs' => $msgs]);
+    exit;
+}
+
+// POST ?action=bk_host  body: { after, snap? }  header: X-BK-Token (host only)
+// The host's heartbeat, every second, or four times a second while any phone
+// is relayed. Stores snap, the latest game snapshot, for relayed phones to
+// read, and answers the handshake messages for the host above `after` and
+// every phone in the room: pid, name, critter, its latest controls, and
+// whether it is relayed (sent controls through bk_relay in the last ten
+// seconds). Beats with no messages are left out of the an_api counts.
+if ($method === 'POST' && $action === 'bk_host') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    if ((int)$me['pid'] !== 0) { http_response_code(403); echo json_encode(['error' => 'Only the host does that.']); exit; }
+    if (isset($b['snap']) && is_string($b['snap']) && strlen($b['snap']) <= 30000) {
+        $pdo->prepare("UPDATE bk_rooms SET snap = ? WHERE id = ?")->execute([$b['snap'], $me['room_id']]);
+    } else {
+        $pdo->prepare("UPDATE bk_rooms SET updated_at = NOW() WHERE id = ?")->execute([$me['room_id']]);
+    }
+    $st = $pdo->prepare("SELECT id, from_pid AS `from`, body FROM bk_msgs WHERE room_id = ? AND to_pid = 0 AND id > ? ORDER BY id LIMIT 20");
+    $st->execute([$me['room_id'], (int)($b['after'] ?? 0)]);
+    $msgs = $st->fetchAll();
+    $st = $pdo->prepare("SELECT pid, name, critter, input, (relay_at > NOW() - INTERVAL 10 SECOND) AS relay FROM bk_players WHERE room_id = ? ORDER BY pid");
+    $st->execute([$me['room_id']]);
+    $players = array_map(fn($p) => [
+        'pid' => (int)$p['pid'], 'name' => $p['name'], 'critter' => (int)$p['critter'],
+        'input' => $p['input'], 'relay' => (bool)$p['relay'],
+    ], $st->fetchAll());
+    if (!$msgs) $an_skip = true;
+    echo json_encode(['msgs' => $msgs, 'players' => $players]);
+    exit;
+}
+
+// POST ?action=bk_relay  body: { input }  header: X-BK-Token
+// For a phone that could not connect to the host directly: stores its
+// controls (a short JSON string) and answers the host's latest snapshot.
+// Sent a few times a second, so it is left out of the an_api counts.
+if ($method === 'POST' && $action === 'bk_relay') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $me = bkMe($pdo);
+    $an_skip = true;
+    $pdo->prepare("UPDATE bk_players SET input = ?, relay_at = NOW() WHERE room_id = ? AND pid = ?")
+        ->execute([substr((string)($b['input'] ?? ''), 0, 255), $me['room_id'], $me['pid']]);
+    $st = $pdo->prepare("SELECT snap FROM bk_rooms WHERE id = ?");
+    $st->execute([$me['room_id']]);
+    echo json_encode(['snap' => $st->fetchColumn() ?: null]);
+    exit;
+}
+
+// POST ?action=bk_leave  header: X-BK-Token
+// Leaves the room. When the host leaves, the room closes for everyone.
+if ($method === 'POST' && $action === 'bk_leave') {
+    $me = bkMe($pdo);
+    if ((int)$me['pid'] === 0) {
+        foreach (['bk_msgs', 'bk_players'] as $t) $pdo->prepare("DELETE FROM $t WHERE room_id = ?")->execute([$me['room_id']]);
+        $pdo->prepare("DELETE FROM bk_rooms WHERE id = ?")->execute([$me['room_id']]);
+    } else {
+        $pdo->prepare("DELETE FROM bk_players WHERE room_id = ? AND pid = ?")->execute([$me['room_id'], $me['pid']]);
+    }
+    echo json_encode(['ok' => true]);
     exit;
 }
 

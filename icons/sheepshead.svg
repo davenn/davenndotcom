@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#12301f"/>
+  <g transform="rotate(-14 256 300)">
+    <rect x="118" y="118" width="196" height="276" rx="22" fill="#e9e6dc"/>
+    <text x="146" y="196" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="76" fill="#1b1b1a">J</text>
+    <text x="146" y="250" font-family="Georgia, 'Times New Roman', serif" font-size="56" fill="#c8261c">♦</text>
+  </g>
+  <g transform="rotate(10 256 300)">
+    <rect x="200" y="112" width="196" height="276" rx="22" fill="#fbfaf7" stroke="#12301f" stroke-width="6"/>
+    <text x="226" y="190" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="76" fill="#1b1b1a">Q</text>
+    <text x="230" y="244" font-family="Georgia, 'Times New Roman', serif" font-size="56" fill="#1b1b1a">♣</text>
+    <text x="298" y="356" font-family="Georgia, 'Times New Roman', serif" font-size="120" fill="#1b1b1a">♣</text>
+  </g>
+</svg>

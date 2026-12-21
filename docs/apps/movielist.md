@@ -38,11 +38,12 @@ review step: the form is deliberately one line. When Claude does not recognize
 the title, `found` is false, the note is shown under the line, and nothing is
 added.
 
-So added movies have no Rotten Tomatoes scores and no poster. Neither is
-drafted, on purpose: a remembered score is often a few points off, and a
-remembered image URL is usually invented. `ml_add` still accepts `critics`,
-`audience`, `rt` and `poster`; the page just does not send them. A card with
-no scores leaves the scores row out, and one with no poster shows its emoji.
+So added movies have no Rotten Tomatoes scores. Neither scores nor the poster
+is drafted, on purpose: a remembered score is often a few points off, and a
+remembered image URL is usually invented. The poster is looked up instead (see
+Poster art). `ml_add` still accepts `critics`, `audience`, `rt` and `poster`;
+the page just does not send them. A card with no scores leaves the scores row
+out, and one with no poster shows its emoji.
 
 Added movies (not the built-ins) carry `Remove from list`, which asks to
 confirm and calls `ml_delete`.
@@ -65,9 +66,37 @@ themoviedb.org (its `og:image`); match the title and year there, since TMDB ids
 are easy to get wrong. Added movies may instead carry any https image link,
 used as is.
 
+Added movies get theirs from TMDB's search API, server-side, in
+`mlTmdbPoster()`: search by title with the year Claude drafted, then without
+the year if that finds nothing, and take an exact title match if there is one,
+else the first result with a poster. `ml_add` does this when it is sent no
+poster. The column then holds the TMDB file name, `""` when TMDB has no poster
+for it (the emoji shows), or `NULL` when the lookup could not run, because
+`TMDB_API_KEY` is not set on the server or TMDB did not answer. After loading
+the list, the page calls `ml_poster` for movies still at `NULL`, up to ten a
+visit and one at a time, stopping at the first lookup that still cannot run.
+So movies added before the key was set fill in on the next visit after it is,
+and each movie costs at most one successful lookup.
+
+When TMDB cannot supply a poster (no key on the server, or TMDB has none),
+`mlWikiPoster()` asks English Wikipedia instead: a search for
+`<title> <year> film`, taking the lead image of the first article whose short
+description says "film" and the year (else "film" and a title that starts
+with the movie's). Film posters on Wikipedia are non-free, so the lookup asks
+for any license (`pilicense=any`). The column then holds the full
+`https://upload.wikimedia.org/...` link, which the page uses as is.
+`mlFindPoster()` runs TMDB, then Wikipedia, and stores `NULL` only when
+neither answered.
+
+`ml_movies` was first created in the database's default character set, which
+cannot hold a four-byte emoji, so the first movies added had their emoji
+stored as `?`. `api.php` now converts the table to `utf8mb4` once, and the
+page shows 🎬 for any stored emoji that is plain ASCII. Those early rows keep
+the `?` in the table; their poster covers it once one is found.
+
 The emoji sits under the image. If the image fails, which is normal offline
 because the service worker does not cache cross-origin images, `onerror`
-removes the `<img>` and the emoji shows instead. The footer credits TMDB.
+removes the `<img>` and the emoji shows instead. The footer credits TMDB and Wikipedia.
 
 ## Rotten Tomatoes scores
 
@@ -119,5 +148,10 @@ as `movielist_view`.
 - "Pick one for me" draws from unwatched films (all of them once everything is
   watched), switches the filter if the pick would be hidden, then scrolls to and
   highlights the card. A newly added movie gets the same treatment.
-- The poster column is 120px (92px below 480px) and stretches to the card's
-  full height, cropped with `object-fit: cover`.
+- The poster column is 120px and stretches to the card's full height,
+  cropped with `object-fit: cover`. Below 480px (a portrait phone) a column
+  beside all the text either cropped the poster hard or left a gap under it,
+  so there the card changes shape: the whole poster (100px, 2:3) sits
+  top-left with the title, tissues and scores beside it, and the vibe, tags
+  and actions run the full width below. `.body` is `display: contents` there,
+  so its children are placed on the card's own grid.

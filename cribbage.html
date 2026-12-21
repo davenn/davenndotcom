@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Cribbage — davenn.com</title>
-<link rel="manifest" href="/manifest-cribbage.json">
+<link rel="manifest" href="/manifest-cribbage.json?v=4">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,6 +34,10 @@
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
   --modal-bg: #1a1a1a;
+  --board:       rgba(255,255,255,0.035);
+  --board-edge:  rgba(255,255,255,0.08);
+  --hole:        rgba(255,255,255,0.22);
+  --peg-ring:    #0f0f0f;
 }
 
 /* ── LIGHT THEME ── */
@@ -53,6 +57,10 @@
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
   --modal-bg: #ffffff;
+  --board:       rgba(0,0,0,0.035);
+  --board-edge:  rgba(0,0,0,0.09);
+  --hole:        rgba(0,0,0,0.25);
+  --peg-ring:    #f5f4f0;
 }
 
 html, body {
@@ -105,9 +113,34 @@ nav {
 [data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
 [data-theme="dark"]  .theme-toggle-thumb { transform: translateX(0); background: #666; }
 
+/* ── PEG BOARD (two lanes around the viewport edge) ── */
+.board {
+  position: fixed; top: var(--nav-h); left: 0; right: 0; bottom: 0;
+  width: 100%; height: calc(100% - var(--nav-h));
+  pointer-events: none; z-index: 0; overflow: visible;
+}
+.board-band { fill: none; stroke: var(--board); }
+.board-edge { fill: none; stroke: var(--board-edge); stroke-width: 1; }
+.board-hole { fill: var(--hole); }
+.board-hole--end { fill: none; stroke: var(--hole); stroke-width: 1.5; }
+.board-mark { stroke: var(--text3); stroke-width: 1.5; stroke-linecap: round; }
+.peg { transition: r 0.15s; }
+.peg--0 { fill: var(--p0); }
+.peg--1 { fill: var(--p1); }
+.peg-body { stroke: var(--peg-ring); stroke-width: 1.5; }
+.peg-halo { fill: none; stroke-width: 2; opacity: 0; transition: opacity 0.2s; }
+.peg--0 .peg-halo { stroke: var(--p0); }
+.peg--1 .peg-halo { stroke: var(--p1); }
+.peg.active .peg-halo { opacity: 0.4; }
+.peg-shadow { fill: rgba(0,0,0,0.35); }
+
 /* ── CONTAINER ── */
 .container {
-  padding: calc(var(--nav-h) + 18px) 16px 32px;
+  /* No z-index: it would make a stacking context and trap the tabs, which
+     landscape lifts into the nav, beneath it. Coming after the board in the
+     page is enough to draw over it. */
+  position: relative;
+  padding: calc(var(--nav-h) + 44px) 40px 48px;
   max-width: 460px;
   margin: 0 auto;
   display: flex; flex-direction: column; gap: 14px;
@@ -118,36 +151,30 @@ nav {
 .player-card {
   flex: 1; min-width: 0;
   background: var(--surface); border: 1.5px solid var(--surface-border);
-  border-radius: 14px; padding: 14px 10px 12px;
+  border-radius: 14px; padding: 22px 8px 12px; position: relative;
+  container-type: inline-size;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   cursor: pointer; text-align: center;
   transition: border-color 0.15s, transform 0.1s;
 }
 .player-card:active { transform: scale(0.98); }
 .player-card.active { border-color: var(--card-color, var(--text2)); }
-.player-name-row { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; max-width: 100%; }
-.player-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--card-color); flex-shrink: 0; }
-.player-name {
-  font-family: var(--font-mono); font-size: 12px; font-weight: 500;
-  color: var(--text); letter-spacing: 0.02em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px;
+.player-num {
+  position: absolute; top: 10px; left: 12px;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500; line-height: 1;
+  color: var(--card-color);
 }
-.btn-rename {
-  background: none; border: none; cursor: pointer; padding: 2px;
-  color: var(--text3); font-size: 10px; line-height: 1; flex-shrink: 0;
-  transition: color 0.15s;
-}
-.btn-rename:hover { color: var(--text2); }
 .player-score {
-  font-family: var(--font-disp); font-weight: 800; font-size: clamp(38px, 11vw, 56px);
-  line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  font-family: var(--font-disp); font-weight: 800; font-size: 44px;
+  line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+/* Sized to the card: Syne is wide, about 1em a digit. Both cards drop a step
+   together once either score reaches 100, so they always match. */
+@supports (font-size: 1cqi) {
+  .player-score { font-size: min(104px, 45cqi); }
+  .score-row[data-digits="3"] .player-score { font-size: min(72px, 30cqi); }
 }
 .player-togo { font-family: var(--font-mono); font-size: 10.5px; color: var(--text2); }
-
-.active-hint {
-  text-align: center; font-family: var(--font-mono); font-size: 11.5px; color: var(--text2);
-}
-.active-hint b { color: var(--text); font-weight: 500; }
 
 /* ── KEYPAD ── */
 .keypad-wrap { display: flex; flex-direction: column; gap: 8px; }
@@ -184,6 +211,242 @@ nav {
 .btn-newgame { background: none; border: none; cursor: pointer; color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s; }
 .btn-newgame:hover { color: var(--text); }
 
+/* ── TABS ── */
+[hidden] { display: none !important; }
+.tabs { display: flex; align-items: center; gap: 10px; }
+.tab-group { display: flex; gap: 2px; padding: 3px; background: var(--ctrl-bg); border-radius: 10px; }
+.tab {
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer; border-radius: 7px; padding: 6px 14px;
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2);
+  transition: background 0.15s, color 0.15s;
+}
+.tab svg { width: 18px; height: 18px; display: block; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
+.container > .tabs { justify-content: flex-end; }
+/* The tabs live in the nav, centred between the logo and the theme toggle.
+   The nav is always dark, hence fixed colours there. In full screen the nav
+   is hidden, so setFsMode moves the tabs into the page, where the themed
+   styles above apply. */
+nav .tabs { margin: 0 16px 0 auto; }
+nav .tab-group { background: rgba(255,255,255,0.08); }
+nav .tab { color: rgba(255,255,255,0.5); padding: 5px 12px; }
+nav .tab:hover { color: #fff; }
+nav .tab[aria-selected="true"] { background: #fff; color: #111110; }
+/* Narrow phones: the install button shortens to its icon, so logo, tabs and
+   toggle fit side by side. Whether the logo reads "davenndotcom" or just
+   "davenn" is measured, not set by width: fitLogo() drops "dotcom" only when
+   it would crowd the tabs. */
+@media (max-width: 440px) {
+  nav { padding: 0 14px; }
+  .nav-right { gap: 10px; }
+  nav .tabs { gap: 8px; margin-right: 10px; }
+  nav .tab { padding: 5px 9px; }
+  .btn-install .ib-txt { display: none; }
+}
+.view-score { display: flex; flex-direction: column; gap: 14px; }
+
+/* ── PLAY (against the computer) ──
+   Portrait is one column in this order: scores, computer's cards, table,
+   message, your hand, action, footer. The two column wrappers only take part
+   in landscape; here they are display: contents. Card sizes are variables so
+   landscape can tie them to the screen height. */
+.view-play {
+  display: flex; flex-direction: column; gap: 12px;
+  --hw: min(58px, 9.5svh); --bw: min(34px, 5.5svh); --tw: min(48px, 7.5svh);
+}
+/* The play tab is exactly one screen tall: the table takes the slack, which
+   keeps your hand low, near your thumb, and lets short screens fit. */
+.container.is-play { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+.container.is-play .view-play { flex: 1; min-height: 0; }
+.view-play .table, .view-play .count-panel, .view-play .lobby { flex: 1 1 auto; min-height: 0; }
+@media (orientation: portrait) and (max-height: 700px) {
+  .container { padding-top: calc(var(--nav-h) + 36px); padding-bottom: 34px; gap: 10px; }
+  .view-play { gap: 8px; }
+  .btn-act { padding: 10px; font-size: 15px; }
+}
+.play-left, .play-right { display: contents; }
+.strip { display: flex; gap: 8px; }
+/* The name sits on a small line above the score, so the number gets the
+   chip's whole width. Its size follows the screen height (short screens
+   shrink it) and the chip's width, dropping a step for both chips once either
+   score reaches 100 so three digits fit. */
+.chip {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  background: var(--surface); border: 1.5px solid var(--surface-border); border-radius: 10px;
+  padding: 7px 12px 9px; font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+  transition: border-color 0.15s; container-type: inline-size;
+}
+.strip[data-digits="3"] .chip b { font-size: min(46px, 7svh, 30cqi); }
+.chip .who { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.chip.turn { border-color: var(--c); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+.chip .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip b {
+  flex-shrink: 0; font-family: var(--font-disp); font-weight: 800; font-size: min(46px, 7svh, 44cqi);
+  line-height: 1; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+
+.card {
+  position: relative; display: block; aspect-ratio: 5 / 7; border-radius: 6px;
+  background: #fbfaf7; color: #1b1b1a; border: 1px solid rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3); container-type: inline-size;
+  padding: 0; font: inherit; user-select: none; -webkit-user-select: none;
+}
+.card.red { color: #c8261c; }
+.card .cr {
+  position: absolute; top: 7cqi; left: 10cqi; font-family: var(--font-disp);
+  font-weight: 700; font-size: 30cqi; line-height: 1; letter-spacing: -0.05em;
+}
+.card .cs { position: absolute; left: 0; right: 0; bottom: 9cqi; text-align: center; font-size: 46cqi; line-height: 1; }
+.card.back {
+  background-color: var(--p1);
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.2) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 2px #fbfaf7, 0 1px 2px rgba(0,0,0,0.3);
+}
+.slot { aspect-ratio: 5 / 7; border: 1.5px dashed var(--surface-border); border-radius: 6px; }
+
+.cpu-hand { display: flex; justify-content: center; gap: 4px; min-height: calc(var(--bw) * 1.4); }
+.cpu-hand .card { width: var(--bw); flex: none; }
+
+.table { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.table .card, .table .slot, .cp-cards .card { width: var(--tw); flex: none; }
+.stack {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; line-height: 1.25;
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text3);
+}
+.crib-lbl { display: flex; align-items: center; gap: 5px; }
+.crib-lbl .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.pile { display: flex; height: calc(var(--tw) * 1.4); min-width: var(--tw); }
+.pile .card + .card { margin-left: calc(var(--tw) * -0.62); }
+.stack-count b { font-family: var(--font-disp); font-size: 13px; color: var(--text); letter-spacing: 0; }
+
+.count-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; }
+.cp-title { font-family: var(--font-mono); font-size: 12px; color: var(--text2); }
+.cp-title b { font-family: var(--font-disp); font-size: 18px; font-weight: 800; color: var(--text); margin-left: 4px; }
+.cp-cards { display: flex; gap: 4px; align-items: flex-end; }
+.cp-cards .starter { margin-left: 8px; }
+.cp-items { font-family: var(--font-mono); font-size: 11px; color: var(--text2); line-height: 1.5; }
+.cp-items b { color: var(--text); font-weight: 500; }
+
+.pile.dim { opacity: 0.45; }
+
+/* Online lobby: your name, a code to join, or the code to send. */
+.lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.lb-field { display: flex; flex-direction: column; gap: 5px; width: min(260px, 100%); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text3); }
+.lobby input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 8px;
+  border: 1.5px solid var(--surface-border); background: var(--surface); color: var(--text);
+  font-family: var(--font-mono); font-size: 16px; letter-spacing: 0; text-transform: none;
+}
+.lobby input:focus { outline: none; border-color: var(--p0); }
+.lb-or { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+.lb-join { display: flex; gap: 8px; width: min(260px, 100%); }
+.lb-join input { flex: 1; min-width: 0; text-align: center; text-transform: uppercase; letter-spacing: 0.2em; }
+.lb-btn {
+  flex: none; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+  border: 1.5px solid var(--surface-border); background: var(--surface); color: var(--text);
+  font-family: var(--font-disp); font-weight: 700; font-size: 14px;
+}
+.lb-btn:disabled { opacity: 0.4; cursor: default; }
+.lb-code { font-family: var(--font-disp); font-weight: 800; font-size: min(44px, 8svh, 10vw); letter-spacing: 0.12em; color: var(--text); line-height: 1; }
+.ft-btns { display: flex; align-items: center; gap: 14px; flex: none; }
+.fs-slot { display: contents; }
+#pl-foot { gap: 12px; }
+#pl-foot > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.msg { text-align: center; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; color: var(--text2); min-height: 1.4em; }
+.msg b { color: var(--text); font-weight: 500; }
+
+.hand { display: flex; justify-content: center; gap: 5px; padding-top: 8px; }
+.hand .card { flex: 0 1 var(--hw); min-width: 0; cursor: pointer; transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s; }
+.hand .card.sel { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--p0), 0 4px 10px rgba(0,0,0,0.3); }
+.hand .card.dim { opacity: 0.4; cursor: default; }
+.hand .card:disabled { cursor: default; }
+
+.btn-act {
+  width: 100%; border: none; border-radius: 10px; padding: 13px; cursor: pointer;
+  background: var(--text); color: var(--bg); font-family: var(--font-disp); font-weight: 700; font-size: 16px;
+  transition: opacity 0.15s, transform 0.08s;
+}
+.btn-act:active:not(:disabled) { transform: scale(0.98); }
+.btn-act:disabled { opacity: 0.3; cursor: default; }
+
+/* ── LANDSCAPE (phone on its side) ──
+   Exactly one screen tall: the tabs take what they need and the open view
+   gets the rest, so nothing can push the page into a scroll. In the score
+   view the cards stack left of the keypad and scores size to their card's
+   height, staying the same size from 0 to 121. In the play view the table is
+   on the left and your hand on the right, with cards sized to the height. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .container {
+    display: flex; flex-direction: column; gap: 8px;
+    max-width: 780px; padding: calc(var(--nav-h) + 34px) 38px 34px;
+    height: 100vh; height: 100dvh; height: var(--app-h, 100dvh);
+  }
+  .view { flex: 1; min-height: 0; }
+  .view-score {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-rows: minmax(0, 1fr) auto; gap: 8px 12px;
+  }
+  .score-row { grid-row: 1 / span 2; flex-direction: column; gap: 8px; min-height: 0; }
+  .player-card { flex: 1; min-height: 0; padding: 6px 8px; justify-content: center; }
+  .player-score,
+  .score-row[data-digits="3"] .player-score { font-size: min(80px, 14vh); }
+  @supports (font-size: 1cqh) {
+    /* The card's own height sets the size, less room for the "to go" line. */
+    .player-card { container-type: size; }
+    .player-score { font-size: min(80px, calc(100cqh - 18px), 45cqi); }
+    .score-row[data-digits="3"] .player-score { font-size: min(80px, calc(100cqh - 18px), 30cqi); }
+  }
+  .keypad-wrap { grid-column: 2; min-height: 0; }
+  .view-score .foot-row { grid-column: 2; }
+  /* Keys share the keypad's height, so it always lines up with the cards. */
+  .keypad { flex: 2; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .key-row3 { flex: 1; min-height: 0; }
+  .key { padding: 0; min-height: 0; }
+
+  .view-play {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 14px;
+    --hw: min(60px, 15svh); --bw: min(32px, 7.5svh); --tw: min(46px, 11svh);
+  }
+  .play-left, .play-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .table, .count-panel, .lobby { flex: 1; min-height: 0; }
+  .lobby { gap: 8px; }
+  .hand { flex: 1; min-height: 0; align-items: center; padding-top: 6px; }
+  .chip { padding: 4px 10px 6px; gap: 0; }
+  .btn-act { padding: 8px; font-size: 14px; }
+  .count-panel { gap: 3px; }
+  .cp-title { font-size: 11px; }
+  .cp-title b { font-size: 15px; }
+}
+
+/* ── FULL SCREEN ──
+   Hides the site nav everywhere, and the browser's own bars where the
+   Fullscreen API exists (not on iPhone). */
+html.fs nav { display: none; }
+html.fs { --nav-h: 0px; }
+.btn-fs {
+  background: none; border: none; cursor: pointer; padding: 4px; margin: -4px;
+  color: var(--text2); display: flex; transition: color 0.15s;
+}
+.btn-fs:hover { color: var(--text); }
+/* The bell (turn notifications), in the online footer. Filled while on. */
+.btn-bell {
+  background: none; border: none; cursor: pointer; padding: 4px; margin: -4px;
+  color: var(--text2); display: flex; transition: color 0.15s;
+}
+.btn-bell:hover { color: var(--text); }
+.btn-bell svg { width: 15px; height: 15px; }
+.btn-bell.on { color: var(--text); }
+.btn-bell.on svg path:first-child { fill: currentColor; }
+.btn-fs svg { width: 14px; height: 14px; }
+.btn-fs .ic-exit { display: none; }
+html.fs .btn-fs .ic-enter { display: none; }
+html.fs .btn-fs .ic-exit { display: block; }
+
 /* ── MODAL ── */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); z-index: 500; display: none; align-items: center; justify-content: center; padding: 1rem; }
 .modal-overlay.open { display: flex; }
@@ -198,12 +461,6 @@ nav {
   transition: opacity 0.15s;
 }
 .modal-btn:hover { opacity: 0.88; }
-.modal-name-input {
-  width: 100%; font-family: var(--font-mono); font-size: 15px;
-  background: var(--surface); border: 1px solid var(--surface-border); border-radius: 8px;
-  color: var(--text); padding: 9px 10px; outline: none; margin-bottom: 14px;
-}
-.modal-name-input:focus { border-color: var(--text2); }
 
 /* ── WIN OVERLAY ── */
 .win-emoji { font-size: 44px; text-align: center; margin-bottom: 10px; }
@@ -214,22 +471,37 @@ nav {
 <body>
 
 <nav>
-  <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
+  <a class="nav-logo" href="index.html"><strong>davenn</strong><span class="dc">dotcom</span></a>
+  <div class="tabs">
+    <div class="tab-group" role="tablist" aria-label="Mode">
+      <button class="tab" role="tab" data-tab="score" onclick="setTab('score')" title="Score a real game" aria-label="Score">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5v11M7.5 4.5v11M11 4.5v11M14.5 4.5v11M2.5 13.5l14.5-7"/></svg>
+      </button>
+      <button class="tab" role="tab" data-tab="cpu" onclick="setTab('cpu')" title="Play the computer" aria-label="Play the computer">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/></svg>
+      </button>
+      <button class="tab" role="tab" data-tab="online" onclick="setTab('online')" title="Play a friend online" aria-label="Play a friend online">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="2.6"/><path d="M2.5 16.5c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5"/><circle cx="14" cy="7.5" r="2.1"/><path d="M13.2 12.1c.3-.1.5-.1.8-.1 2.2 0 3.7 1.7 3.7 4.2"/></svg>
+      </button>
+    </div>
+  </div>
   <div class="nav-right">
     <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
       <div class="theme-toggle-track">
         <div class="theme-toggle-thumb" id="toggle-icon">🌙</div>
       </div>
     </button>
-    <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕ Install</button>
+    <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕<span class="ib-txt">&nbsp;Install</span></button>
   </div>
 </nav>
 
+<svg class="board" id="board" aria-hidden="true"></svg>
+
 <div class="container">
 
-  <div class="score-row" id="score-row"></div>
+  <div class="view view-score" id="view-score" role="tabpanel">
 
-  <p class="active-hint" id="active-hint"></p>
+  <div class="score-row" id="score-row"></div>
 
   <div class="keypad-wrap">
     <div class="keypad">
@@ -250,22 +522,26 @@ nav {
   </div>
 
   <div class="foot-row">
-    <button class="btn-newgame" onclick="newGame()">New game</button>
+    <span class="ft-btns"><button class="btn-newgame" onclick="newGame()">New game</button><span class="fs-slot"></span></span>
     <span>Skunk line at 91</span>
   </div>
 
-</div>
-
-<!-- Rename modal -->
-<div class="modal-overlay" id="rename-modal">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">Player name</div>
-      <button class="modal-close" onclick="closeRenameModal()">×</button>
-    </div>
-    <input class="modal-name-input" id="rename-input" type="text" maxlength="16" autocomplete="off">
-    <button class="modal-btn" onclick="submitRename()">Save</button>
   </div>
+
+  <div class="view view-play" id="view-play" role="tabpanel" hidden>
+    <div class="play-left">
+      <div class="strip" id="pl-strip"></div>
+      <div class="cpu-hand" id="pl-cpu" aria-label="Computer's cards"></div>
+      <div class="table" id="pl-table"></div>
+    </div>
+    <div class="play-right">
+      <p class="msg" id="pl-msg" aria-live="polite"></p>
+      <div class="hand" id="pl-hand" aria-label="Your cards"></div>
+      <button class="btn-act" id="pl-act" onclick="playAction()"></button>
+      <div class="foot-row" id="pl-foot"></div>
+    </div>
+  </div>
+
 </div>
 
 <!-- Win overlay -->
@@ -283,6 +559,201 @@ nav {
 </div>
 
 <script>
+/* ENGINE:START ─────────────────────────────────────────────────────────────
+   Cribbage rules and the computer's play, as plain functions with no DOM, so
+   tools/test-cribbage.mjs can run them in Node. A card is a number 0..51:
+   rank = c % 13 + 1 (1 = ace, 11 = jack), suit = floor(c / 13). Player 0 is
+   you and 1 the computer. */
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const SUITS = ['♠', '♥', '♦', '♣'];   // spade heart diamond club
+const rankOf = c => c % 13 + 1;
+const suitOf = c => Math.floor(c / 13);
+const valOf = c => Math.min(10, c % 13 + 1);
+const cardName = c => RANKS[c % 13] + SUITS[suitOf(c)];
+const sumVal = cards => cards.reduce((t, c) => t + valOf(c), 0);
+
+function newDeck() {
+  const d = Array.from({ length: 52 }, (_, i) => i);
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+
+const PAIR_LABELS = { 1: 'Pair', 2: 'Two pairs', 3: 'Three of a kind', 4: 'Three of a kind and a pair', 6: 'Four of a kind' };
+function runLabel(len, mult) {
+  return ({ 1: '', 2: 'Double ', 3: 'Triple ', 4: 'Double double ' })[mult] + 'run of ' + len;
+}
+
+// A counted hand: four cards plus the starter. The crib only scores a flush
+// when the starter matches too.
+function scoreHand(hand, starter, isCrib) {
+  const all = starter == null ? hand.slice() : hand.concat(starter);
+  const items = [];
+  const n = all.length;
+
+  let fifteens = 0;
+  for (let m = 1; m < (1 << n); m++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) if (m & (1 << i)) s += valOf(all[i]);
+    if (s === 15) fifteens++;
+  }
+  if (fifteens) items.push({ label: fifteens === 1 ? 'Fifteen' : fifteens + ' fifteens', pts: 2 * fifteens });
+
+  let pairs = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (rankOf(all[i]) === rankOf(all[j])) pairs++;
+  if (pairs) items.push({ label: PAIR_LABELS[pairs] || pairs + ' pairs', pts: 2 * pairs });
+
+  const counts = new Array(15).fill(0);
+  all.forEach(c => counts[rankOf(c)]++);
+  for (let i = 1; i <= 13;) {
+    if (!counts[i]) { i++; continue; }
+    let j = i;
+    while (j < 13 && counts[j + 1]) j++;
+    const len = j - i + 1;
+    if (len >= 3) {
+      let mult = 1;
+      for (let k = i; k <= j; k++) mult *= counts[k];
+      items.push({ label: runLabel(len, mult).replace(/^r/, 'R'), pts: len * mult });
+    }
+    i = j + 1;
+  }
+
+  if (hand.length === 4 && hand.every(c => suitOf(c) === suitOf(hand[0]))) {
+    if (starter != null && suitOf(starter) === suitOf(hand[0])) items.push({ label: 'Flush of five', pts: 5 });
+    else if (!isCrib) items.push({ label: 'Flush', pts: 4 });
+  }
+
+  if (starter != null && hand.some(c => rankOf(c) === 11 && suitOf(c) === suitOf(starter))) {
+    items.push({ label: 'Nobs', pts: 1 });
+  }
+  return { items, total: items.reduce((t, it) => t + it.pts, 0) };
+}
+
+// Points for the card just played onto the pegging sequence.
+function pegScore(seq) {
+  const items = [];
+  const count = sumVal(seq);
+  if (count === 15) items.push({ label: 'Fifteen', pts: 2 });
+  if (count === 31) items.push({ label: 'Thirty-one', pts: 2 });
+
+  const last = seq[seq.length - 1];
+  let same = 1;
+  while (same < seq.length && rankOf(seq[seq.length - 1 - same]) === rankOf(last)) same++;
+  if (same >= 2) items.push({ label: PAIR_LABELS[same * (same - 1) / 2], pts: same * (same - 1) });
+
+  for (let len = seq.length; len >= 3; len--) {
+    const r = seq.slice(-len).map(rankOf).sort((a, b) => a - b);
+    let ok = true;
+    for (let i = 1; i < r.length && ok; i++) if (r[i] !== r[i - 1] + 1) ok = false;
+    if (ok) { items.push({ label: 'Run of ' + len, pts: len }); break; }
+  }
+  return { items, total: items.reduce((t, it) => t + it.pts, 0) };
+}
+
+const canPlay = (hand, count) => hand.some(c => valOf(c) + count <= 31);
+
+/* Pegging as a small state machine. P = { left: [[...], [...]] cards still in
+   each hand, seq: cards in the current count, count, turn, last: who played
+   last, go: [bool, bool] who has said go this count, played: every card played
+   this hand }. pegNeeds says what has to happen next; the caller does it with
+   pegPlay, pegGo (also used for a silent pass), pegResetAward + pegClear, or
+   pegEndAward. */
+function pegStart(hands, pone) {
+  return { left: [hands[0].slice(), hands[1].slice()], seq: [], count: 0, turn: pone, last: null, go: [false, false], played: [], awarded: false };
+}
+
+function pegNeeds(P) {
+  if (!P.left[0].length && !P.left[1].length) return { kind: 'end' };
+  const p = P.turn, o = 1 - p;
+  if (canPlay(P.left[p], P.count)) return { kind: 'play', p };
+  if (canPlay(P.left[o], P.count)) return { kind: P.left[p].length && !P.go[p] ? 'go' : 'pass', p };
+  return { kind: 'reset', p };
+}
+
+function pegPlay(P, p, c) {
+  P.left[p] = P.left[p].filter(x => x !== c);
+  P.seq.push(c);
+  P.played.push(c);
+  P.count += valOf(c);
+  P.last = p;
+  P.turn = 1 - p;
+  return pegScore(P.seq);
+}
+
+function pegGo(P, p) { P.go[p] = true; P.turn = 1 - p; }
+
+// Neither player can add to the count: one for the go to whoever played last,
+// unless they hit 31 exactly (already scored as two).
+function pegResetAward(P) {
+  return P.count > 0 && P.count < 31 && P.last != null ? { p: P.last, pts: 1, label: 'Go' } : null;
+}
+function pegClear(P) {
+  P.seq = []; P.count = 0; P.go = [false, false]; P.awarded = false;
+  P.turn = 1 - P.last;   // the player who did not play last starts the next count
+}
+function pegEndAward(P) {
+  return P.count > 0 && P.count < 31 && P.last != null ? { p: P.last, pts: 1, label: 'Last card' } : null;
+}
+
+// ── The computer ──
+// Rough worth of two cards to whoever owns the crib.
+function cribGuess(a, b) {
+  let g = 0;
+  if (valOf(a) + valOf(b) === 15) g += 2;
+  if (rankOf(a) === rankOf(b)) g += 2;
+  if (rankOf(a) === 5) g += 1;
+  if (rankOf(b) === 5) g += 1;
+  const d = Math.abs(rankOf(a) - rankOf(b));
+  if (d === 1) g += 1; else if (d === 2) g += 0.5;
+  if (suitOf(a) === suitOf(b)) g += 0.2;
+  return g;
+}
+
+// Try all 15 ways to keep four of six, averaging each over every possible
+// starter, and add or subtract the crib's worth depending on whose it is.
+function cpuDiscard(hand6, isDealer) {
+  const rest = [];
+  for (let c = 0; c < 52; c++) if (!hand6.includes(c)) rest.push(c);
+  let best = null;
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+    const toss = [hand6[i], hand6[j]];
+    const keep = hand6.filter((_, k) => k !== i && k !== j);
+    let sum = 0;
+    for (const s of rest) sum += scoreHand(keep, s, false).total;
+    const ev = sum / rest.length + (isDealer ? 1 : -1) * cribGuess(toss[0], toss[1]);
+    if (!best || ev > best.ev) best = { keep, toss, ev };
+  }
+  return best;
+}
+
+// Take points now, less what the reply is likely to give away: the average
+// over cards the computer has not seen, weighted by how many the player holds.
+function cpuPeg(P, known) {
+  const mine = P.left[1].filter(c => valOf(c) + P.count <= 31);
+  const seen = new Set(known.concat(P.played, P.left[1]));
+  const unseen = [];
+  for (let c = 0; c < 52; c++) if (!seen.has(c)) unseen.push(c);
+  const oppLeft = P.left[0].length;
+  let best = null;
+  for (const c of mine) {
+    const seq = P.seq.concat(c);
+    const gain = pegScore(seq).total;
+    let risk = 0;
+    const after = P.count + valOf(c);
+    if (oppLeft && after < 31 && unseen.length) {
+      let tot = 0;
+      for (const x of unseen) if (after + valOf(x) <= 31) tot += pegScore(seq.concat(x)).total;
+      risk = tot * Math.min(1, oppLeft / unseen.length);
+    }
+    const score = gain - risk + valOf(c) * 0.01;   // ties: play high, keep low cards for a go
+    if (!best || score > best.score) best = { c, score };
+  }
+  return best ? best.c : null;
+}
+/* ENGINE:END ─────────────────────────────────────────────────────────────── */
+
 const WIN_SCORE = 121;
 const SKUNK = 91;
 const DBL_SKUNK = 61;
@@ -290,8 +761,8 @@ const STORE_KEY = 'cribbage_state';
 
 const DEFAULTS = {
   players: [
-    { name: 'Player 1', score: 0, color: 'var(--p0)' },
-    { name: 'Player 2', score: 0, color: 'var(--p1)' },
+    { score: 0, color: 'var(--p0)' },
+    { score: 0, color: 'var(--p1)' },
   ],
   active: 0,
   history: [],
@@ -299,7 +770,7 @@ const DEFAULTS = {
 };
 
 let state = loadState();
-let renameTarget = null;
+let tab = (() => { try { return localStorage.getItem('cribbage_tab') === 'play' ? 'play' : 'score'; } catch { return 'score'; } })();
 
 function loadState() {
   try {
@@ -325,33 +796,21 @@ function pushHistory() {
 // ── RENDER ───────────────────────────────────────────────────────────────
 function render() {
   const scoreRow = document.getElementById('score-row');
+  scoreRow.dataset.digits = Math.max(...state.players.map(p => String(p.score).length));
   scoreRow.innerHTML = state.players.map((p, i) => `
-    <div class="player-card${state.active === i ? ' active' : ''}" style="--card-color:${p.color}" onclick="setActive(${i})">
-      <div class="player-name-row">
-        <span class="player-dot"></span>
-        <span class="player-name">${escapeHtml(p.name)}</span>
-        <button class="btn-rename" onclick="event.stopPropagation(); openRenameModal(${i})" aria-label="Rename">✎</button>
-      </div>
+    <div class="player-card${state.active === i ? ' active' : ''}" style="--card-color:${p.color}" onclick="setActive(${i})" aria-label="Player ${i + 1}: ${p.score}">
+      <span class="player-num">${i + 1}</span>
       <div class="player-score">${p.score}</div>
       <div class="player-togo">${Math.max(0, WIN_SCORE - p.score)} to go</div>
     </div>
   `).join('');
 
   document.getElementById('btn-undo').disabled = state.history.length === 0;
-
-  const active = state.players[state.active];
-  document.getElementById('active-hint').innerHTML = state.winner
-    ? `🏆 <b>${escapeHtml(state.players[state.winner.index].name)}</b> won — start a new game`
-    : `Adding to <b>${escapeHtml(active.name)}</b> · tap a player to switch`;
-
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
+  if (tab === 'score') board.show(state.players.map(p => p.score), state.winner ? -1 : state.active);
 
   saveState();
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
 // ── ACTIONS ─────────────────────────────────────────────────────────────
@@ -416,37 +875,203 @@ document.getElementById('btn-clear').addEventListener('click', () => {
   updatePending();
 });
 
-// ── RENAME MODAL ───────────────────────────────────────────────────────────
-const renameModal = document.getElementById('rename-modal');
-const renameInput = document.getElementById('rename-input');
+// ── PEG BOARD ──────────────────────────────────────────────────────────────
+// Two lanes run clockwise around the viewport edge, starting at the bottom
+// centre: outer lane is player 1, inner lane player 2. Holes come in fives with
+// a wider gap between groups, like a real board, and the finish hole (121)
+// sits just short of the start. Each peg hops hole by hole when it scores.
+const board = (() => {
+  const svg = document.getElementById('board');
+  const NS = 'http://www.w3.org/2000/svg';
+  const BAND = [4, 29];            // inset of the band's outer and inner edge
+  const CORNER = 28;               // corner radius at the band's outer edge
+  const LANE_OFFSET = 5.5;         // each lane's distance from the band's centre line
+  const GROUP_GAP = 0.7;           // extra spacing between groups of five
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function openRenameModal(i) {
-  renameTarget = i;
-  renameInput.value = state.players[i].name;
-  renameModal.classList.add('open');
-  setTimeout(() => { renameInput.focus(); renameInput.select(); }, 50);
-}
-function closeRenameModal() { renameModal.classList.remove('open'); renameTarget = null; }
-function submitRename() {
-  const v = renameInput.value.trim();
-  if (v && renameTarget !== null) state.players[renameTarget].name = v.slice(0, 16);
-  closeRenameModal();
-  render();
-}
-renameInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitRename(); });
-renameModal.addEventListener('click', e => { if (e.target === renameModal) closeRenameModal(); });
+  // Position of every hole 0..121 in abstract "units" along the loop.
+  const units = [0];
+  for (let h = 1; h <= WIN_SCORE; h++) {
+    const groupStart = h === 1 || (h - 1) % 5 === 0;
+    units.push(units[h - 1] + 1 + (groupStart ? GROUP_GAP : 0));
+  }
+  const TOTAL = units[WIN_SCORE] + 3;   // gap between finish and start
+
+  let centre = null, w = 0, h = 0;
+  const pegs = [];                      // { el, shadow, u (current unit) }
+  const shown = [0, 0];                 // score each peg currently shows
+  const anims = [null, null];
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  }
+
+  // Clockwise rounded rect, starting and ending at the bottom centre.
+  function loopPath(inset) {
+    const r = Math.max(2, CORNER - (inset - BAND[0]));
+    const L = inset, T = inset, R = w - inset, B = h - inset, cx = w / 2;
+    return `M${cx},${B} H${L + r} A${r},${r} 0 0 1 ${L},${B - r} V${T + r} A${r},${r} 0 0 1 ${L + r},${T}` +
+           ` H${R - r} A${r},${r} 0 0 1 ${R},${T + r} V${B - r} A${r},${r} 0 0 1 ${R - r},${B} Z`;
+  }
+
+  // Both lanes are laid off one centre line, so their holes pair up across
+  // the band instead of drifting apart around the corners.
+  function pointAt(lane, u) {
+    const len = centre.getTotalLength();
+    const l = ((u / TOTAL) * len) % len;
+    const a = centre.getPointAtLength((l - 0.5 + len) % len);
+    const b = centre.getPointAtLength((l + 0.5) % len);
+    const p = centre.getPointAtLength(l);
+    const tx = b.x - a.x, ty = b.y - a.y, d = Math.hypot(tx, ty) || 1;
+    const off = (lane === 0 ? -1 : 1) * LANE_OFFSET;   // outer lane is player 1
+    return { x: p.x - ty / d * off, y: p.y + tx / d * off };
+  }
+
+  function build() {
+    const rect = svg.getBoundingClientRect();
+    w = rect.width; h = rect.height;
+    if (!w || !h) return;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = '';
+    pegs.length = 0;
+
+    const bandMid = (BAND[0] + BAND[1]) / 2;
+    el('path', { d: loopPath(bandMid), class: 'board-band', 'stroke-width': BAND[1] - BAND[0] });
+    el('path', { d: loopPath(BAND[0]), class: 'board-edge' });
+    el('path', { d: loopPath(BAND[1]), class: 'board-edge' });
+
+    centre = el('path', { d: loopPath(bandMid), fill: 'none', stroke: 'none' });
+
+    [0, 1].forEach(lane => {
+      for (let i = 0; i <= WIN_SCORE; i++) {
+        const pt = pointAt(lane, units[i]);
+        if (i === 0 || i === WIN_SCORE) {
+          el('circle', { cx: pt.x, cy: pt.y, r: 3.6, class: 'board-hole--end' });
+        } else {
+          el('circle', { cx: pt.x, cy: pt.y, r: 1.9, class: 'board-hole' });
+        }
+      }
+    });
+
+    // Skunk lines: across the band, in the gap after hole 60 and hole 90.
+    [DBL_SKUNK - 1, SKUNK - 1].forEach(hole => {
+      const u = (units[hole] + units[hole + 1]) / 2;
+      const a = pointAt(0, u), b = pointAt(1, u);
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const ext = 5;
+      el('line', {
+        x1: a.x - dx / d * ext, y1: a.y - dy / d * ext,
+        x2: b.x + dx / d * ext, y2: b.y + dy / d * ext,
+        class: 'board-mark',
+      });
+    });
+
+    [0, 1].forEach(i => {
+      const g = el('g', { class: `peg peg--${i}` });
+      const shadow = el('circle', { r: 6, class: 'peg-shadow' }, g);
+      const halo = el('circle', { r: 9.5, class: 'peg-halo' }, g);
+      const body = el('circle', { r: 6, class: 'peg-body' }, g);
+      pegs.push({ g, shadow, halo, body, u: units[shown[i]] });
+      place(i, units[shown[i]], 0);
+    });
+    setActive(active);
+  }
+
+  // lift: 0 = seated in the hole, 1 = mid-hop
+  function place(i, u, lift) {
+    const pg = pegs[i]; if (!pg) return;
+    pg.u = u;
+    const pt = pointAt(i, u);
+    const off = 1 + lift * 3;
+    pg.shadow.setAttribute('cx', pt.x + off * 0.6);
+    pg.shadow.setAttribute('cy', pt.y + off);
+    pg.shadow.style.opacity = 0.9 - lift * 0.5;
+    const ry = pt.y - lift * 2.5;
+    [pg.halo, pg.body].forEach(c => { c.setAttribute('cx', pt.x); c.setAttribute('cy', ry); });
+    pg.body.setAttribute('r', 6 + lift * 1.2);
+  }
+
+  function animateTo(i, score) {
+    score = Math.max(0, Math.min(WIN_SCORE, score));
+    if (score === shown[i] && !anims[i]) return;
+    if (anims[i]) cancelAnimationFrame(anims[i]);
+    const from = shown[i];
+    shown[i] = score;
+    if (!pegs[i]) return;
+
+    const startU = pegs[i].u, endU = units[score];
+    const steps = Math.abs(score - from);
+    if (reduceMotion || steps === 0) { place(i, endU, 0); anims[i] = null; return; }
+
+    // Short moves hop hole by hole; long ones (undo, new game) slide.
+    const hop = steps <= 30;
+    const stepMs = hop ? Math.max(45, Math.min(110, 700 / steps)) : 0;
+    const dur = hop ? stepMs * steps : 600;
+    const t0 = performance.now();
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const tick = now => {
+      const t = Math.max(0, Math.min(1, (now - t0) / dur));   // a frame can be stamped before t0
+      if (hop) {
+        const dir = score > from ? 1 : -1;
+        const k = Math.min(steps - 1, Math.floor(t * steps));
+        const local = t >= 1 ? 1 : (t * steps - k);
+        const a = units[from + dir * k], b = units[from + dir * (k + 1)];
+        place(i, a + (b - a) * ease(local), Math.sin(Math.PI * local));
+      } else {
+        place(i, startU + (endU - startU) * ease(t), Math.sin(Math.PI * t) * 0.6);
+      }
+      if (t < 1) anims[i] = requestAnimationFrame(tick);
+      else { place(i, endU, 0); anims[i] = null; }
+    };
+    anims[i] = requestAnimationFrame(tick);
+  }
+
+  let active = -1;   // whose peg wears the halo; -1 for nobody
+  function setActive(a) {
+    active = a;
+    pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a));
+  }
+
+  // The board serves both tabs, so the caller passes the scores to show.
+  function show(scores, a) {
+    scores.forEach((sc, i) => animateTo(i, sc));
+    setActive(a);
+  }
+
+  function init(scores, a) {
+    scores.forEach((sc, i) => { shown[i] = Math.max(0, Math.min(WIN_SCORE, sc)); });
+    active = a;
+    build();
+  }
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(rebuild, 80);
+  });
+
+  function rebuild() {
+    [0, 1].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
+    build();
+  }
+
+  return { init, show, rebuild };
+})();
 
 // ── WIN MODAL ───────────────────────────────────────────────────────────────
 const winModal = document.getElementById('win-modal');
 function openWinModal() {
   if (!state.winner) return;
-  const winnerName = state.players[state.winner.index].name;
   const loserScore = state.winner.loserScore;
   let emoji = '🏆', sub = 'Reached 121 first.';
   if (loserScore < DBL_SKUNK) { emoji = '💀'; sub = `Double skunk — opponent stuck at ${loserScore}.`; }
   else if (loserScore < SKUNK) { emoji = '🦨'; sub = `Skunk — opponent stuck at ${loserScore}.`; }
   document.getElementById('win-emoji').textContent = emoji;
-  document.getElementById('win-title').textContent = `${winnerName} wins!`;
+  document.getElementById('win-title').textContent = `Player ${state.winner.index + 1} wins!`;
   document.getElementById('win-sub').textContent = sub;
   winModal.classList.add('open');
 }
@@ -458,14 +1083,797 @@ function newGame() {
   if (state.players.some(p => p.score > 0)) {
     if (!confirm('Start a new game? Current scores will be reset.')) return;
   }
-  const names = state.players.map(p => p.name);
   state = structuredClone(DEFAULTS);
-  state.players[0].name = names[0];
-  state.players[1].name = names[1];
   pending = 0;
   closeWinModal();
   render();
 }
+
+// ── PLAY (against the computer) ─────────────────────────────────────────────
+// A game to 121 against the computer, on the same peg board: your pegs in the
+// outer lane, the computer's in the inner. The rules and the computer's choices
+// are the ENGINE block above; this part runs the hand and draws it. The game
+// is saved after every step, so closing the app mid-hand loses nothing, and
+// `drive` picks pegging up again from whatever state it finds.
+const PLAY_KEY = 'cribbage_play', RECORD_KEY = 'cribbage_record';
+const store = {
+  getRaw(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  get(k) { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : null; } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function freshPlay() {
+  return {
+    v: 1, phase: 'idle', scores: [0, 0], dealer: Math.random() < 0.5 ? 0 : 1,
+    hands: [[], []], cpu6: [], crib: [], starter: null, deck: [], sel: [],
+    peg: null, count: null, msg: '', winner: null, loserScore: 0,
+  };
+}
+let play = (p => p && p.v === 1 ? p : freshPlay())(store.get(PLAY_KEY));
+let record = store.get(RECORD_KEY) || { w: 0, l: 0 };
+let playTimer = null;
+
+const bySort = (a, b) => rankOf(a) - rankOf(b) || suitOf(a) - suitOf(b);
+const whoName = p => p === 0 ? 'you' : 'the computer';
+const ptsText = sc => sc.items.map(i => `${i.label.toLowerCase()} for ${i.pts}`).join(', ');
+const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+function later(fn, ms) {
+  clearTimeout(playTimer);
+  playTimer = setTimeout(() => { playTimer = null; fn(); }, ms);
+}
+function commit() { store.set(PLAY_KEY, play); renderPlay(); }
+
+function award(p, pts) {
+  if (!pts || play.phase === 'over') return;
+  play.scores[p] = Math.min(WIN_SCORE, play.scores[p] + pts);
+  if (play.scores[p] < WIN_SCORE) return;
+  play.phase = 'over';
+  play.winner = p;
+  play.loserScore = play.scores[1 - p];
+  if (p === 0) record.w++; else record.l++;
+  store.set(RECORD_KEY, record);
+  clearTimeout(playTimer); playTimer = null;
+}
+
+function dealHand() {
+  const d = newDeck();
+  play.hands = [d.slice(0, 6).sort(bySort), d.slice(6, 12)];
+  play.deck = d.slice(12);
+  play.cpu6 = play.hands[1].slice();
+  const pick = cpuDiscard(play.hands[1], play.dealer === 1);
+  play.hands[1] = pick.keep.sort(bySort);
+  play.crib = pick.toss.slice();
+  play.starter = null; play.sel = []; play.peg = null; play.count = null;
+  play.phase = 'discard';
+  play.msg = `${play.dealer === 0 ? 'Your' : "The computer's"} crib. Pick two cards to put in it.`;
+}
+
+function playNew() {
+  const midGame = ['discard', 'peg', 'pegged', 'count'].includes(play.phase);
+  if (midGame && !confirm('Start a new game against the computer? This one will be lost.')) return;
+  clearTimeout(playTimer); playTimer = null;
+  play = freshPlay();
+  dealHand();
+  commit();
+}
+
+function playDiscard() {
+  if (play.phase !== 'discard' || play.sel.length !== 2) return;
+  play.hands[0] = play.hands[0].filter(c => !play.sel.includes(c));
+  play.crib.push(...play.sel);
+  play.sel = [];
+  play.starter = play.deck[0];
+  play.msg = `Cut: <b>${cardName(play.starter)}</b>.`;
+  if (rankOf(play.starter) === 11) {
+    award(play.dealer, 2);
+    play.msg += ` His heels, 2 for ${whoName(play.dealer)}.`;
+  }
+  if (play.phase === 'over') return commit();
+  play.peg = pegStart(play.hands, 1 - play.dealer);
+  play.phase = 'peg';
+  commit();
+  later(drive, 900);
+}
+
+// One step of pegging; it calls itself (directly or after a pause) until it
+// needs you, or the hand's cards are all played.
+function drive() {
+  if (mode !== 'cpu' || play.phase !== 'peg' || playTimer) return;
+  const P = play.peg, need = pegNeeds(P);
+  if (need.kind === 'end') {
+    const a = pegEndAward(P);
+    if (a) { award(a.p, 1); play.msg += ` Last card, 1 for ${whoName(a.p)}.`; }
+    if (play.phase === 'peg') play.phase = 'pegged';
+    return commit();
+  }
+  if (need.kind === 'play') {
+    commit();
+    if (need.p === 1) later(cpuTurn, 850);
+    return;                                   // your turn: wait for a tap
+  }
+  if (need.kind === 'go') {
+    if (need.p === 0) return commit();        // you can't play: the button says Go
+    pegGo(P, 1);
+    play.msg = 'The computer says go.';
+    commit();
+    return later(drive, 750);
+  }
+  if (need.kind === 'pass') { pegGo(P, need.p); return drive(); }
+  // Nobody can add to the count: score the go, show the pile a moment, clear it.
+  if (!P.awarded) {
+    P.awarded = true;
+    const a = pegResetAward(P);
+    if (a) { award(a.p, 1); play.msg = `Go, 1 for ${whoName(a.p)}.`; }
+  }
+  commit();
+  if (play.phase === 'peg') later(() => { pegClear(P); commit(); drive(); }, 1200);
+}
+
+function cpuTurn() {
+  if (play.phase !== 'peg') return;
+  const P = play.peg;
+  const c = cpuPeg(P, play.cpu6.concat(play.starter));
+  if (c == null) return drive();
+  const sc = pegPlay(P, 1, c);
+  play.msg = `The computer plays <b>${cardName(c)}</b>` + (sc.total ? `: ${ptsText(sc)}.` : '.');
+  award(1, sc.total);
+  commit();
+  drive();
+}
+
+function tapCard(c) {
+  if (mode === 'online') return onlineTap(c);
+  if (play.phase === 'discard') {
+    const i = play.sel.indexOf(c);
+    if (i >= 0) play.sel.splice(i, 1);
+    else { play.sel.push(c); if (play.sel.length > 2) play.sel.shift(); }
+    return commit();
+  }
+  if (play.phase !== 'peg' || playTimer) return;
+  const P = play.peg, need = pegNeeds(P);
+  if (need.kind !== 'play' || need.p !== 0 || valOf(c) + P.count > 31 || !P.left[0].includes(c)) return;
+  const sc = pegPlay(P, 0, c);
+  play.msg = `You play <b>${cardName(c)}</b>` + (sc.total ? `: ${ptsText(sc)}.` : '.');
+  award(0, sc.total);
+  commit();
+  drive();
+}
+
+function countStep() {
+  const step = play.count ? play.count.step + 1 : 0;
+  if (step > 2) {                               // all counted: next deal
+    play.dealer = 1 - play.dealer;
+    dealHand();
+    return commit();
+  }
+  const pone = 1 - play.dealer;
+  const p = step === 0 ? pone : play.dealer;    // the pone counts first
+  const cards = step === 2 ? play.crib : play.hands[p];
+  const sc = scoreHand(cards, play.starter, step === 2);
+  play.phase = 'count';
+  play.count = { step, p, cards: cards.slice().sort(bySort), items: sc.items, total: sc.total };
+  play.msg = '';
+  award(p, sc.total);
+  commit();
+}
+
+function playAction() {
+  if (mode === 'online') return onlineAction();
+  const ph = play.phase;
+  if (ph === 'idle' || ph === 'over') return playNew();
+  if (ph === 'discard') return playDiscard();
+  if (ph === 'pegged' || ph === 'count') return countStep();
+  if (ph === 'peg' && !playTimer) {
+    const need = pegNeeds(play.peg);
+    if (need.kind === 'go' && need.p === 0) {
+      pegGo(play.peg, 0);
+      play.msg = 'You say go.';
+      commit();
+      drive();
+    }
+  }
+}
+
+// ── Drawing ──
+// Both games, against the computer and online, are drawn by paint() from a
+// plain description of the screen (cpuModel / onlineModel), seen from your
+// side: index 0 is always you, 1 the computer or your opponent.
+const faceHTML = (c, cls = '') =>
+  `<span class="card${suitOf(c) === 1 || suitOf(c) === 2 ? ' red' : ''}${cls}"><span class="cr">${RANKS[c % 13]}</span><span class="cs">${SUITS[suitOf(c)]}︎</span></span>`;
+const backHTML = () => '<span class="card back"></span>';
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+// The table in the middle: crib, cut and the pegging pile with its count.
+// crib/cut are 'slot' (empty place), 'back' (face down) or a card.
+function tableHTML(t) {
+  const crib = t.crib === 'slot' ? '<span class="slot"></span>' : backHTML();
+  const cut = t.cut === 'slot' ? '<span class="slot"></span>' : t.cut === 'back' ? backHTML() : faceHTML(t.cut);
+  const dot = t.cribOwner == null ? '' : `<span class="dot" style="--c:var(--p${t.cribOwner})" title="${esc(t.cribTitle)}"></span>`;
+  return `
+      <div class="stack">${crib}<span class="crib-lbl">${dot}Crib</span></div>
+      <div class="stack">${cut}<span>${t.cut === 'slot' || t.cut === 'back' ? 'Deck' : 'Cut'}</span></div>
+      <div class="stack stack-count"><div class="pile${t.pileDim ? ' dim' : ''}">${t.pile.map(c => faceHTML(c)).join('') || '<span class="slot" style="width:var(--tw)"></span>'}</div>
+        <span>Count <b>${t.count}</b></span></div>`;
+}
+function countHTML(k, starter) {
+  return `
+      <div class="cp-title">${esc(k.title)}<b>${k.total}</b></div>
+      <div class="cp-cards">${k.cards.map(c => faceHTML(c)).join('')}${faceHTML(starter, ' starter')}</div>
+      <div class="cp-items">${k.items.length ? k.items.map(i => `${i.label} <b>${i.pts}</b>`).join(' &middot; ') : 'No points'}</div>`;
+}
+
+// Only touch the DOM where something changed, so typing in the lobby's boxes
+// is not interrupted by a redraw.
+function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+
+function paint(M) {
+  const strip = document.getElementById('pl-strip');
+  strip.dataset.digits = Math.max(...M.scores.map(n => String(n).length));
+  setHTML(strip, [0, 1].map(i => `
+    <div class="chip${M.turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
+      <span class="who"><span class="dot"></span><span class="nm">${esc(M.names[i])}</span></span>
+      <b>${M.scores[i]}</b>
+    </div>`).join(''));
+
+  const opp = document.getElementById('pl-cpu'), hand = document.getElementById('pl-hand');
+  opp.hidden = hand.hidden = M.hideHands;
+  opp.setAttribute('aria-label', M.names[1] + '’s cards');
+  setHTML(opp, M.opp.map(c => c == null ? backHTML() : faceHTML(c)).join(''));
+
+  const table = document.getElementById('pl-table');
+  table.className = M.table.cls;
+  setHTML(table, M.table.html);
+
+  setHTML(document.getElementById('pl-msg'), M.msg);
+
+  setHTML(hand, M.hand.map(h =>
+    faceHTML(h.c, (h.sel ? ' sel' : '') + (h.dim ? ' dim' : ''))
+      .replace('<span class="card', `<button type="button" aria-label="${cardName(h.c)}"${h.tap ? '' : ' disabled'} onclick="tapCard(${h.c})" class="card`)
+      .replace(/<\/span>$/, '</button>')).join(''));
+
+  const act = document.getElementById('pl-act');
+  act.hidden = !M.act;
+  if (M.act) { act.textContent = M.act.label; act.disabled = !M.act.enabled; }
+
+  setHTML(document.getElementById('pl-foot'), M.foot);
+
+  if (tab === 'play') board.show(M.scores, M.turn);
+}
+
+function renderPlay() { paint(mode === 'online' ? onlineModel() : cpuModel()); }
+
+function cpuModel() {
+  const ph = play.phase, P = play.peg;
+  const turn = ph === 'peg' && P ? P.turn : -1;
+  const need = ph === 'peg' && P ? pegNeeds(P) : null;
+  const M = { names: ['You', 'Computer'], scores: play.scores, turn };
+
+  // While hands are counted the panel shows the hand in question, so both
+  // hand rows step aside for it.
+  const counting = !!play.count && (ph === 'count' || ph === 'over');
+  M.hideHands = counting;
+
+  // The computer's cards stay face down until pegging is over.
+  const revealed = ph === 'pegged';
+  const cpuCards = ph === 'idle' ? [] : revealed ? play.hands[1] : (P ? P.left[1] : play.hands[1]);
+  M.opp = cpuCards.map(c => revealed ? c : null);
+
+  if (counting) {
+    const k = play.count;
+    const title = k.step === 2 ? (k.p === 0 ? 'Your crib' : "The computer's crib") : (k.p === 0 ? 'Your hand' : "The computer's hand");
+    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, play.starter) };
+  } else {
+    M.table = { cls: 'table', html: tableHTML({
+      crib: ph === 'idle' ? 'slot' : 'back',
+      cribOwner: ph === 'idle' ? null : play.dealer,
+      cribTitle: play.dealer === 0 ? 'Your crib' : 'The computer’s crib',
+      cut: play.starter != null ? play.starter : (ph === 'idle' ? 'slot' : 'back'),
+      pile: P && (ph === 'peg' || ph === 'over') ? P.seq : [],
+      count: P && ph !== 'pegged' ? P.count : 0,
+    }) };
+  }
+
+  let msg = play.msg;
+  if (ph === 'idle') msg = 'Play a game to 121 against the computer.';
+  else if (ph === 'over') {
+    const skunk = play.loserScore < DBL_SKUNK ? ' Double skunk!' : play.loserScore < SKUNK ? ' Skunk!' : '';
+    msg = `${play.winner === 0 ? '<b>You win</b>' : '<b>The computer wins</b>'} ${play.scores[play.winner]} to ${play.loserScore}.${skunk}`;
+  } else if (need && need.p === 0 && need.kind === 'play' && !playTimer && !play.msg) msg = 'Your play.';
+  M.msg = msg;
+
+  // Your cards: all six to choose from, then what is left while pegging.
+  const yours = ph === 'idle' ? [] : (ph === 'peg' || (ph === 'over' && !play.count)) && P ? P.left[0] : play.hands[0];
+  const yourPlay = need && need.kind === 'play' && need.p === 0 && !playTimer;
+  M.hand = yours.map(c => {
+    const dim = ph === 'peg' && (!yourPlay || valOf(c) + P.count > 31);
+    return { c, dim, sel: ph === 'discard' && play.sel.includes(c), tap: ph === 'discard' || (ph === 'peg' && !dim) };
+  });
+
+  let label = '', enabled = true;
+  if (ph === 'idle') label = 'Deal';
+  else if (ph === 'over') label = 'New game';
+  else if (ph === 'discard') {
+    const left = 2 - play.sel.length;
+    enabled = left === 0;
+    label = enabled ? (play.dealer === 0 ? 'Put in your crib' : "Put in the computer's crib") : `Pick ${left} card${left > 1 ? 's' : ''}`;
+  } else if (ph === 'peg') {
+    if (need.kind === 'go' && need.p === 0 && !playTimer) label = 'Go';
+    else { enabled = false; label = yourPlay ? 'Tap a card to play' : 'Computer’s turn'; }
+    if (playTimer && need.kind !== 'play') { enabled = false; label = 'Pegging…'; }
+  } else if (ph === 'pegged') label = 'Count the hands';
+  else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
+  M.act = { label, enabled };
+
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>${fsBtnHTML()}</span>`
+    + `<span>${record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : ''}</span>`;
+  return M;
+}
+
+// ── ONLINE (against a friend) ───────────────────────────────────────────────
+// The server (cr_* in api.php) runs online games: it deals, checks every move
+// and only ever sends this device its own cards, so there is nothing to cheat
+// with here. This part draws what it sends and posts your moves. A game is
+// one six-character code; the seat is a token kept in localStorage, so the
+// game survives closing the app but not moving to another device. While it
+// is the other player's move the page polls every two seconds (slower when it
+// is yours, or when nothing has happened for a while, and not at all while
+// the page is hidden). Playing the computer works offline; this does not.
+const ONLINE_KEY = 'cribbage_online', MODE_KEY = 'cribbage_mode', NAME_KEY = 'cribbage_name';
+const CR_API = '/api.php';
+let net = (n => n && n.code && n.token ? n : null)(store.get(ONLINE_KEY));   // { code, token, view }
+let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'online' ? 'online' : 'cpu'; } catch { return 'cpu'; } })();
+let ov = net ? net.view || null : null;         // the last state the server sent
+let oSel = [], oStep = { key: '', step: -1 }, oBusy = false, oNote = '', oFails = 0, oChanged = Date.now();
+let pollTimer = null;
+let lb = { name: (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })(), code: '' };
+
+// Which game the play view shows; setTab('cpu' | 'online') calls this.
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  try { localStorage.setItem(MODE_KEY, m); } catch {}
+  oNote = '';
+  clearTimeout(playTimer); playTimer = null;   // the computer's game pauses; drive() resumes it
+  clearTimeout(pollTimer); pollTimer = null;
+}
+
+function saveNet() { if (net) net.view = ov; store.set(ONLINE_KEY, net); if (!net) try { localStorage.removeItem(ONLINE_KEY); } catch {} }
+
+async function crCall(action, body, get) {
+  const res = await fetch(`${CR_API}?action=${action}`, {
+    method: get ? 'GET' : 'POST', cache: 'no-store',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, net ? { 'X-CR-Token': net.token } : {}),
+    body: get ? undefined : JSON.stringify(body || {}),
+  });
+  let j = null;
+  try { j = await res.json(); } catch {}
+  if (!res.ok || !j) {
+    const e = new Error((j && j.error) || 'The server did not answer. Try again.');
+    e.status = res.status; e.state = j && j.state;
+    throw e;
+  }
+  return j;
+}
+
+function applyView(v) {
+  if (!v || !v.code) return;
+  if (!ov || v.hand !== ov.hand || v.game !== ov.game) oSel = [];
+  if (!ov || v.v !== ov.v) { oChanged = Date.now(); oNote = ''; }
+  ov = v;
+  saveNet();
+}
+
+// Is the game waiting on the other player (so worth polling quickly)?
+function oppToMove() {
+  if (!ov) return false;
+  const me = ov.me;
+  if (ov.left && ov.left[1 - me]) return false;
+  if (ov.phase === 'waiting') return true;
+  if (ov.phase === 'discard') return ov.tossed[me];
+  if (ov.phase === 'peg') return ov.need && ov.need.p !== me;
+  return ov.ready && ov.ready[me];
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer); pollTimer = null;
+  if (mode !== 'online' || !net || tab !== 'play' || document.hidden) return;
+  if (ov && ov.left && ov.left[1 - ov.me]) return;
+  const idle = Date.now() - oChanged;
+  let ms = oppToMove() ? 2000 : 8000;
+  if (idle > 5 * 60e3) ms = Math.max(ms, 10000);
+  if (idle > 30 * 60e3) ms = 30000;
+  if (oFails) ms = Math.min(30000, 2000 * 2 ** oFails);
+  pollTimer = setTimeout(poll, ms);
+}
+
+async function poll() {
+  clearTimeout(pollTimer); pollTimer = null;
+  if (mode !== 'online' || !net || tab !== 'play' || document.hidden) return;
+  const code = net.code;
+  try {
+    const r = await crCall(`cr_state&code=${encodeURIComponent(code)}&v=${ov ? ov.v : -1}`, null, true);
+    if (!net || net.code !== code) return;
+    if (oFails) { oFails = 0; oNote = ''; }
+    if (!r.same) applyView(r);
+  } catch (e) {
+    if (!net || net.code !== code) return;
+    if (e.status === 401 || e.status === 404) { oNote = e.message; oFails = 0; renderPlay(); return; }
+    oFails++;
+    oNote = 'Can’t reach the server. Trying again…';
+  }
+  renderPlay();
+  schedulePoll();
+}
+
+async function oMove(body) {
+  if (!net || oBusy) return;
+  oBusy = true; oNote = ''; renderPlay();
+  try { applyView(await crCall('cr_move', Object.assign({ code: net.code }, body))); }
+  catch (e) {
+    if (e.state) applyView(e.state);
+    oNote = e.message;
+  }
+  oBusy = false;
+  renderPlay();
+  schedulePoll();
+}
+
+async function onlineStart(joinCode) {
+  if (oBusy) return;
+  const name = lb.name.trim();
+  try { localStorage.setItem(NAME_KEY, name); } catch {}
+  const code = (joinCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (joinCode !== undefined && code.length !== 6) { oNote = 'A game code is six letters and numbers.'; return renderPlay(); }
+  oBusy = true; oNote = ''; renderPlay();
+  try {
+    const r = await crCall(joinCode !== undefined ? 'cr_join' : 'cr_new', { name, code });
+    net = { code: r.state.code, token: r.token };
+    ov = null; oStep = { key: '', step: -1 };
+    applyView(r.state);
+    // Turned notifications on in an earlier game: carry on in this one.
+    if (pushOK() && Notification.permission === 'granted' && store.getRaw(PUSH_KEY) === '1') pushSubscribe().then(renderPlay, () => {});
+    lb.code = ''; lb.fromLink = false;
+  } catch (e) { oNote = e.message; }
+  oBusy = false;
+  renderPlay();
+  schedulePoll();
+}
+
+function onlineLeave() {
+  if (!net) return;
+  const live = ov && ov.phase !== 'waiting' && ov.phase !== 'over' && !(ov.left && ov.left[1 - ov.me]);
+  if (live && !confirm(`Leave this game? ${oppName()} will see that you left.`)) return;
+  if (!(ov && ov.left && ov.left[1 - ov.me])) crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
+  net = null; ov = null; oSel = []; oNote = '';
+  saveNet();
+  clearTimeout(pollTimer);
+  renderPlay();
+}
+
+async function onlineShare() {
+  if (!net) return;
+  const url = `${location.origin}/cribbage.html?join=${net.code}`;
+  const text = `Play cribbage with me: ${url} (or enter code ${net.code} in the Cribbage app's multiplayer tab).`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with me. Code ${net.code}.`, url }); return; }
+    await navigator.clipboard.writeText(text);
+    oNote = 'Link copied. Send it to your friend.';
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    oNote = `Send your friend this code: ${net.code}`;
+  }
+  renderPlay();
+}
+
+const oppName = () => (ov && ov.names[1 - ov.me]) || 'Opponent';
+
+function onlineTap(c) {
+  if (!ov || oBusy) return;
+  const me = ov.me;
+  if (ov.phase === 'discard' && !ov.tossed[me]) {
+    const i = oSel.indexOf(c);
+    if (i >= 0) oSel.splice(i, 1);
+    else { oSel.push(c); if (oSel.length > 2) oSel.shift(); }
+    return renderPlay();
+  }
+  if (ov.phase === 'peg' && ov.need && ov.need.kind === 'play' && ov.need.p === me && valOf(c) + ov.peg.count <= 31) oMove({ move: 'play', card: c });
+}
+
+function onlineAction() {
+  if (!net) return lb.fromLink ? onlineStart(lb.code) : onlineStart();
+  if (!ov || oBusy) return;
+  const me = ov.me;
+  if (ov.left && ov.left[1 - me]) return onlineLeave();
+  if (ov.phase === 'discard' && !ov.tossed[me] && oSel.length === 2) return oMove({ move: 'discard', cards: oSel.slice() });
+  if (ov.phase === 'peg' && ov.need && ov.need.kind === 'go' && ov.need.p === me) return oMove({ move: 'go' });
+  if (ov.phase === 'count' || ov.phase === 'over') {
+    const last = ov.counts.length - 1;
+    if (oStep.step < last) { oStep.step++; return renderPlay(); }
+    if (!ov.ready[me]) oMove({ move: 'ready' });
+  }
+}
+
+// ── Turn notifications ──
+// The bell in the online footer subscribes this browser to web push for the
+// seat (cr_push). The server then sends a notification when the other
+// player's move leaves something for you to do; sw.js shows it, unless this
+// page is open on screen. Turning it on once is remembered
+// (cribbage_push), so later games subscribe by themselves.
+const PUSH_KEY = 'cribbage_push';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => !!(net && net.push) && Notification.permission === 'granted';
+let pushKey = null;
+
+function bellHTML() {
+  if (!pushOK() || !net) return '';
+  const on = pushOn(), t = on ? 'Turn notifications are on' : 'Notify me when it’s my turn';
+  return `<button type="button" class="btn-bell${on ? ' on' : ''}" onclick="togglePush()" title="${t}" aria-label="${t}" aria-pressed="${on}">`
+    + '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M8 1.8a3.9 3.9 0 0 0-3.9 3.9v2.6L2.7 11.2h10.6l-1.4-2.9V5.7A3.9 3.9 0 0 0 8 1.8z"/><path d="M6.4 13.3a1.7 1.7 0 0 0 3.2 0"/></svg></button>';
+}
+
+async function pushSubscribe() {
+  if (!net) return;
+  if (!pushKey) pushKey = (await crCall('cr_push_key', null, true)).key;
+  const b64 = pushKey.replace(/-/g, '+').replace(/_/g, '/');
+  const appKey = Uint8Array.from(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)), ch => ch.charCodeAt(0));
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (sub && !(had && had.length === appKey.length && had.every((x, i) => x === appKey[i]))) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+  await crCall('cr_push', { code: net.code, sub: sub.toJSON() });
+  net.push = true;
+  saveNet();
+}
+
+async function togglePush() {
+  if (!net || !pushOK()) return;
+  if (pushOn()) {
+    net.push = false; saveNet();
+    try { localStorage.setItem(PUSH_KEY, '0'); } catch {}
+    oNote = 'Turn notifications are off.';
+    renderPlay();
+    crCall('cr_push', { code: net.code, off: true }).catch(() => {});
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    oNote = 'Notifications are blocked for this site. Allow them in your browser’s site settings, then tap the bell again.';
+    return renderPlay();
+  }
+  if (await Notification.requestPermission() !== 'granted') { oNote = 'Notifications were not allowed.'; return renderPlay(); }
+  try {
+    await pushSubscribe();
+    try { localStorage.setItem(PUSH_KEY, '1'); } catch {}
+    oNote = 'You’ll get a notification when it’s your turn.';
+  } catch (e) {
+    oNote = 'Couldn’t turn on notifications: ' + (e.message || 'unknown error') + '.';
+  }
+  renderPlay();
+}
+
+// Each event of the last move, in words, from your side.
+function eventsText(v) {
+  const me = v.me, opp = esc(oppName());
+  const who = p => p === me ? 'you' : opp;
+  const does = (p, verb) => p === me ? `You ${verb}` : `${opp} ${verb}s`;
+  const hasCut = v.events.some(e => e.e === 'cut');
+  return v.events.map(e => {
+    if (e.e === 'toss') return e.p !== me && !hasCut ? `${opp} has put two in the crib.` : '';
+    if (e.e === 'cut') return `Cut: <b>${cardName(e.c)}</b>.`;
+    if (e.e === 'heels') return `His heels, 2 for ${who(e.p)}.`;
+    if (e.e === 'play') return does(e.p, 'play') + ` <b>${cardName(e.c)}</b>` + (e.items.length ? `: ${ptsText(e)}.` : '.');
+    if (e.e === 'go') return does(e.p, 'say') + ' go.';
+    if (e.e === 'gopt') return `Go, 1 for ${who(e.p)}.`;
+    if (e.e === 'last') return `Last card, 1 for ${who(e.p)}.`;
+    return '';
+  }).filter(Boolean).join(' ');
+}
+
+function onlineModel() {
+  const M = { names: ['You', 'Opponent'], scores: [0, 0], turn: -1, hideHands: true, opp: [], hand: [] };
+
+  // No game yet: start one or join one.
+  if (!net) {
+    M.table = { cls: 'lobby', html: `
+      <label class="lb-field"><span>Your name</span><input id="lb-name" maxlength="16" autocomplete="nickname" placeholder="Optional" value="${esc(lb.name)}" oninput="lb.name = this.value"></label>
+      <div class="lb-or">or join a friend’s game</div>
+      <div class="lb-join"><input id="lb-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
+    M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
+      : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
+    M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
+    M.foot = `<span class="ft-btns">${fsBtnHTML()}</span><span></span>`;
+    return M;
+  }
+  if (!ov) {
+    M.table = { cls: 'lobby', html: '' };
+    M.msg = esc(oNote) || 'Loading the game…';
+    M.act = null;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
+    return M;
+  }
+
+  const v = ov, me = v.me, op = 1 - me, ph = v.phase, opp = oppName();
+  const L = p => p === me ? 0 : 1;                 // a seat, from your side
+  M.names = ['You', opp];
+  M.scores = [v.scores[me], v.scores[op]];
+  const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span>${wins}</span>`;
+
+  if (ph === 'waiting') {
+    M.table = { cls: 'lobby', html: `
+      <div class="lb-code">${esc(v.code)}</div>
+      <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
+    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.'
+      + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
+    M.act = { label: 'Waiting…', enabled: false };
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
+    return M;
+  }
+
+  const P = v.peg;
+  const cribOwner = L(v.dealer);
+  const cribTitle = v.dealer === me ? 'Your crib' : `${opp}’s crib`;
+  const oppLeft = v.left[op];
+  let msg = eventsText(v), act = null;
+  const counted = v.counts.length > 0;
+
+  // Counting, after pegging: step -1 shows both hands face up, then one
+  // count at a time; the scores move up as you step through them.
+  const key = v.game + ':' + v.hand;
+  if (oStep.key !== key) oStep = { key, step: -1 };
+  if (counted && v.ready[me]) oStep.step = v.counts.length - 1;
+  const step = counted ? oStep.step : -1;
+  const lastStep = v.counts.length - 1;
+  if (counted && v.base) {
+    const s = v.base.slice();
+    v.counts.slice(0, step + 1).forEach(k => { s[k.p] = Math.min(WIN_SCORE, s[k.p] + k.total); });
+    M.scores = [s[me], s[op]];
+  }
+
+  if (counted && step >= 0) {
+    const k = v.counts[step];
+    const title = k.crib ? (k.p === me ? 'Your crib' : `${opp}’s crib`) : (k.p === me ? 'Your hand' : `${opp}’s hand`);
+    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, v.starter) };
+    msg = '';
+  } else {
+    M.hideHands = false;
+    M.table = { cls: 'table', html: tableHTML({
+      crib: 'back', cribOwner, cribTitle,
+      cut: v.starter != null ? v.starter : 'back',
+      pile: P && !counted ? (P.seq.length ? P.seq : P.pile) : [],
+      pileDim: P && !counted && !P.seq.length,
+      count: P && !counted ? P.count : 0,
+    }) };
+    if (counted) {                                   // pegging is over: hands face up
+      M.opp = v.oppHand;
+      M.hand = v.mine.map(c => ({ c }));
+    } else {
+      M.opp = Array(v.oppLeft).fill(null);
+      const myPlay = ph === 'peg' && v.need && v.need.kind === 'play' && v.need.p === me && !oBusy;
+      M.hand = v.mine.map(c => {
+        if (ph === 'discard') return { c, sel: oSel.includes(c), tap: !v.tossed[me] && !oBusy };
+        const dim = ph === 'peg' && (!myPlay || valOf(c) + P.count > 31);
+        return { c, dim, tap: ph === 'peg' && !dim };
+      });
+    }
+  }
+
+  if (ph === 'discard') {
+    M.turn = -1;
+    if (!v.tossed[me]) {
+      msg = (msg ? msg + ' ' : '') + `${v.dealer === me ? 'Your' : esc(opp) + '’s'} crib. Pick two cards to put in it.`;
+      const left = 2 - oSel.length;
+      act = left ? { label: `Pick ${left} card${left > 1 ? 's' : ''}`, enabled: false }
+                 : { label: v.dealer === me ? 'Put in your crib' : `Put in ${opp}’s crib`, enabled: !oBusy };
+    } else {
+      msg = `Waiting for ${esc(opp)} to put two in the crib.`;
+      act = { label: `${opp} is choosing…`, enabled: false };
+    }
+  } else if (ph === 'peg') {
+    const n = v.need;
+    M.turn = L(n.p);
+    if (n.p === me && n.kind === 'go') act = { label: 'Go', enabled: !oBusy };
+    else if (n.p === me) act = { label: 'Tap a card to play', enabled: false };
+    else act = { label: `${opp}’s turn`, enabled: false };
+    if (!msg) msg = n.p === me ? 'Your play.' : `${esc(opp)} to play.`;
+  } else if (ph === 'count' || ph === 'over') {
+    const atEnd = !counted || step >= lastStep;
+    if (!atEnd) act = { label: step < 0 ? 'Count the hands' : 'Next', enabled: true };
+    else if (ph === 'over') {
+      const lose = v.loser, skunk = lose < DBL_SKUNK ? ' Double skunk!' : lose < SKUNK ? ' Skunk!' : '';
+      msg = `${v.winner === me ? '<b>You win</b>' : `<b>${esc(opp)} wins</b>`} ${v.scores[v.winner]} to ${lose}.${skunk}`;
+      if (v.ready[op] && !v.ready[me]) msg += ` ${esc(opp)} wants a rematch.`;
+      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Rematch', enabled: !oBusy };
+    } else {
+      if (v.ready[op] && !v.ready[me]) msg = `${esc(opp)} is ready for the next hand.`;
+      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Next hand', enabled: !oBusy };
+    }
+  }
+
+  if (oppLeft) {
+    msg = `${esc(opp)} has left the game.`;
+    act = { label: 'Leave this game', enabled: true };
+    M.turn = -1;
+  }
+  M.msg = oNote ? esc(oNote) : msg;
+  M.act = act;
+  return M;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(pollTimer); pollTimer = null; }
+  else if (mode === 'online') poll();
+});
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+// Three icon tabs in the nav: Score keeps a real game's score, the screen is
+// the game against the computer, the two people an online game with a
+// friend. The last two share the play view: `tab` is 'score' or 'play', and
+// `mode` says which game the play view shows. Both are remembered on this
+// device.
+function setTab(t) {
+  if (t === 'cpu' || t === 'online') { setMode(t); t = 'play'; }
+  tab = t;
+  try { localStorage.setItem('cribbage_tab', t); } catch {}
+  const sel = t === 'score' ? 'score' : mode;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === sel)));
+  document.getElementById('view-score').hidden = t !== 'score';
+  document.getElementById('view-play').hidden = t !== 'play';
+  document.querySelector('.container').classList.toggle('is-play', t === 'play');
+  if (t === 'score') { render(); clearTimeout(pollTimer); pollTimer = null; }
+  else { renderPlay(); if (mode === 'cpu') drive(); else poll(); }
+}
+
+// ── FULL SCREEN ─────────────────────────────────────────────────────────────
+// The fs class hides the nav, which works everywhere. Where the browser has
+// the Fullscreen API it also goes properly full screen; leaving that by the
+// system's own gesture (Esc, back) leaves the mode too.
+const fsDoc = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+// The full-screen button sits in each view's footer, beside New game (or
+// Leave online). The play footer is drawn by paint(), so it is built here.
+function fsBtnHTML() {
+  const t = document.documentElement.classList.contains('fs') ? 'Exit full screen' : 'Full screen';
+  return `<button type="button" class="btn-fs" onclick="toggleFullscreen()" title="${t}" aria-label="${t}">`
+    + '<svg class="ic-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>'
+    + '<svg class="ic-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg></button>';
+}
+
+function setFsMode(on) {
+  document.documentElement.classList.toggle('fs', on);
+  // The nav hides in full screen, so the tabs move into the top of the page,
+  // and back into the nav after.
+  const tabsEl = document.querySelector('.tabs');
+  if (on) document.querySelector('.container').prepend(tabsEl);
+  else document.querySelector('nav').insertBefore(tabsEl, document.querySelector('.nav-right'));
+  document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
+  renderPlay();
+  board.rebuild();
+  fitLogo();
+}
+
+function toggleFullscreen() {
+  const on = !document.documentElement.classList.contains('fs');
+  setFsMode(on);
+  const de = document.documentElement;
+  try {
+    if (on) {
+      const req = de.requestFullscreen || de.webkitRequestFullscreen;
+      const r = req && req.call(de, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(() => {});
+    } else if (fsDoc()) {
+      const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (r && r.catch) r.catch(() => {});
+    }
+  } catch (e) { /* the nav-hiding mode still applies */ }
+}
+
+let wasFs = false;
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  if (fsDoc()) wasFs = true;
+  else if (wasFs) { wasFs = false; if (document.documentElement.classList.contains('fs')) setFsMode(false); }
+}));
 
 // ── THEME ─────────────────────────────────────────────────────────────────
 function getTheme() { return localStorage.getItem('cribbage_theme') || 'dark'; }
@@ -477,9 +1885,67 @@ function applyTheme(theme) {
 function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
 applyTheme(getTheme());
 
+// ── SCREEN HEIGHT ─────────────────────────────────────────────────────────
+// The views that must fit one screen use --app-h, the height actually on
+// show, measured here. 100dvh alone is not enough: Chrome on Android, in the
+// installed app, counts the status bar in it, which pushed the bottom row
+// under the screen's edge. clientHeight is the same box the fixed board is
+// drawn in, so the page and the board always agree.
+function syncAppHeight() {
+  document.documentElement.style.setProperty('--app-h', document.documentElement.clientHeight + 'px');
+}
+syncAppHeight();
+window.addEventListener('resize', syncAppHeight);
+if (window.visualViewport) visualViewport.addEventListener('resize', syncAppHeight);
+['fullscreenchange', 'webkitfullscreenchange', 'orientationchange'].forEach(ev =>
+  (ev === 'orientationchange' ? window : document).addEventListener(ev, () => setTimeout(syncAppHeight, 120)));
+
+// ── LOGO ──────────────────────────────────────────────────────────────────
+// Show the full "davenndotcom" whenever it fits beside the tabs, and just
+// "davenn" when it would crowd them. Measured rather than set at a width,
+// because the room depends on the phone, its display-size setting and
+// whether the install button is showing.
+function fitLogo() {
+  if (document.documentElement.classList.contains('fs')) return;   // nav hidden
+  const dc = document.querySelector('.nav-logo .dc'), tabsEl = document.querySelector('nav .tabs');
+  if (!dc || !tabsEl) return;
+  dc.hidden = false;
+  if (tabsEl.getBoundingClientRect().left - document.querySelector('.nav-logo').getBoundingClientRect().right < 16) dc.hidden = true;
+}
+window.addEventListener('resize', fitLogo);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLogo);
+
 // ── INIT ──────────────────────────────────────────────────────────────────
-render();
-if (state.winner) openWinModal();
+document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
+// A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
+// the code filled in.
+(() => {
+  let code = null, go = null;
+  try { const q = new URLSearchParams(location.search); code = q.get('join'); go = q.get('go'); } catch {}
+  // A turn notification opens cribbage.html?go=online: straight to the game.
+  if (go === 'online' && code == null) {
+    try { history.replaceState(null, '', location.pathname); } catch {}
+    tab = 'play'; mode = 'online';
+    try { localStorage.setItem(MODE_KEY, 'online'); localStorage.setItem('cribbage_tab', 'play'); } catch {}
+    return;
+  }
+  if (code == null) return;
+  try { history.replaceState(null, '', location.pathname); } catch {}
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  tab = 'play'; mode = 'online';
+  try { localStorage.setItem(MODE_KEY, 'online'); localStorage.setItem('cribbage_tab', 'play'); } catch {}
+  if (!code || (net && net.code === code)) return;
+  if (net) {
+    if (!confirm(`Leave your online game (${net.code}) to join ${code}?`)) return;
+    crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
+    net = null; ov = null; saveNet();
+  }
+  lb.code = code; lb.fromLink = true;
+})();
+board.init(tab === 'play' ? play.scores : state.players.map(p => p.score), -1);
+setTab(tab);
+fitLogo();
+if (tab === 'score' && state.winner) openWinModal();
 </script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 <script>
@@ -489,15 +1955,17 @@ window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _installEvt = e;
   installBtn.classList.add('ready');
+  fitLogo();
 });
 window.addEventListener('appinstalled', () => {
   _installEvt = null;
   installBtn.classList.remove('ready');
+  fitLogo();
 });
 function triggerInstall() {
   if (!_installEvt) return;
   _installEvt.prompt();
-  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); });
+  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); fitLogo(); });
 }
 </script>
 <script>

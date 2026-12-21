@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">84 endpoints · 41 tables</p>
+    <p class="counts">123 endpoints · 62 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -822,6 +822,23 @@
                 </tbody></table></div>
             </div>
         </div>
+        <div class="op get" id="get-bg_export" data-search="bg_export get glucose kept compact on purpose — 90 days is roughly 26,000 rows — so each reading is">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=bg_export</span>
+                <span class="op-sum">Kept compact on purpose — 90 days is roughly 26,000 rows — so each reading is</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Kept compact on purpose — 90 days is roughly 26,000 rows — so each reading is a two-element array [unix_seconds, mgdl], oldest first, and rows are streamed rather than collected, keeping PHP's memory flat on shared hosting.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">days</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
         <div class="op get" id="get-bg_history" data-search="bg_history get glucose ">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">GET</span>
@@ -850,11 +867,30 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current.</p>
+                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current. When the newest stored reading is over 10 minutes old, it first pulls what the poller holds (bgPullFromPoller), so an open page heals a failed push.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">&amp;token=…  → the newest stored reading.</p>
+            </div>
+        </div>
+        <div class="op get" id="get-bg_pump" data-search="bg_pump get glucose insulin pump records overlapping a window, oldest first: boluses with insulin">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=bg_pump</span>
+                <span class="op-sum">Insulin pump records overlapping a window, oldest first: boluses with insulin</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Insulin pump records overlapping a window, oldest first: boluses with insulin and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals. Up to 90 days. raw is left out; it exists to re-derive rows, not to display. last_synced_at says how fresh the pump data is: Glooko itself trails the pump by up to about an hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;token=…&amp;hours=24</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">hours</td></tr>
+                </tbody></table></div>
             </div>
         </div>
         <div class="op post" id="post-bg_refresh" data-search="bg_refresh post glucose asks the poller to pull from dexcom now, so a manual refresh reflects live">
@@ -1266,6 +1302,161 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">DIY Projects</h2>
+        <div class="op post" id="post-diy_add_project" data-search="diy_add_project post diy projects only the title is required. a project starts in ideation unless told">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=diy_add_project</span>
+                <span class="op-sum">Only the title is required. A project starts in Ideation unless told</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Only the title is required. A project starts in Ideation unless told otherwise, and with no start date: it has not started yet.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { title, category?, status?, start_date?, end_date?, notes? }</p>
+            </div>
+        </div>
+        <div class="op delete" id="delete-diy_delete_photo" data-search="diy_delete_photo delete diy projects cover, the project's oldest remaining photo takes over, or none is left.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">DELETE</span>
+                <span class="op-path">?action=diy_delete_photo</span>
+                <span class="op-sum">cover, the project's oldest remaining photo takes over, or none is left.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">cover, the project's oldest remaining photo takes over, or none is left.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;id=X — the photo and its files. If it was the</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">id</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op delete" id="delete-diy_delete_project" data-search="diy_delete_project delete diy projects cascade) and their image files. rows go first: a file left behind by a">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">DELETE</span>
+                <span class="op-path">?action=diy_delete_project</span>
+                <span class="op-sum">cascade) and their image files. Rows go first: a file left behind by a</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">cascade) and their image files. Rows go first: a file left behind by a failed unlink is harmless, a row pointing at a missing file is not.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;id=X — the project, its photo rows (by</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">id</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op post" id="post-diy_edit_project" data-search="diy_edit_project post diy projects partial: only the fields sent change, so the detail view saves one field as">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=diy_edit_project</span>
+                <span class="op-sum">Partial: only the fields sent change, so the detail view saves one field as</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Partial: only the fields sent change, so the detail view saves one field as it is edited and a drag on the board sends just the status. Status moves freely in either direction; nothing here enforces an order.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { id, and any of title, category, status, start_date, end_date, notes }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-diy_photo" data-search="diy_photo get diy projects only. the page fetches it with the token and shows it from a blob, because an">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=diy_photo</span>
+                <span class="op-sum">only. The page fetches it with the token and shows it from a blob, because an</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">only. The page fetches it with the token and shows it from a blob, because an &lt;img&gt; cannot send the header. A stored photo never changes, so the browser may keep it for a year: privately, and keyed to the token that fetched it.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;id=X&amp;size=thumb|full — the image itself, to its owner</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">id</td></tr>
+                    <tr><td class="pname">size</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op get" id="get-diy_project" data-search="diy_project get diy projects for the detail view.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=diy_project</span>
+                <span class="op-sum">for the detail view.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">for the detail view.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;id=X — one project and its photos, oldest first,</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">id</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op get" id="get-diy_projects" data-search="diy_projects get diy projects canvas and the board, most recently changed first. the page lays them out.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=diy_projects</span>
+                <span class="op-sum">canvas and the board, most recently changed first. The page lays them out.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">canvas and the board, most recently changed first. The page lays them out.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">every project of the signed-in user, for the</p>
+            </div>
+        </div>
+        <div class="op post" id="post-diy_set_cover" data-search="diy_set_cover post diy projects belong to that project.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=diy_set_cover</span>
+                <span class="op-sum">belong to that project.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">belong to that project.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { project_id, photo_id } — the photo must</p>
+            </div>
+        </div>
+        <div class="op post" id="post-diy_upload_photo" data-search="diy_upload_photo post diy projects the browser has already downscaled the image and re-encoded it as jpeg, which">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=diy_upload_photo</span>
+                <span class="op-sum">The browser has already downscaled the image and re-encoded it as JPEG, which</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The browser has already downscaled the image and re-encoded it as JPEG, which also strips its metadata — a phone photo's GPS position would otherwise give away where the house is. Both parts are checked to really be JPEGs before they are kept, under random names. A project's first photo becomes its cover.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">multipart: project_id, photo, thumb</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Face Breaker</h2>
         <div class="op get" id="get-fb_leaderboard" data-search="fb_leaderboard get face breaker ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -1360,7 +1551,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Saves a movie and returns it in the ml_movies shape. rt takes a full Rotten Tomatoes link or a bare slug and keeps only the slug. poster is an https image link, or a bare TMDB file name that the page expands. critics, audience, rt and poster may all be left empty.</p>
+                <p class="op-desc">Saves a movie and returns it in the ml_movies shape. rt takes a full Rotten Tomatoes link or a bare slug and keeps only the slug. poster is an https image link, or a bare TMDB file name that the page expands. critics, audience, rt and poster may all be left empty; an empty poster is looked up by title and year on TMDB, then Wikipedia (mlFindPoster), and stored as &quot;&quot; when neither has one, or left NULL for ml_poster to retry when no lookup could run.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
@@ -1410,6 +1601,21 @@
                 <p class="op-desc">None</p>
             </div>
         </div>
+        <div class="op post" id="post-ml_poster" data-search="ml_poster post movie list looks up the poster (tmdb, then wikipedia) for an added movie that has never had one looked">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ml_poster</span>
+                <span class="op-sum">Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Looks up the poster (TMDB, then Wikipedia) for an added movie that has never had one looked up (poster NULL), stores it, and returns the movie. The page calls it for such movies after loading the list, which fills in movies added before lookups existed, or while neither source answered. A movie whose poster is already set, or already known to have none (&quot;&quot;), is returned unchanged, so each movie costs at most one successful lookup however often this is called.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">{id}</p>
+            </div>
+        </div>
         <div class="op post" id="post-ml_watch" data-search="ml_watch post movie list checks a movie off (watched true) or un-checks it (false, which also drops">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
@@ -1427,6 +1633,317 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Cribbage</h2>
+        <div class="op post" id="post-cr_join" data-search="cr_join post cribbage takes the second seat of a game from its code and deals the first hand.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_join</span>
+                <span class="op-sum">Takes the second seat of a game from its code and deals the first hand.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes the second seat of a game from its code and deals the first hand. A game with both seats taken answers 409. Capped at 30 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_move" data-search="cr_move post cribbage one move: discard (cards: the two for the crib), play (card), go, ready">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_move</span>
+                <span class="op-sum">One move: discard (cards: the two for the crib), play (card), go, ready</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One move: discard (cards: the two for the crib), play (card), go, ready (for the next hand, or a rematch once the game is over) or leave. The server checks it is this seat's move and legal, then runs on through anything automatic. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then, if the move hands the other player something to do, sends them a turn notification (crNotify).</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, move, cards?, card? }  header: X-CR-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_new" data-search="cr_new post cribbage starts an online cribbage game and takes the first seat. answers the game's">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_new</span>
+                <span class="op-sum">Starts an online cribbage game and takes the first seat. Answers the game's</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts an online cribbage game and takes the first seat. Answers the game's six-character code, which the player sends to a friend, and a seat token the page keeps and sends as X-CR-Token from then on. No account: losing the token means losing the seat. Capped at 20 games per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-cr_push" data-search="cr_push post cribbage header: x-cr-token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=cr_push</span>
+                <span class="op-sum">header: X-CR-Token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">header: X-CR-Token Turns turn notifications on or off for this seat of a game. The subscription must point at a known push service. One per seat; a new one replaces the old.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-cr_push_key" data-search="cr_push_key get cribbage the site's vapid public key, which the page passes to the browser when it">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=cr_push_key</span>
+                <span class="op-sum">The site's VAPID public key, which the page passes to the browser when it</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The site's VAPID public key, which the page passes to the browser when it subscribes to turn notifications. Public by design. 503 if this host cannot make the key.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+            </div>
+        </div>
+        <div class="op get" id="get-cr_state" data-search="cr_state get cribbage the game as this seat sees it. the page polls this while it waits on the">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=cr_state</span>
+                <span class="op-sum">The game as this seat sees it. The page polls this while it waits on the</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The game as this seat sees it. The page polls this while it waits on the other player; if the game is still at version N it answers only {v, same: true}, and that poll is left out of the an_api request counts, which polling would otherwise swamp.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Cribbage seat token — <code class="inline">X-CR-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N  header: X-CR-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
+        <h2 class="tag">Bonk Arena</h2>
+        <div class="op post" id="post-bk_host" data-search="bk_host post bonk arena the host's heartbeat, every second, or four times a second while any phone">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_host</span>
+                <span class="op-sum">The host's heartbeat, every second, or four times a second while any phone</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The host's heartbeat, every second, or four times a second while any phone is relayed. Stores snap, the latest game snapshot, for relayed phones to read, and answers the handshake messages for the host above <code class="inline">after</code> and every phone in the room: pid, name, critter, its latest controls, and whether it is relayed (sent controls through bk_relay in the last ten seconds). Beats with no messages are left out of the an_api counts.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { after, snap? }  header: X-BK-Token (host only)</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bk_join" data-search="bk_join post bonk arena joins a room from its code, as the next pid. answers the pid and a token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_join</span>
+                <span class="op-sum">Joins a room from its code, as the next pid. Answers the pid and a token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Joins a room from its code, as the next pid. Answers the pid and a token for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send. A room with eight phones answers 409. Capped at 60 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name, critter }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bk_leave" data-search="bk_leave post bonk arena leaves the room. when the host leaves, the room closes for everyone.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_leave</span>
+                <span class="op-sum">Leaves the room. When the host leaves, the room closes for everyone.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Leaves the room. When the host leaves, the room closes for everyone.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-BK-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bk_new" data-search="bk_new post bonk arena opens a room with this phone as its host (pid 0). answers the four-letter">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_new</span>
+                <span class="op-sum">Opens a room with this phone as its host (pid 0). Answers the four-letter</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Opens a room with this phone as its host (pid 0). Answers the four-letter code the others type to join, and the token this phone sends as X-BK-Token from then on. Capped at 30 rooms per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, critter }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-bk_poll" data-search="bk_poll get bonk arena handshake messages for this phone with an id above n. a joining phone polls">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=bk_poll</span>
+                <span class="op-sum">Handshake messages for this phone with an id above N. A joining phone polls</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Handshake messages for this phone with an id above N. A joining phone polls this until the host answers its offer, then stops. An empty poll is left out of the an_api request counts.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;after=N  header: X-BK-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">after</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op post" id="post-bk_relay" data-search="bk_relay post bonk arena for a phone that could not connect to the host directly: stores its">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_relay</span>
+                <span class="op-sum">For a phone that could not connect to the host directly: stores its</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">For a phone that could not connect to the host directly: stores its controls (a short JSON string) and answers the host's latest snapshot. Sent a few times a second, so it is left out of the an_api counts.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { input }  header: X-BK-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bk_send" data-search="bk_send post bonk arena leaves one handshake message (a webrtc offer or answer, as json text) for">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bk_send</span>
+                <span class="op-sum">Leaves one handshake message (a WebRTC offer or answer, as JSON text) for</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Leaves one handshake message (a WebRTC offer or answer, as JSON text) for another phone in the same room, which picks it up with bk_poll or bk_host. At most 30 a minute per phone; messages are kept ten minutes.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { to, body }  header: X-BK-Token</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
+        <h2 class="tag">Sheepshead</h2>
+        <div class="op post" id="post-sh_join" data-search="sh_join post sheepshead takes a seat in a game from its code (or the link in the tv's qr code).">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_join</span>
+                <span class="op-sum">Takes a seat in a game from its code (or the link in the TV's QR code).</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes a seat in a game from its code (or the link in the TV's QR code). Before the game starts it is a new seat; once it has started, it is a seat a bot is playing, whose cards and money the newcomer takes over. A game with every seat held by a person answers 409. Capped at 30 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (two blind">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_move</span>
+                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (two blind</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (two blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_new" data-search="sh_new post sheepshead starts a sheepshead game for n players (4-6) and takes the first seat, as">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_new</span>
+                <span class="op-sum">Starts a Sheepshead game for n players (4-6) and takes the first seat, as</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts a Sheepshead game for n players (4-6) and takes the first seat, as host. Answers the game's five-character code, which others join with, and a seat token the page keeps and sends as X-SH-Token from then on. No account: losing the token means losing the seat (a bot keeps it warm, and joining again takes it back). Capped at 20 games per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, n }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_push" data-search="sh_push post sheepshead header: x-sh-token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_push</span>
+                <span class="op-sum">header: X-SH-Token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">header: X-SH-Token Turns turn notifications on or off for this seat of a game. The page gets the key to subscribe with from cr_push_key, which Cribbage shares. The subscription must point at a known push service. One per seat.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-sh_state" data-search="sh_state get sheepshead the game as this seat sees it. phones poll this; each poll may let a due">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sh_state</span>
+                <span class="op-sum">The game as this seat sees it. Phones poll this; each poll may let a due</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The game as this seat sees it. Phones poll this; each poll may let a due bot move first (shTick). If the game is still at version N it answers only {v, same: true}, and that poll is left out of the an_api request counts, which polling would otherwise swamp.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N  header: X-SH-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op get" id="get-sh_watch" data-search="sh_watch get sheepshead the table as the tv shows it: everything everyone can see, and no one's">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sh_watch</span>
+                <span class="op-sum">The table as the TV shows it: everything everyone can see, and no one's</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The table as the TV shows it: everything everyone can see, and no one's cards. Open to anyone with the code, which is the same code that joins the game. Polls like sh_state, and lets a due bot move the same way.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Gifts</h2>
         <div class="op post" id="post-gf_idea_delete" data-search="gf_idea_delete post gifts ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -1437,9 +1954,9 @@
             </button>
             <div class="op-body" hidden>
                 <h4>Authentication</h4>
-                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">{id}  header: X-Auth-Token</p>
+                <p class="op-desc">{id}</p>
             </div>
         </div>
         <div class="op post" id="post-gf_idea_save" data-search="gf_idea_save post gifts adds an idea (no id) or replaces one (id), which can also move it to another">
@@ -1452,24 +1969,22 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Adds an idea (no id) or replaces one (id), which can also move it to another person. link must be http(s) so it is safe to render as a link; price is optional. status_at moves only when status actually changes, so re-saving a given gift's note keeps the date it was given.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">{id?, person_id, title, link, price, note, status}  header: X-Auth-Token</p>
+                <p class="op-desc">{id?, person_id, title, link, price, note, status}</p>
             </div>
         </div>
-        <div class="op get" id="get-gf_list" data-search="gf_list get gifts the signed-in user's whole list in one request: people by name, and ideas">
+        <div class="op get" id="get-gf_list" data-search="gf_list get gifts the whole shared list in one request: people by name, and ideas oldest">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">GET</span>
                 <span class="op-path">?action=gf_list</span>
-                <span class="op-sum">The signed-in user's whole list in one request: people by name, and ideas</span>
+                <span class="op-sum">The whole shared list in one request: people by name, and ideas oldest</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">The signed-in user's whole list in one request: people by name, and ideas oldest first. The page groups ideas under people itself.</p>
+                <p class="op-desc">The whole shared list in one request: people by name, and ideas oldest first. The page groups ideas under people itself. Open, like every Gifts endpoint: the list belongs to the owner's account (gfOwner).</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
-                <h4>Takes</h4>
-                <p class="op-desc">header: X-Auth-Token</p>
+                <p class="op-desc">None</p>
             </div>
         </div>
         <div class="op post" id="post-gf_person_delete" data-search="gf_person_delete post gifts removes a person and, through the foreign key, every idea filed under them.">
@@ -1482,9 +1997,9 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Removes a person and, through the foreign key, every idea filed under them.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">{id}  header: X-Auth-Token</p>
+                <p class="op-desc">{id}</p>
             </div>
         </div>
         <div class="op post" id="post-gf_person_save" data-search="gf_person_save post gifts adds a person (no id) or replaces one's details (id). birthday is 'mm-dd',">
@@ -1497,9 +2012,134 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Adds a person (no id) or replaces one's details (id). birthday is 'MM-DD', or empty to leave it unknown; Feb 29 is allowed.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Toolshare account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">{id?, name, note, birthday}  header: X-Auth-Token</p>
+                <p class="op-desc">{id?, name, note, birthday}</p>
+            </div>
+        </div>
+        <div class="op post" id="post-gf_scan" data-search="gf_scan post gifts reads a photo or screenshot of a gift list into items {title, price, link}.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=gf_scan</span>
+                <span class="op-sum">Reads a photo or screenshot of a gift list into items {title, price, link}.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Reads a photo or screenshot of a gift list into items {title, price, link}. Saves nothing: the page puts the items in the Add a list box as lines for the person to check and edit, and only Add saves them, through gf_idea_save. The photo is never written to disk, and is shrunk with cpPrepareImage first. Rate-limited for the whole list (gfScanLimit).</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">(multipart: photo)</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
+        <h2 class="tag">Secret Santa</h2>
+        <div class="op get" id="get-ss_home" data-search="ss_home get secret santa the front page: whether the names have been drawn, everyone who has">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=ss_home</span>
+                <span class="op-sum">The front page: whether the names have been drawn, everyone who has</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The front page: whether the names have been drawn, everyone who has signed up (names only, in sign-up order), and the organizer's notice.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_interests" data-search="ss_interests post secret santa saves &quot;my current interests and gift ideas&quot;, which their secret santa sees.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_interests</span>
+                <span class="op-sum">Saves &quot;My current interests and gift ideas&quot;, which their Secret Santa sees.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Saves &quot;My current interests and gift ideas&quot;, which their Secret Santa sees.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { text }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_login" data-search="ss_login post secret santa signs a device in. every device of one person shares the same token, so">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_login</span>
+                <span class="op-sum">Signs a device in. Every device of one person shares the same token, so</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs a device in. Every device of one person shares the same token, so signing in on a new phone does not sign out the old one. Wrong PINs are limited by ssTryLimit().</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, pin }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-ss_me" data-search="ss_me get secret santa everything on a person's own page: their name and interests, and once the">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=ss_me</span>
+                <span class="op-sum">Everything on a person's own page: their name and interests, and once the</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Everything on a person's own page: their name and interests, and once the names are drawn, who they buy for (with that person's interests) and both anonymous chats. Their own Secret Santa's name is never sent.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-SS-Token  (&amp;poll=1 for the page's background refresh)</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">poll</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_push" data-search="ss_push post secret santa turns notifications on or off for this person: the organizer's notices">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_push</span>
+                <span class="op-sum">Turns notifications on or off for this person: the organizer's notices</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Turns notifications on or off for this person: the organizer's notices and new chat messages. One device per person; a new one replaces the old. The page gets the public key from cr_push_key.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_send" data-search="ss_send post secret santa sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_send</span>
+                <span class="op-sum">Sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Sends an anonymous message: to the person they buy for (&quot;giftee&quot;), or back to their own Secret Santa (&quot;santa&quot;). The other side gets a push if they turned notifications on. Neither message names who is buying.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Secret Santa sign-in — <code class="inline">X-SS-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { to: 'giftee' | 'santa', body }  header: X-SS-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ss_signup" data-search="ss_signup post secret santa joins the exchange with a name and a 4-digit pin, and signs this device">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ss_signup</span>
+                <span class="op-sum">Joins the exchange with a name and a 4-digit PIN, and signs this device</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Joins the exchange with a name and a 4-digit PIN, and signs this device in. Closed once the names are drawn. A name already taken (ignoring case) is refused, since the name is how people log in.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, pin }</p>
             </div>
         </div>
     </section>
@@ -1673,6 +2313,25 @@ note       VARCHAR(500) DEFAULT NULL
 created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
 updated_at DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 INDEX idx_start (start_at)</code></pre>
+        <h3>bg_pump</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+source_id  VARCHAR(120) NOT NULL
+kind       VARCHAR(16)  NOT NULL
+start_at   DATETIME     NOT NULL
+end_at     DATETIME     DEFAULT NULL
+units      DECIMAL(8,3) DEFAULT NULL
+rate       DECIMAL(8,3) DEFAULT NULL
+carbs      DECIMAL(6,1) DEFAULT NULL
+label      VARCHAR(64)  DEFAULT NULL
+raw        MEDIUMTEXT   DEFAULT NULL
+updated_at DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+UNIQUE KEY uniq_source (source_id)
+INDEX idx_start (start_at)</code></pre>
+        <h3>bg_pump_cursor</h3>
+        <pre><code>feed            VARCHAR(32) PRIMARY KEY
+last_updated_at VARCHAR(40) NOT NULL
+last_guid       VARCHAR(64) NOT NULL
+updated_at      DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
         <p class="group">Confidence Pool</p>
         <h3>cp_weeks</h3>
         <pre><code>id                INT AUTO_INCREMENT PRIMARY KEY
@@ -1791,6 +2450,34 @@ next_id     INT          NOT NULL DEFAULT 1
 updated_at  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 PRIMARY KEY (user_id, date_key)
 FOREIGN KEY (user_id) REFERENCES tb_users(id) ON DELETE CASCADE</code></pre>
+        <p class="group">DIY Projects</p>
+        <h3>diy_projects</h3>
+        <pre><code>id             INT AUTO_INCREMENT PRIMARY KEY
+user_id        INT           NOT NULL
+title          VARCHAR(120)  NOT NULL
+category       VARCHAR(60)   DEFAULT NULL
+status         ENUM('ideation','design','planning','in_progress','done') NOT NULL DEFAULT 'ideation'
+start_date     DATE          DEFAULT NULL
+end_date       DATE          DEFAULT NULL
+notes          TEXT          DEFAULT NULL
+cover_photo_id INT           DEFAULT NULL
+created_at     DATETIME      DEFAULT CURRENT_TIMESTAMP
+updated_at     DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+INDEX idx_user (user_id, status)
+FOREIGN KEY (user_id) REFERENCES tb_users(id) ON DELETE CASCADE</code></pre>
+        <h3>diy_photos</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+project_id INT          NOT NULL
+user_id    INT          NOT NULL
+file       VARCHAR(40)  NOT NULL
+width      INT          NOT NULL
+height     INT          NOT NULL
+bytes      INT          NOT NULL
+created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
+INDEX idx_project (project_id)
+INDEX idx_user (user_id)
+FOREIGN KEY (project_id) REFERENCES diy_projects(id) ON DELETE CASCADE
+FOREIGN KEY (user_id)    REFERENCES tb_users(id)     ON DELETE CASCADE</code></pre>
         <p class="group">Face Breaker</p>
         <h3>fb_scores</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
@@ -1830,6 +2517,91 @@ KEY idx_ip (ip, created_at)</code></pre>
         <pre><code>movie_id   VARCHAR(20) NOT NULL PRIMARY KEY
 tissues    TINYINT     NOT NULL DEFAULT 0
 watched_at DATETIME    DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <p class="group">Cribbage</p>
+        <h3>cr_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(6)     NOT NULL UNIQUE
+tok0       CHAR(64)    NOT NULL
+tok1       CHAR(64)    DEFAULT NULL
+name0      VARCHAR(16) NOT NULL DEFAULT ''
+name1      VARCHAR(16) NOT NULL DEFAULT ''
+state      MEDIUMTEXT  NOT NULL
+version    INT         NOT NULL DEFAULT 1
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>cr_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
+        <h3>cr_push</h3>
+        <pre><code>game_id    INT           NOT NULL
+seat       TINYINT       NOT NULL
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (game_id, seat)</code></pre>
+        <h3>cr_vapid</h3>
+        <pre><code>id         TINYINT  NOT NULL PRIMARY KEY
+pem        TEXT     NOT NULL
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <p class="group">Bonk Arena</p>
+        <h3>bk_rooms</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(4)    NOT NULL UNIQUE
+snap       MEDIUMTEXT DEFAULT NULL
+next_pid   INT        NOT NULL DEFAULT 1
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>bk_players</h3>
+        <pre><code>room_id    INT          NOT NULL
+pid        INT          NOT NULL
+tok        CHAR(64)     NOT NULL
+name       VARCHAR(16)  NOT NULL DEFAULT ''
+critter    TINYINT      NOT NULL DEFAULT 0
+input      VARCHAR(255) NOT NULL DEFAULT ''
+relay_at   DATETIME     DEFAULT NULL
+created_at DATETIME     DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (room_id, pid)
+UNIQUE KEY uq_tok (tok)</code></pre>
+        <h3>bk_msgs</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+room_id    INT        NOT NULL
+to_pid     INT        NOT NULL
+from_pid   INT        NOT NULL
+body       MEDIUMTEXT NOT NULL
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+KEY idx_to (room_id, to_pid, id)</code></pre>
+        <h3>bk_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
+        <p class="group">Sheepshead</p>
+        <h3>sh_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(5)    NOT NULL UNIQUE
+state      MEDIUMTEXT NOT NULL
+version    INT        NOT NULL DEFAULT 1
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>sh_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
+        <h3>sh_push</h3>
+        <pre><code>game_id    INT           NOT NULL
+seat       TINYINT       NOT NULL
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (game_id, seat)</code></pre>
         <p class="group">Finance</p>
         <h3>fn_vault</h3>
         <pre><code>id         TINYINT     NOT NULL PRIMARY KEY
@@ -1860,6 +2632,46 @@ created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
 KEY idx_user (user_id)
 FOREIGN KEY (user_id)   REFERENCES tb_users(id)  ON DELETE CASCADE
 FOREIGN KEY (person_id) REFERENCES gf_people(id) ON DELETE CASCADE</code></pre>
+        <h3>gf_scan_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+user_id    INT      NOT NULL
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+KEY idx_user_time (user_id, created_at)</code></pre>
+        <p class="group">Secret Santa</p>
+        <h3>ss_people</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+name       VARCHAR(40)  NOT NULL
+name_key   VARCHAR(40)  NOT NULL UNIQUE
+pin        CHAR(4)      NOT NULL
+token      CHAR(48)     NOT NULL UNIQUE
+is_admin   TINYINT      NOT NULL DEFAULT 0
+interests  TEXT         NULL
+giftee_id  INT          NULL
+created_at DATETIME     DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>ss_state</h3>
+        <pre><code>id         TINYINT  NOT NULL PRIMARY KEY
+drawn_at   DATETIME NULL
+notice     TEXT     NULL
+notice_at  DATETIME NULL</code></pre>
+        <h3>ss_msgs</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+santa_id   INT           NOT NULL
+giftee_id  INT           NOT NULL
+from_santa TINYINT       NOT NULL
+body       VARCHAR(1000) NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+KEY idx_pair (santa_id, giftee_id, id)</code></pre>
+        <h3>ss_push</h3>
+        <pre><code>person_id  INT           NOT NULL PRIMARY KEY
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>ss_tries</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip_time (ip, created_at)</code></pre>
         <p class="group">Update Notifications</p>
         <h3>subscribers</h3>
         <pre><code>id            INT AUTO_INCREMENT PRIMARY KEY
@@ -1938,7 +2750,7 @@ KEY idx_contact (contact_value, created_at)</code></pre>
     </section>
 
     <section class="todo">
-        <p class="note">14 operator endpoints are not listed here.</p>
+        <p class="note">20 operator endpoints are not listed here.</p>
     </section>
 
     <footer>

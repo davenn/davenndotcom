@@ -1,0 +1,17 @@
+{
+  "name": "Bonk Arena",
+  "short_name": "Bonk Arena",
+  "description": "A very serious battle game for very silly creatures, for up to eight phones in one room",
+  "id": "/bonk.html",
+  "scope": "/bonk.html",
+  "start_url": "/bonk.html",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#2a1f3d",
+  "background_color": "#2a1f3d",
+  "icons": [
+    { "src": "/icons/bonk.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/bonk-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/bonk-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

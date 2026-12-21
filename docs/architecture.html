@@ -210,6 +210,12 @@
 
     <p>Internally that is a flat sequence of guard clauses, not a router. Each one checks the method and the action, does its work, emits JSON and exits. It is the least clever structure available, which is the point — the path any request takes can be read top to bottom with no indirection.</p>
 
+    <p>Online cribbage asks the most of it. Two phones play one game, so the server does the dealing: it shuffles, holds both hands, checks every move against the rules and sends each player only their own cards, which leaves nothing on the phone to peek at. While the game is open on screen, the phone asks for news every couple of seconds while it waits on the other player, and the answer is a few bytes when nothing has changed. Once the screen is off, the server sends a standard Web Push notification instead, encrypted on the server so the browser's push service carries it without being able to read it. The rules exist twice, in the page for the offline game and in PHP for the online one, and a test plays thousands of random hands through both to keep them in agreement.</p>
+
+    <p>Bonk Arena, a real-time battle for a room full of phones, goes the other way: the server stays out of the game entirely. Shared hosting cannot hold a live connection open to every phone, and a battle needs news many times a second, so one phone hosts. It runs the game, and the other phones connect straight to it over WebRTC data channels, sending their controls and drawing the snapshots it sends back. The server only introduces the phones: it holds a room code and passes each phone's connection offer to the host and the answer back. No outside server helps them find each other, so a direct connection forms only between phones on the same network, which is exactly the case it is built for: a family on one Wi-Fi network or one phone's hotspot. A phone that cannot connect directly still plays, more slowly, by trading its controls for the host's latest snapshot through the server a few times a second.</p>
+
+    <p>Sheepshead sits between the two. Like cribbage, the server holds every hand and checks every move, but four to six phones share a game and some seats are bots. Shared hosting runs nothing between requests, so the bots move when someone looks: each time a phone or the TV asks for news, a bot whose turn it is, and who has waited about a second, makes one move first. The phones ask more often while a bot is thinking, which is what paces the game. The TV is just another page that asks for news, showing everything at the table and nobody's cards, with a QR code it draws itself that takes a phone straight to joining.</p>
+
     <h3>Tables</h3>
 
     <p>Each app's tables carry a short prefix, so one database serves everything without name collisions: <code class="inline">tb_</code> for the tool library, <code class="inline">cp_</code> for the pick pool, <code class="inline">bg_</code> for glucose readings, and so on. A handful of older tables predate the convention and keep their original names, because renaming a live table to satisfy a pattern is a bad trade.</p>
@@ -256,11 +262,15 @@
             <tbody>
                 <tr>
                     <td>Claude</td>
-                    <td>Reads photographs. A picture of a tool becomes a catalogue entry; a photographed pick sheet becomes a set of picks, shown for correction before anything is saved.</td>
+                    <td>Reads photographs. A picture of a tool becomes a catalogue entry; a photographed pick sheet becomes a set of picks, and a photo of a gift list becomes a list of ideas, each shown for correction before anything is saved.</td>
                 </tr>
                 <tr>
                     <td>Twilio</td>
                     <td>Sends update notifications by text, and receives the messages that let a pick sheet be submitted by photo.</td>
+                </tr>
+                <tr>
+                    <td>TMDB</td>
+                    <td>Poster art for the movie list. A movie added by title is looked up by title and year, and its poster is shown from TMDB, or from Wikipedia when TMDB has none, both credited on the page.</td>
                 </tr>
                 <tr>
                     <td>ESPN</td>

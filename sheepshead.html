@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sheepshead — davenn.com</title>
+<meta name="description" content="Sheepshead for 4 to 6 phones, with house rules, bots for empty seats, money totals and a table you can cast to the TV.">
+<link rel="manifest" href="/manifest-sheepshead.json">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sheepshead">
+<link rel="apple-touch-icon" href="/icons/sheepshead-192.png">
+<script>
+// Theme stamp before first paint, so there is no flash of the wrong theme.
+(function () {
+  try {
+    var t = localStorage.getItem('sheepshead_theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── DARK THEME (default) ── */
+:root,
+[data-theme="dark"] {
+  --page:           #0f0f0f;
+  --surface:        rgba(255,255,255,0.04);
+  --surface-2:      rgba(255,255,255,0.08);
+  --border:         rgba(255,255,255,0.10);
+  --text-primary:   #ffffff;
+  --text-secondary: rgba(255,255,255,0.55);
+  --text-muted:     rgba(255,255,255,0.32);
+  --felt:           #12301f;
+  --felt-edge:      #1d4a31;
+  --accent:         #4cc27a;
+  --accent-ink:     #06210f;
+  --sheet:          #1a1a1a;
+  /* Seat colours: the validated categorical order, stepped for dark. */
+  --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23;
+}
+
+/* ── LIGHT THEME ── */
+[data-theme="light"] {
+  --page:           #f5f4f0;
+  --surface:        #ffffff;
+  --surface-2:      rgba(0,0,0,0.05);
+  --border:         rgba(0,0,0,0.11);
+  --text-primary:   #111110;
+  --text-secondary: rgba(0,0,0,0.58);
+  --text-muted:     rgba(0,0,0,0.36);
+  --felt:           #2f7a4d;
+  --felt-edge:      #24623d;
+  --accent:         #1f8a4c;
+  --accent-ink:     #ffffff;
+  --sheet:          #ffffff;
+  --s0: #257de0; --s1: #f47230; --s2: #00b894; --s3: #f2a600; --s4: #ee7fac; --s5: #008a17;
+}
+/* Status colours are not themed, and always come with a word. */
+:root { --good: #2fa35a; --bad: #e0483d; --font-disp: 'Syne', sans-serif; --font-mono: 'DM Mono', monospace; --nav-h: 52px; }
+
+html, body { min-height: 100%; background: var(--page); color: var(--text-primary); font-family: var(--font-mono); }
+body { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; }
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h);
+  background: #111110; border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 1rem; z-index: 200;
+}
+.nav-logo { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; white-space: nowrap; min-width: 0; overflow: hidden; }
+/* Narrow phones (or a large display size): tighter nav, and Install becomes its icon alone. */
+@media (max-width: 380px) {
+  nav { padding: 0 0.75rem; }
+  .nav-right { gap: 0.5rem; }
+  .btn-install .lbl { display: none; }
+}
+.nav-logo strong { color: #fff; }
+.nav-right { display: flex; align-items: center; gap: 0.9rem; }
+.btn-install {
+  display: none; align-items: center; font-family: 'DM Mono', monospace; font-size: 11px;
+  letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.5); background: none;
+  border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+.btn-install.ready { display: flex; }
+.castwrap { display: flex; align-items: center; }
+.castwrap[hidden] { display: none; }
+.castbtn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: rgba(255,255,255,0.75); cursor: pointer; padding: 0; }
+.castbtn svg { width: 24px; height: 24px; }
+.castbtn.on { color: #4cc27a; }
+.theme-toggle { position: relative; width: 44px; height: 24px; cursor: pointer; background: none; border: none; padding: 0; flex: none; }
+.theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
+[data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+.theme-toggle-thumb { width: 18px; height: 18px; border-radius: 50%; background: #666; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; }
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
+
+/* ── LAYOUT ── */
+/* Every screen is built to fit one phone screen without scrolling: main is
+   exactly the viewport's height, and the game screen's felt takes whatever
+   height is left (see .game). main still scrolls as a last resort, such as
+   when the keyboard is open. */
+main { max-width: 560px; margin: 0 auto; padding: calc(var(--nav-h) + 10px) 14px calc(10px + env(safe-area-inset-bottom));
+  height: 100vh; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; }
+main > * { flex: none; }
+/* "Sheepshead" is one long word in a wide face: it scales with the screen so it never pushes the page wider (about 9.9 widths of its font size). */
+h1 { font-family: var(--font-disp); font-weight: 800; font-size: min(34px, 9vw); letter-spacing: -0.02em; line-height: 1.05; }
+h2 { font-family: var(--font-disp); font-weight: 700; font-size: 17px; margin-bottom: 10px; }
+.sub { color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin: 6px 0 12px; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+label.f { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
+input.t {
+  width: 100%; font: inherit; font-size: 16px; color: var(--text-primary); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; outline: none;
+}
+input.t:focus { border-color: var(--accent); }
+input.code { text-transform: uppercase; letter-spacing: 0.3em; font-size: 20px; text-align: center; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > * { flex: 1; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 0 16px;
+  border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+  font-family: var(--font-mono); font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none;
+}
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.wide { width: 100%; }
+.btn.small { min-height: 36px; font-size: 12px; padding: 0 12px; }
+.seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 11px; padding: 4px; }
+.seg button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); cursor: pointer; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg button:disabled { opacity: 0.35; }
+.err { color: var(--bad); font-size: 13px; margin-top: 8px; }
+.err:empty { display: none; }
+.muted { color: var(--text-muted); }
+.small-print { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+details.rules summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; color: var(--text-secondary); }
+
+/* ── LOBBY ── */
+/* The code is about 7.4 font-sizes wide; it shrinks to fit the box on narrow phones. */
+.bigcode { font-family: var(--font-disp); font-weight: 800; font-size: min(52px, calc((100vw - 64px) / 7.6)); letter-spacing: 0.12em; text-align: center; line-height: 1; margin: 6px 0 4px; }
+.seatlist { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 10px; }
+.seatlist li { display: flex; align-items: center; gap: 7px; padding: 8px 9px; border-radius: 10px; background: var(--surface-2); font-size: 13px; min-width: 0; }
+.seatlist li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codebox .bigcode { margin: 2px 0 8px; }
+.codebox .btns { display: flex; gap: 6px; }
+.codebox .btns .btn { flex: 1; }
+.seatlist li.open { background: none; border: 1px dashed var(--border); color: var(--text-muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--text-muted)); flex: none; }
+.tag { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+.tag.hi { color: var(--accent); border-color: var(--accent); }
+
+/* ── SEATS ── */
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.chip {
+  position: relative; padding: 5px 7px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+  min-width: 0; font-size: 12px; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.chip.due { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.chip.me { background: var(--surface-2); }
+.chip .nm { display: flex; align-items: center; gap: 5px; font-weight: 500; overflow: hidden; }
+.chip .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .row2 { display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0; }
+.chip .money { font-family: var(--font-disp); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; flex: none; }
+.chip .money.neg { color: var(--bad); }
+/* One line of tags at most, so every chip stays two short rows tall. */
+.chip .badges { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 3px; margin-top: 3px; }
+.chip .bt { flex: none; margin-left: auto; font-size: 9.5px; color: var(--text-muted); font-weight: 400; }
+.chip .badges:empty { display: none; }
+.b { font-size: 8.5px; letter-spacing: 0.02em; text-transform: uppercase; border-radius: 4px; padding: 1px 3px; white-space: nowrap; background: var(--surface-2); color: var(--text-secondary); }
+.b.pk { background: var(--accent); color: var(--accent-ink); }
+.b.pt { border: 1px solid var(--accent); color: var(--accent); background: none; }
+.chip .delta { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; flex: none; }
+.up { color: var(--good); } .down { color: var(--bad); }
+
+/* ── TABLE ── */
+.game { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* The felt is the stretchy part: it gets the height the rest leaves, and
+   the cards on it are sized from that height (cqh) as well as the width. */
+.game .felt { flex: 1 1 0; min-height: 84px; container-type: size; overflow: hidden; }
+.game .felt.res { overflow-y: auto; }
+.felt {
+  background: radial-gradient(ellipse at 50% 30%, var(--felt-edge), var(--felt) 70%); border-radius: 18px;
+  padding: 12px 10px 10px; display: flex; flex-direction: column; justify-content: safe center; gap: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.trick { display: flex; justify-content: center; gap: 6px; flex-wrap: nowrap; }
+.tcard { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(64px, 15vw, calc((100cqh - 44px) / 1.4)); min-width: 0; }
+.tcard .who { font-size: 10px; color: rgba(255,255,255,0.75); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 3px; }
+.tcard.win .who { color: #fff; font-weight: 500; }
+.tcard.win .card { box-shadow: 0 0 0 2px #ffd34d, 0 2px 6px rgba(0,0,0,0.4); }
+.trick.old { opacity: 0.55; }
+.felt-msg { text-align: center; color: rgba(255,255,255,0.85); font-size: 13px; line-height: 1.5; }
+.felt-msg > b { font-family: var(--font-disp); font-size: 18px; display: block; color: #fff; margin-bottom: 2px; }
+.ticker { text-align: center; font-size: 12px; color: rgba(255,255,255,0.7); min-height: 16px; }
+.dice { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 54px; height: 54px; padding: 9px; border-radius: 12px; background: #fbfaf7; box-shadow: 0 2px 6px rgba(0,0,0,0.4); margin: 0 auto; }
+.dice span.on { width: 72%; aspect-ratio: 1; border-radius: 50%; background: #1b1b1a; place-self: center; }
+.dice.roll { animation: roll 0.7s ease-out; }
+@keyframes roll { 0% { transform: rotate(-200deg) scale(0.4); } 100% { transform: none; } }
+
+.status { text-align: center; font-family: var(--font-disp); font-weight: 700; font-size: 17px; margin: 6px 0 4px; min-height: 22px; }
+.status.mine { color: var(--accent); }
+.actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 46px; }
+.actions .btn { flex: 1; max-width: 220px; }
+.choose { display: flex; justify-content: center; gap: 8px; }
+.choose > div { width: min(64px, 18vw, calc((100cqh - 64px) / 1.4)); }
+
+/* ── CARDS ── */
+.card {
+  position: relative; display: block; aspect-ratio: 5 / 7; width: 100%; border-radius: 7px;
+  background: #fbfaf7; color: #1b1b1a; border: 1px solid rgba(0,0,0,0.22);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.35); container-type: inline-size; padding: 0; font: inherit;
+  user-select: none; -webkit-user-select: none; transition: transform 0.15s, opacity 0.15s, filter 0.15s;
+}
+.card.red { color: #c8261c; }
+.card .ci { position: absolute; top: 6cqi; left: 8cqi; display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
+.card .ci b { font-family: var(--font-disp); font-weight: 700; font-size: 30cqi; letter-spacing: -0.06em; }
+.card .ci i { font-style: normal; font-size: 24cqi; }
+.card .cc { position: absolute; right: 8cqi; bottom: 6cqi; font-size: 48cqi; line-height: 1; }
+.card.joker { color: #6a4ce2; }
+.card .jk { position: absolute; left: 9cqi; top: 44%; font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13cqi; letter-spacing: 0.04em; }
+.card.trump::after { content: ''; position: absolute; left: 22%; right: 22%; top: -1px; height: 3px; border-radius: 0 0 3px 3px; background: #d4a72c; }
+.card.back { background-color: #2f7a4d; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 2px #fbfaf7, 0 1px 2px rgba(0,0,0,0.3); }
+.card.in { animation: cardin 0.25s ease-out; }
+@keyframes cardin { from { transform: translateY(-14px) scale(0.92); opacity: 0; } }
+
+.hand { display: flex; justify-content: center; padding: 18px 4px 2px; }
+.hand .card { flex: none; width: var(--cw); margin-left: calc(var(--cw) * -0.34); cursor: pointer; }
+.hand .card:first-child { margin-left: 0; }
+.hand .card.dim { filter: brightness(0.55) grayscale(0.5); cursor: default; }
+[data-theme="light"] .hand .card.dim { filter: brightness(0.78) grayscale(0.6); opacity: 0.7; }
+.hand .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 2px var(--accent), 0 6px 12px rgba(0,0,0,0.35); }
+.hand-note { text-align: center; font-size: 11.5px; color: var(--text-muted); min-height: 16px; }
+
+/* ── RESULT ── */
+.result h3 { font-family: var(--font-disp); font-size: 22px; line-height: 1.15; margin-bottom: 4px; }
+.result .line { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.mult { display: inline-block; margin-left: 6px; font-size: 11px; border-radius: 5px; padding: 1px 6px; background: #ffd34d; color: #1b1b1a; font-weight: 500; }
+.deltas { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0; font-size: 14px; }
+.deltas span:nth-child(2n) { text-align: right; font-variant-numeric: tabular-nums; }
+.buried { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+.buried .card { width: 34px; }
+
+
+/* ── SHEET (menu, notes) ── */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
+.scrim.on { display: flex; }
+.sheet {
+  width: 100%; max-width: 560px; gap: 6px; background: var(--sheet); border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  display: grid; gap: 8px; max-height: 85vh; overflow: auto; animation: up 0.2s ease-out;
+}
+@keyframes up { from { transform: translateY(30px); opacity: 0; } }
+.sheet .btn { justify-content: flex-start; min-height: 42px; }
+.sheet p { font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.sheet code { font-family: var(--font-mono); color: var(--text-primary); word-break: break-all; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 400;
+  background: #222; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; max-width: 90vw; display: none;
+}
+.toast.on { display: block; }
+.gamebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gamebar .meta { min-width: 0; line-height: 1.35; }
+.gamebar .code { font-size: 11px; color: var(--text-muted); letter-spacing: 0.08em; }
+.gamebar .pl { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gamebar .pl b { color: var(--text-primary); font-weight: 500; }
+.iconbtn { flex: none; }
+.iconbtn { width: 38px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+.iconbtn svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .card, .card.in, .dice.roll, .sheet { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="index.html"><strong>davenn</strong><span class="dc">dotcom</span></a>
+  <div class="nav-right">
+    <span class="castwrap" id="castwrap" hidden><button class="castbtn" id="castbtn" onclick="castClick()" title="Cast the table to a TV" aria-label="Cast the table to a TV"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button></span>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
+      <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
+    </button>
+    <button class="btn-install" id="btn-install" onclick="triggerInstall()" aria-label="Install" title="Install">⊕<span class="lbl">&nbsp;Install</span></button>
+  </div>
+</nav>
+
+<main id="app" aria-live="polite"></main>
+
+<div class="scrim" id="scrim" onclick="if (event.target === this) closeSheet()"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// Sheepshead. The server (api.php, sh_*) runs the game: it deals, checks
+// every move, plays the bots and keeps the money. This page shows one seat's
+// view of it, polls for changes and sends this seat's moves. See
+// docs/apps/sheepshead.md.
+// ══════════════════════════════════════════════════════════════════════════
+const API = '/api.php';
+const NET_KEY = 'sh_net', NAME_KEY = 'sh_name', N_KEY = 'sh_players', PUSH_KEY = 'sh_push';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+let net = null;          // { code, token, push } for the seat this device holds
+let view = null;         // the server's latest view of the game for this seat
+let sel = [];            // cards picked for bury or take
+let lifted = null;       // the card raised to play
+let ticker = '';         // what just happened
+let rolled = false;      // animate the die once
+let err = '';
+let pollT = null;
+
+try { net = JSON.parse(localStorage.getItem(NET_KEY) || 'null'); } catch (e) {}
+function saveNet() { try { net ? localStorage.setItem(NET_KEY, JSON.stringify(net)) : localStorage.removeItem(NET_KEY); } catch (e) {} }
+const joinParam = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+
+// ── Cards ──
+const SUIT = { C: '♣', S: '♠', H: '♥', D: '♦' };
+const isTrump = c => c === 'ZZ' || c[0] === 'Q' || c[0] === 'J' || c[1] === 'D';
+const rankTxt = c => c[0] === 'T' ? '10' : c[0];
+const cardName = c => c === 'ZZ' ? 'Joker' : rankTxt(c) + SUIT[c[1]];
+const POINTS = { A: 11, T: 10, K: 4, Q: 3, J: 2 };
+function cardHTML(c, o = {}) {
+  const cls = ['card'];
+  if (c === 'ZZ') cls.push('joker'); else if (c[1] === 'H' || c[1] === 'D') cls.push('red');
+  if (o.trump && isTrump(c)) cls.push('trump');
+  if (o.cls) cls.push(o.cls);
+  const face = c === 'ZZ'
+    ? '<span class="ci"><b>★</b></span><span class="jk">JOKER</span><span class="cc">★</span>'
+    : `<span class="ci"><b>${rankTxt(c)}</b><i>${SUIT[c[1]]}︎</i></span><span class="cc">${SUIT[c[1]]}︎</span>`;
+  const label = cardName(c) + (o.dis ? ', can’t play' : '');
+  if (o.tap) return `<button type="button" class="${cls.join(' ')}" aria-label="${label}"${o.dis ? ' disabled' : ''} onclick="${o.tap}">${face}</button>`;
+  return `<span class="${cls.join(' ')}" role="img" aria-label="${label}">${face}</span>`;
+}
+
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const diceHTML = (r, cls) => `<div class="dice${cls ? ' ' + cls : ''}" role="img" aria-label="Rolled ${r}">${Array.from({ length: 9 }, (_, k) => `<span${PIPS[r].includes(k) ? ' class="on"' : ''}></span>`).join('')}</div>`;
+
+// ── Money and names ──
+const money = c => (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toFixed(2);
+const signed = c => (c > 0 ? '+' : c < 0 ? '-' : '±') + '$' + (Math.abs(c) / 100).toFixed(2);
+const seatName = i => view && view.seats[i] ? view.seats[i].name : '?';
+const nm = i => i === (view && view.me) ? 'You' : esc(seatName(i));
+// "You, Gus and Elsie": a list of seats in words.
+const names = list => { const w = list.map((i, k) => k && i === view.me ? 'you' : nm(i)); return w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1]; };
+const dotHTML = i => `<span class="dot" style="--c: var(--s${i})"></span>`;
+const net$ = s => s.bal - 300 * (1 + s.buy);
+
+// ── Server ──
+async function call(action, body, get) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (net) headers['X-SH-Token'] = net.token;
+  const r = await fetch(API + '?action=' + action, { method: get ? 'GET' : 'POST', headers, body: get ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: 'The server sent something unexpected.' }));
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.status = r.status; e.state = j.state; throw e; }
+  return j;
+}
+
+function schedule(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
+function pollDelay() {
+  if (document.hidden) return 8000;
+  if (!view) return 1500;
+  if (view.phase === 'lobby') return 1500;
+  if (view.phase === 'ended') return 6000;
+  if (view.bot) return 700;
+  if (view.need && view.phase !== 'done') return 2500;
+  return 1100;
+}
+async function poll() {
+  if (!net) return;
+  try {
+    const r = await call(`sh_state&code=${encodeURIComponent(net.code)}&v=${view ? view.v : -1}`, null, true);
+    if (!r.same) apply(r);
+  } catch (e) {
+    if (e.status === 401 || e.status === 404) { dropSeat(e.status === 404 ? 'That game no longer exists.' : 'This phone is no longer in that game.'); return; }
+  }
+  schedule(pollDelay());
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && net) { schedule(0); keepAwake(); } });
+
+async function move(body) {
+  if (!net) return;
+  try { apply(await call('sh_move', Object.assign({ code: net.code }, body))); }
+  catch (e) { if (e.state) apply(e.state); toast(e.message); }
+  schedule(pollDelay());
+}
+
+function apply(v) {
+  const old = view;
+  if (!old || old.hn !== v.hn || old.phase !== v.phase) { sel = []; lifted = null; }
+  if (lifted && !(v.mine || []).includes(lifted)) lifted = null;
+  if (old && JSON.stringify(old.ev) !== JSON.stringify(v.ev)) { ticker = evText(v); if (v.ev && v.ev.e === 'roll') rolled = true; }
+  view = v;
+  render(old);
+}
+
+function dropSeat(msg) {
+  clearTimeout(pollT);
+  net = null; view = null; saveNet(); releaseAwake();
+  err = msg || '';
+  history.replaceState(null, '', location.pathname);
+  render();
+}
+
+// ── Starting and joining ──
+function myName() { const el = $('nm'); const v = el ? el.value.trim() : ''; try { if (v) localStorage.setItem(NAME_KEY, v); } catch (e) {} return v; }
+let wantN = +(localStorage.getItem(N_KEY) || 5);
+function setN(n) { myName(); wantN = n; try { localStorage.setItem(N_KEY, n); } catch (e) {} render(); }
+
+async function newGame() {
+  const name = myName();
+  if (!name) { err = 'Pick a name first.'; return render(); }
+  try {
+    const r = await call('sh_new', { name, n: wantN });
+    net = { code: r.state.code, token: r.token }; saveNet(); err = '';
+    apply(r.state); schedule(1500); keepAwake();
+  } catch (e) { err = e.message; render(); }
+}
+async function joinGame(code) {
+  const name = myName();
+  code = (code || ($('code') ? $('code').value : '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!name) { err = 'Pick a name first.'; return render(); }
+  if (code.length !== 5) { err = 'Game codes are five letters and numbers.'; return render(); }
+  try {
+    const r = await call('sh_join', { code, name });
+    net = { code, token: r.token }; saveNet(); err = '';
+    history.replaceState(null, '', location.pathname);
+    apply(r.state); schedule(1000); keepAwake();
+    if (localStorage.getItem(PUSH_KEY) === '1') pushSubscribe().catch(() => {});
+  } catch (e) { err = e.message; render(); }
+}
+function leaveGame() {
+  closeSheet();
+  if (!confirm(view && view.phase !== 'lobby' && view.phase !== 'ended' ? 'Leave the game? A bot will play your seat, and you can take it back by joining again.' : 'Leave this game?')) return;
+  const c = net;
+  call('sh_move', { code: c.code, move: 'leave' }).catch(() => {});
+  dropSeat('');
+}
+
+// ── What just happened, in words ──
+function evText(v) {
+  const e = v.ev; if (!e) return '';
+  const who = i => i === v.me ? 'You' : (v.seats[i] ? esc(v.seats[i].name) : '?');
+  switch (e.e) {
+    case 'pass': return `${who(e.p)} passed.`;
+    case 'pick': return `${who(e.p)} picked${e.forced ? ' (forced)' : ''}.`;
+    case 'call': return `${who(e.p)} called the ${cardName(e.c)} as partner.`;
+    case 'alone': return `${who(e.p)} ${e.p === v.me ? 'are' : 'is'} going alone.`;
+    case 'take': return `${who(e.p)} took two. ${who(e.to)} got the third card.`;
+    case 'roll': return `${who(e.p)} rolled a ${e.r}: ${who(e.to)} ${e.to === v.me ? 'are' : 'is'} the partner.`;
+    case 'bury': return `${who(e.p)} buried.`;
+    case 'play': return `${who(e.p)} played ${cardName(e.c)}.`;
+    case 'trick': return `${who(e.w)} took the trick${e.pts ? ` (${e.pts} points)` : ''}.`;
+    case 'join': return `${who(e.p)} joined.`;
+    case 'left': return 'Someone left. A bot is playing their seat.';
+    case 'bot': return `A bot took over ${who(e.p)}’s seat.`;
+    case 'buyin': return `${who(e.p)} bought back in for $3.`;
+    case 'deal': return v.hn ? `Hand ${v.hn}. ${who(v.dealer)} dealt.` : '';
+    case 'end': return 'The host ended the game.';
+  }
+  return '';
+}
+
+// ── Render ──
+function render(old) {
+  const app = $('app');
+  if (!net || !view) app.innerHTML = homeHTML();
+  else if (view.phase === 'lobby') app.innerHTML = lobbyHTML();
+  else if (view.phase === 'ended') app.innerHTML = endedHTML();
+  else app.innerHTML = gameHTML(old);
+  fitHand();
+  castSync();
+  fitLogo();
+}
+
+function homeHTML() {
+  const name = esc(localStorage.getItem(NAME_KEY) || '');
+  const nameBox = `<label class="f" for="nm">Your name</label><input class="t" id="nm" maxlength="16" autocomplete="nickname" value="${name}" placeholder="What the table calls you">`;
+  if (joinParam && !net) {
+    return `<h1>Sheepshead</h1><p class="sub">You’re joining game <b>${joinParam}</b>. Pick a name and you’re in.</p>
+      <div class="box">${nameBox}
+      <button class="btn go wide" style="margin-top:12px" onclick="joinGame('${joinParam}')">Join game ${joinParam}</button>
+      <div class="err">${esc(err)}</div></div>`;
+  }
+  return `<h1>Sheepshead</h1>
+    <p class="sub">4–6 players. Bots fill empty seats.</p>
+    <div class="box">${nameBox}<div class="err">${esc(err)}</div>
+      <label class="f" style="margin-top:12px">Players</label>
+      <div class="seg" role="group" aria-label="Players">${[4, 5, 6].map(n => `<button type="button" aria-pressed="${wantN === n}" onclick="setN(${n})">${n}</button>`).join('')}</div>
+      <button class="btn go wide" style="margin-top:12px" onclick="newGame()">Start a game</button>
+    </div>
+    <div class="box"><label class="f" for="code">Or join a game</label>
+      <div class="row"><input class="t code" id="code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" onkeydown="if (event.key === 'Enter') joinGame()">
+      <button class="btn" style="flex:0 0 auto" onclick="joinGame()">Join</button></div>
+    </div>
+    ${rulesHTML()}`;
+}
+
+function rulesHTML() {
+  return `<details class="rules box"><summary>House rules</summary><ul>
+    <li>Trump, high to low: (joker with 6), Q♣ Q♠ Q♥ Q♦, J♣ J♠ J♥ J♦, then A♦ 10♦ K♦ 9♦ 8♦ 7♦. Fail suits: A 10 K 9 8 7. Follow the suit led if you can. Queens and jacks are trump, not their suit.</li>
+    <li>Points: ace 11, ten 10, king 4, queen 3, jack 2. 120 in all. The picker’s side needs 61.</li>
+    <li><b>4 players:</b> 8 cards, no blind. Whoever plays the first two jacks are partners (one player who plays both is alone). 60–60 is a push.</li>
+    <li><b>5 players:</b> 6 cards, 2 in the blind. Pick or pass from the dealer’s left; if everyone passes the dealer must pick. The J♦ is the secret partner. Picking it up means going alone, unless you were forced: then you may call the next jack you don’t hold instead.</li>
+    <li><b>6 players:</b> the joker is the top trump. 5 cards, 3 in the blind: the picker takes 2, the player on their left gets 1; they bury 2 and 1. The picker rolls a die for a partner, counting left from the dealer (6 counts as 1).</li>
+    <li>Buried cards count for your side only if it takes a trick. Losers under 30 points pay double (schneider), with none triple (reinert).</li>
+    <li>One payout is 25¢ and each defender pays or gets one. The partner’s share is one, the picker’s the rest; alone, the picker takes them all. Buy back in for $3 any time.</li>
+  </ul></details>`;
+}
+
+function lobbyHTML() {
+  const v = view, host = v.me === v.host;
+  const seats = [];
+  for (let i = 0; i < v.n; i++) {
+    const s = v.seats[i];
+    seats.push(s
+      ? `<li>${dotHTML(i)}<span class="nm">${esc(s.name)}${i === v.me ? ' <span class="muted">(you)</span>' : ''}</span>${i === v.host ? '<span class="tag hi">host</span>' : ''}</li>`
+      : `<li class="open"><span class="dot"></span><span class="nm">Open seat</span></li>`);
+  }
+  const bots = v.n - v.seats.length;
+  return `<div class="box">
+      <div class="small-print" style="text-align:center">Game code</div>
+      <div class="codebox"><div class="bigcode">${esc(v.code)}</div>
+        <div class="btns"><button class="btn small" onclick="shareLink()">Share link</button>
+        ${host ? '<button class="btn small" onclick="tvSheet()">TV link</button>' : ''}</div></div>
+    </div>
+    <div class="box">
+      ${host ? `<label class="f">Players in this game</label>
+        <div class="seg" role="group" aria-label="Players" style="margin-bottom:10px">${[4, 5, 6].map(n => `<button type="button" aria-pressed="${v.n === n}" ${n < v.seats.length ? 'disabled' : ''} onclick="move({ move: 'players', n: ${n} })">${n}</button>`).join('')}</div>` : `<h2>${v.n} players</h2>`}
+      <ul class="seatlist">${seats.join('')}</ul>
+      ${host
+        ? `<button class="btn go wide" onclick="move({ move: 'start' })">Start game</button>
+           <p class="small-print" style="margin-top:6px;text-align:center">${bots ? `${bots} bot${bots > 1 ? 's' : ''} will fill the open seat${bots > 1 ? 's' : ''}.` : 'Every seat is taken.'}</p>`
+        : `<p class="small-print" style="text-align:center">Waiting for ${esc(seatName(v.host))} to start the game…</p>`}
+    </div>
+    <button class="btn wide" onclick="leaveGame()">Leave</button>`;
+}
+
+// The seat chips across the top, in seat order (play goes left to right).
+function chipsHTML() {
+  const v = view, res = v.phase === 'done' ? v.res : null;
+  return `<div class="chips">${v.seats.map((s, i) => {
+    const due = v.due[i] !== undefined && v.phase !== 'done';
+    const b = [];
+    if (i === v.dealer) b.push('<span class="b">Dealer</span>');
+    if (i === v.picker) b.push(`<span class="b pk">Picker${v.alone ? ' · alone' : ''}</span>`);
+    if (v.partner !== null && v.partner !== undefined && i === v.partner) b.push(`<span class="b pt">${i === v.me && !v.pknown ? 'Partner (secret)' : 'Partner'}</span>`);
+    if (v.n === 4 && teams4().includes(i)) b.push('<span class="b pt">Jacks</span>');
+    if (s.buy) b.push(`<span class="b">${s.buy} buy-in${s.buy > 1 ? 's' : ''}</span>`);
+    const d = res ? res.delta[i] : 0;
+    return `<div class="chip${due ? ' due' : ''}${i === v.me ? ' me' : ''}">
+      <div class="nm">${dotHTML(i)}<span>${esc(s.name)}${i === v.me ? ' (you)' : ''}</span>${s.bot ? '<span class="bt">bot</span>' : ''}</div>
+      <div class="row2"><span class="money${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</span></div>
+      <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+// 4-handed: the players of the first two jacks, once both are down.
+function teams4() { return view.jacks && view.jacks.length >= 2 ? [...new Set(view.jacks.slice(0, 2))] : []; }
+
+function partnerLine() {
+  const v = view;
+  if (v.n === 4) {
+    const t = teams4();
+    if (!t.length) return `Partners: the first two jacks played${v.jacks.length ? ` · ${nm(v.jacks[0])} played the first` : ''}`;
+    return t.length === 1 ? `<b>${nm(t[0])}</b> played both jacks and is alone` : `Partners: <b>${nm(t[0])}</b> and <b>${nm(t[1])}</b>`;
+  }
+  if (v.picker === null) return '';
+  if (v.alone) return `<b>${nm(v.picker)}</b> ${v.picker === v.me ? 'are' : 'is'} alone`;
+  if (v.n === 6) return v.partner !== null ? `Partner: <b>${nm(v.partner)}</b>${v.dice ? ` (rolled ${v.dice})` : ''}` : 'Partner: rolled for after the pick';
+  if (v.partner !== null && v.partner !== undefined) return `Partner: <b>${v.partner === v.me && !v.pknown ? 'you, secretly' : nm(v.partner)}</b> (${cardName(v.pcard)})`;
+  if (v.pcard) return `Partner: whoever holds the <b>${cardName(v.pcard)}</b>`;
+  return '';
+}
+
+function feltHTML(old) {
+  const v = view;
+  if (v.phase === 'done') return resultHTML();
+  let inner = '';
+  if (v.phase === 'play' && (v.trick.length || !v.last)) {
+    const fresh = old && old.trick ? old.trick.length : 0;
+    inner = v.trick.length
+      ? `<div class="trick">${v.trick.map(([s, c], k) => `<div class="tcard"><div class="card-wrap" style="width:100%">${cardHTML(c, { cls: k >= fresh && old && old.hn === v.hn ? 'in' : '' })}</div><div class="who">${dotHTML(s)}${nm(s)}</div></div>`).join('')}</div>`
+      : `<div class="felt-msg"><b>${v.turn === v.me ? 'Your lead' : `${nm(v.turn)} leads`}</b></div>`;
+  } else if (v.phase === 'play') {
+    const L = v.last;
+    inner = `<div class="trick old">${L.cards.map(([s, c]) => `<div class="tcard${s === L.win ? ' win' : ''}">${cardHTML(c)}<div class="who">${dotHTML(s)}${nm(s)}</div></div>`).join('')}</div>`;
+  } else if (v.phase === 'roll' || (v.n === 6 && v.dice && v.phase === 'bury')) {
+    inner = v.dice
+      ? `${diceHTML(v.dice, rolled ? 'roll' : '')}<div class="felt-msg">${nm(v.partner)} ${v.partner === v.me ? 'are' : 'is'} the partner</div>`
+      : `<div class="felt-msg"><b>${v.picker === v.me ? 'Roll for your partner' : `${nm(v.picker)} is rolling`}</b>1–5 count left from the dealer; 6 counts as 1</div>`;
+    rolled = false;
+  } else if (v.need === 'take') {
+    inner = `<div class="choose">${(v.blind || []).map(c => `<div>${cardHTML(c, { tap: `pickBlind('${c}')`, cls: sel.includes(c) ? 'sel' : '', trump: true })}</div>`).join('')}</div>
+      <div class="felt-msg">The third goes to ${nm((v.me + 1) % v.n)}.</div>`;
+  } else {
+    const blind = v.blindCount ? `<div class="trick">${Array.from({ length: v.blindCount }, () => '<div class="tcard"><span class="card back"></span></div>').join('')}</div>` : '';
+    inner = `${blind}<div class="felt-msg">${phaseFelt()}</div>`;
+  }
+  return `<div class="felt">${inner}<div class="ticker">${ticker}</div></div>`;
+}
+function phaseFelt() {
+  const v = view;
+  if (v.phase === 'pick') return `${v.blindCount} in the blind · ${nm(v.pickTurn)} ${v.pickTurn === v.me ? 'decide' : 'deciding'}`;
+  if (v.phase === 'call') return `${nm(v.picker)} had to pick and holds the J♦`;
+  if (v.phase === 'take') return `${nm(v.picker)} ${v.picker === v.me ? 'are' : 'is'} choosing from the blind`;
+  if (v.phase === 'bury') {
+    const who = Object.keys(v.due).map(Number);
+    return `${partnerLine()}<br>Waiting for ${names(who).replace(/^You/, 'you')} to bury`;
+  }
+  return '';
+}
+
+function resultHTML() {
+  const v = view, r = v.res;
+  if (!r) return '';
+  const side = r.side.map(nm).join(' and ');
+  let head;
+  if (r.push) head = '60 to 60: a push';
+  else if (v.n === 4) head = `${side} ${r.win ? 'won' : 'lost'} with ${r.pts}`;
+  else head = `${nm(r.picker)}${r.alone ? ' alone' : r.partner !== null ? ` and ${nm(r.partner)}` : ''} ${r.win ? 'won' : 'lost'} with ${r.pts}`;
+  const mult = r.mult === 2 ? '<span class="mult">Schneider ×2</span>' : r.mult === 3 ? '<span class="mult">Reinert ×3</span>' : '';
+  const buried = (r.buried || []).map((b, i) => b && b.length ? `<div class="buried">${nm(i)} buried ${b.map(c => cardHTML(c)).join('')}</div>` : '').join('');
+  const waiting = Object.keys(v.due).map(Number);
+  return `<div class="felt res" style="justify-content:flex-start"><div class="felt-msg" style="text-align:left">
+      <b>${head}${mult}</b>
+      ${r.push ? 'No money moves.' : `${120 - r.pts} for the other side.`}
+      ${r.forced ? ` ${nm(r.picker)} was forced to pick.` : ''}
+      ${buried}
+    </div>
+    ${waiting.length ? `<div class="ticker">Waiting for ${names(waiting).replace(/^You/, 'you')}</div>` : ''}
+  </div>`;
+}
+
+function statusHTML() {
+  const v = view, mine = !!v.need && v.phase !== 'done';
+  let t = '';
+  if (v.phase === 'done') t = v.need ? 'Hand over' : 'Waiting for the others';
+  else if (mine) t = { pick: v.pickTurn === v.dealer ? 'Everyone passed. Pick up the blind.' : 'Pick or pass?', call: 'Go alone, or call a jack?', take: 'Take two cards',
+                       roll: 'Roll for your partner', bury: `Bury ${v.buryCount} card${v.buryCount > 1 ? 's' : ''}`, play: v.trick.length ? 'Your turn' : 'Your lead' }[v.need] || '';
+  else {
+    const who = Object.keys(v.due).map(Number);
+    t = who.length ? `${names(who)}…` : '';
+  }
+  return `<div class="status${mine ? ' mine' : ''}">${t}</div>`;
+}
+
+function actionsHTML() {
+  const v = view;
+  const host = v.me === v.host;
+  if (v.phase === 'done') {
+    const others = Object.keys(v.due).map(Number).filter(i => i !== v.me);
+    return `<div class="actions">${v.need ? '<button class="btn go" onclick="move({ move: \'next\' })">Next hand</button>' : ''}
+      ${host && others.length ? '<button class="btn" onclick="move({ move: \'deal\' })">Deal now</button>' : ''}</div>`;
+  }
+  switch (v.need) {
+    case 'pick': return `<div class="actions"><button class="btn go" onclick="move({ move: 'pick' })">${v.pickTurn === v.dealer ? 'Pick up' : 'Pick'}</button>${v.pickTurn === v.dealer ? '' : '<button class="btn" onclick="move({ move: \'pass\' })">Pass</button>'}</div>`;
+    case 'call': return `<div class="actions"><button class="btn go" onclick="move({ move: 'call', alone: false })">Call the ${cardName(v.callJack)}</button><button class="btn" onclick="move({ move: 'call', alone: true })">Go alone</button></div>`;
+    case 'take': return `<div class="actions"><button class="btn go" ${sel.length === 2 ? '' : 'disabled'} onclick="move({ move: 'take', cards: sel })">Take these two</button></div>`;
+    case 'roll': return '<div class="actions"><button class="btn go" onclick="move({ move: \'roll\' })">Roll the die</button></div>';
+    case 'bury': return `<div class="actions"><button class="btn go" ${sel.length === v.buryCount ? '' : 'disabled'} onclick="move({ move: 'bury', cards: sel })">Bury ${sel.length ? sel.map(cardName).join(' ') : `${v.buryCount} card${v.buryCount > 1 ? 's' : ''}`}</button></div>`;
+    case 'play': return `<div class="actions"><button class="btn go" ${lifted ? '' : 'disabled'} onclick="playLifted()">${lifted ? `Play ${cardName(lifted)}` : 'Tap a card'}</button></div>`;
+  }
+  return '<div class="actions"></div>';
+}
+
+function handHTML() {
+  const v = view, mine = v.mine || [];
+  if (!mine.length) return '';
+  const playing = v.need === 'play', burying = v.need === 'bury';
+  const cards = mine.map(c => {
+    let tap = '', dis = false, cls = '';
+    if (playing) { dis = !v.legal.includes(c); tap = `tapCard('${c}')`; if (dis) cls = 'dim'; if (c === lifted) cls = 'sel'; }
+    else if (burying) { tap = `tapCard('${c}')`; if (sel.includes(c)) cls = 'sel'; }
+    return cardHTML(c, { tap: tap || 'void 0', dis, cls, trump: true });
+  }).join('');
+  let note = '';
+  if (playing) note = v.legal.length < mine.length ? 'Dimmed cards can’t be played.' : 'Tap a card, then tap again to play.';
+  else if (burying) note = `Buried points count for your side if it takes a trick.`;
+  else if (v.buried && v.buried.length) note = `You buried ${v.buried.map(cardName).join(' ')}.`;
+  return `<div class="hand" id="hand" style="--n:${mine.length}">${cards}</div><p class="hand-note">${note}</p>`;
+}
+
+function gameHTML(old) {
+  const v = view;
+  return `<div class="game"><div class="gamebar"><div class="meta"><div class="code">GAME ${esc(v.code)} · HAND ${v.hn}</div><div class="pl">${partnerLine() || '&nbsp;'}</div></div>
+      <button class="iconbtn" onclick="openMenu()" aria-label="Menu" title="Menu"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg></button></div>
+    ${chipsHTML()}
+    ${feltHTML(old)}
+    ${statusHTML()}
+    ${actionsHTML()}
+    ${handHTML()}</div>`;
+}
+
+function endedHTML() {
+  const v = view;
+  const order = v.seats.map((s, i) => i).sort((a, b) => net$(v.seats[b]) - net$(v.seats[a]));
+  return `<h1>Game over</h1><p class="sub">${v.log.length} hand${v.log.length === 1 ? '' : 's'} played. Final money, after buy-ins:</p>
+    <div class="box"><div class="deltas">${order.map(i => `<span style="display:flex;align-items:center;gap:6px">${dotHTML(i)}${esc(v.seats[i].name)}${v.seats[i].buy ? ` <span class="muted">(${v.seats[i].buy} buy-in${v.seats[i].buy > 1 ? 's' : ''})</span>` : ''}</span><span class="${net$(v.seats[i]) >= 0 ? 'up' : 'down'}">${signed(net$(v.seats[i]))}</span>`).join('')}</div></div>
+    <button class="btn go wide" onclick="dropSeat('')">New game</button>`;
+}
+
+// Fan the hand to fit: overlapping cards, as wide as the row allows.
+function fitHand() {
+  const h = $('hand'); if (!h) return;
+  const n = h.children.length, w = h.clientWidth - 8;
+  // Width decides on most phones; on short screens the cards are capped at
+  // about a sixth of the screen's height so the felt keeps room.
+  const cw = Math.max(34, Math.min(86, w / (1 + (n - 1) * 0.66), innerHeight * 0.16 / 1.4));
+  h.style.setProperty('--cw', cw + 'px');
+}
+window.addEventListener('resize', fitHand);
+
+// ── Choosing cards ──
+function tapCard(c) {
+  const v = view;
+  if (v.need === 'play') {
+    if (!v.legal.includes(c)) return;
+    if (lifted === c) return playLifted();
+    lifted = c; return render();
+  }
+  if (v.need === 'bury') {
+    if (sel.includes(c)) sel = sel.filter(x => x !== c);
+    else if (sel.length < v.buryCount) sel.push(c);
+    else { sel.shift(); sel.push(c); }
+    render();
+  }
+}
+function pickBlind(c) {
+  if (sel.includes(c)) sel = sel.filter(x => x !== c);
+  else { if (sel.length >= 2) sel.shift(); sel.push(c); }
+  render();
+}
+function playLifted() { if (!lifted) return; const c = lifted; lifted = null; move({ move: 'play', card: c }); }
+
+// ── Menu ──
+function openMenu() {
+  const v = view, host = v.me === v.host;
+  const humans = v.seats.map((s, i) => i).filter(i => !v.seats[i].bot && i !== v.me);
+  const items = [
+    `<button class="btn" onclick="closeSheet(); move({ move: 'buyin' })">Buy back in ($3)</button>`,
+    pushOK() ? `<button class="btn" onclick="togglePush()">${pushOn() ? 'Turn off turn notifications' : 'Notify me when it’s my turn'}</button>` : '',
+    `<button class="btn" onclick="shareLink()">Share the join link</button>`,
+    host ? `<button class="btn" onclick="tvSheet()">Put the table on a TV</button>` : '',
+    host && humans.length ? `<button class="btn" onclick="botSheet()">Let a bot play someone’s seat</button>` : '',
+    host ? `<button class="btn" onclick="closeSheet(); if (confirm('End the game for everyone?')) move({ move: 'end' })">End the game</button>` : '',
+    `<button class="btn" onclick="leaveGame()">Leave the game</button>`,
+    `<button class="btn" onclick="closeSheet()">Close</button>`,
+  ];
+  openSheet(items.join(''));
+}
+function botSheet() {
+  const v = view, humans = v.seats.map((s, i) => i).filter(i => !v.seats[i].bot && i !== v.me);
+  openSheet(`<p>Someone wandered off? A bot plays their seat until they join again.</p>
+    ${humans.map(i => `<button class="btn" onclick="closeSheet(); move({ move: 'bot', seat: ${i} })">Bot for ${esc(seatName(i))}</button>`).join('')}
+    <button class="btn" onclick="closeSheet()">Cancel</button>`);
+}
+function openSheet(html) { $('sheet').innerHTML = html; $('scrim').classList.add('on'); }
+function closeSheet() { $('scrim').classList.remove('on'); }
+let toastT = null;
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 3200); }
+
+// ── Sharing and the TV ──
+const joinURL = () => `${location.origin}/sheepshead.html?join=${view.code}`;
+const tvURL = () => `${location.origin}/sheepshead-cast.html?g=${view.code}`;
+async function shareLink() {
+  const url = joinURL();
+  try { if (navigator.share) { await navigator.share({ title: 'Sheepshead', text: `Join my Sheepshead game: ${view.code}`, url }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch (e) { toast(url); }
+}
+// Chromecast, through Google's Cast SDK and the registered Cast app
+// CAST_APP, whose receiver is sheepshead-cast.html. The SDK is loaded only
+// for the host of a running game, and only in Chrome (the one browser that
+// can cast from a web page), so nobody else's page talks to Google. The
+// Cast logo in the nav is our own button, not Google's
+// <google-cast-launcher>: that one hides itself whenever Chrome says no TV
+// can run the app, which left the host with no button and no reason. Ours
+// always shows, opens Chrome's device list with requestSession, and says
+// why if that fails. The receiver page cannot be given a query string, so the game code goes to it in a
+// message on CAST_NS once the session starts, and again if the code changes.
+const CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
+let castLoad = false, castSent = '';
+const castCan = () => !!window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+function castSync() {
+  const v = view, want = !!(v && v.me === v.host && v.phase !== 'ended' && castCan());
+  $('castwrap').hidden = !want;
+  if (!want) return;
+  if (!castLoad) {
+    castLoad = true;
+    window.__onGCastApiAvailable = ok => {
+      if (!ok) return;
+      const ctx = cast.framework.CastContext.getInstance();
+      ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+      ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, e => {
+        const S = cast.framework.SessionState;
+        if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) { castSent = ''; castSend(); }
+        if (e.sessionState === S.SESSION_STARTED) toast('The table is on the TV.');
+        $('castbtn').classList.toggle('on', e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED);
+      });
+    };
+    const sc = document.createElement('script');
+    sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+    document.head.appendChild(sc);
+  }
+  castSend();
+}
+function castSend() {
+  if (!window.cast || !cast.framework || !view) return;
+  const ses = cast.framework.CastContext.getInstance().getCurrentSession();
+  if (!ses || castSent === view.code) return;
+  castSent = view.code;
+  ses.sendMessage(CAST_NS, { code: view.code }).catch(() => { castSent = ''; });
+}
+async function castClick() {
+  if (!window.cast || !cast.framework) { toast('Cast is still loading. Try again in a moment.'); return; }
+  const ctx = cast.framework.CastContext.getInstance();
+  if (ctx.getCurrentSession()) {
+    openSheet(`<h2>Casting to the TV</h2><button class="btn" onclick="closeSheet(); cast.framework.CastContext.getInstance().endCurrentSession(true); $('castbtn').classList.remove('on')">Stop casting</button><button class="btn" onclick="closeSheet()">Keep casting</button>`);
+    return;
+  }
+  try { await ctx.requestSession(); }
+  catch (e) {
+    const code = String(e && e.code || e);
+    if (code === 'cancel') return;
+    if (code === 'receiver_unavailable') toast('No TV here can open the Sheepshead Cast app (receiver_unavailable). Check the app is published in the Cast console and the phone is on the TV’s Wi-Fi.', 12000);
+    else toast(`Cast did not start (${code}; devices: ${ctx.getCastState()}).`, 12000);
+  }
+}
+// The TV link, for Roku and anything else that cannot run a Cast app: open
+// the TV page on a laptop or tablet and mirror that screen.
+function tvSheet() {
+  closeSheet();
+  openSheet(`<h2>Put the table on a TV</h2>
+    <p><b>Chromecast:</b> tap the Cast icon at the top of the screen and pick the TV. It shows when a Chromecast is on the same Wi-Fi, in Chrome on Android or a computer.</p>
+    <p><b>Roku or anything else:</b> open this address on a laptop or tablet, then mirror that screen to the TV:</p>
+    <p><code>${esc(tvURL())}</code></p>
+    <div class="row"><button class="btn" onclick="navigator.clipboard && navigator.clipboard.writeText('${tvURL()}').then(() => toast('Copied.'))">Copy</button><a class="btn" href="${tvURL()}" target="_blank" rel="noopener">Open it here</a></div>
+    <p>The TV shows the table and a QR code that takes people straight to joining.</p>
+    <button class="btn" onclick="closeSheet()">Close</button>`);
+}
+
+// ── Turn notifications ──
+// Subscribes this browser to web push for the seat (sh_push), using the
+// site's key from cr_push_key. sw.js shows the notification unless this page
+// is open on screen. Turning it on once is remembered (sh_push), so later
+// games subscribe by themselves.
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => !!(net && net.push) && Notification.permission === 'granted';
+async function pushSubscribe() {
+  const key = (await call('cr_push_key', null, true)).key;
+  const b64 = key.replace(/-/g, '+').replace(/_/g, '/');
+  const appKey = Uint8Array.from(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)), ch => ch.charCodeAt(0));
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (sub && !(had && had.length === appKey.length && had.every((x, i) => x === appKey[i]))) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+  await call('sh_push', { code: net.code, sub: sub.toJSON() });
+  net.push = true; saveNet();
+}
+async function togglePush() {
+  closeSheet();
+  if (pushOn()) {
+    net.push = false; saveNet(); try { localStorage.setItem(PUSH_KEY, '0'); } catch (e) {}
+    call('sh_push', { code: net.code, off: true }).catch(() => {});
+    return toast('Turn notifications are off.');
+  }
+  if (Notification.permission === 'denied') return toast('Notifications are blocked for this site. Allow them in your browser’s settings.');
+  if (await Notification.requestPermission() !== 'granted') return toast('Notifications were not allowed.');
+  try { await pushSubscribe(); try { localStorage.setItem(PUSH_KEY, '1'); } catch (e) {} toast('You’ll get a notification when it’s your move.'); }
+  catch (e) { toast('Notifications could not be turned on here.'); }
+}
+
+// ── Keep the screen on during a game ──
+let wake = null;
+async function keepAwake() { try { if (navigator.wakeLock && !wake && net) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+function releaseAwake() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+
+// ── Theme ──
+function getTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  $('toggle-icon').textContent = t === 'dark' ? '🌙' : '☀️';
+  try { localStorage.setItem('sheepshead_theme', t); } catch (e) {}
+}
+function toggleTheme() { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
+$('toggle-icon').textContent = getTheme() === 'dark' ? '🌙' : '☀️';
+
+// Show "davenn" alone when "davenndotcom" would crowd the nav.
+function fitLogo() {
+  const dc = document.querySelector('.nav-logo .dc'), right = document.querySelector('.nav-right');
+  if (!dc || !right) return;
+  dc.hidden = false;
+  if (right.getBoundingClientRect().left - document.querySelector('.nav-logo').getBoundingClientRect().right < 12) dc.hidden = true;
+}
+window.addEventListener('resize', fitLogo);
+
+// ── Start ──
+if (net && joinParam && joinParam !== net.code) {
+  // A join link for a different game than the one this phone sits in.
+  if (confirm(`Join game ${joinParam}? This phone will leave game ${net.code}.`)) {
+    call('sh_move', { code: net.code, move: 'leave' }).catch(() => {});
+    net = null; saveNet();
+  }
+}
+if (net && joinParam === net.code) history.replaceState(null, '', location.pathname);
+render();
+if (net) { poll(); keepAwake(); }
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+<script>
+let _installEvt = null;
+const installBtn = document.getElementById('btn-install');
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; installBtn.classList.add('ready'); fitLogo(); });
+window.addEventListener('appinstalled', () => { _installEvt = null; installBtn.classList.remove('ready'); fitLogo(); });
+function triggerInstall() {
+  if (!_installEvt) return;
+  _installEvt.prompt();
+  _installEvt.userChoice.then(() => { _installEvt = null; installBtn.classList.remove('ready'); fitLogo(); });
+}
+</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+
+</body>
+</html>

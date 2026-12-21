@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Sheepshead table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* The TV's view of a Sheepshead game: the table, whose turn it is and the
+   money, never anyone's cards. Always dark, sized in viewport units so it
+   fills any screen. Opened by the host's Cast button, or by hand at
+   /sheepshead-cast.html?g=CODE on anything that can mirror to the TV. */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --page: #0b0d0c; --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.62); --text-muted: rgba(255,255,255,0.36);
+  --felt: #12301f; --felt-edge: #1f5236; --accent: #4cc27a; --gold: #ffd34d; --good: #2fa35a; --bad: #e0483d;
+  --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23;
+  --u: min(1vw, 1.78vh);   /* one unit of a 16:9 screen, whichever way it is shaped */
+}
+html, body { height: 100%; background: var(--page); color: var(--text-primary); font-family: 'DM Mono', monospace; overflow: hidden; cursor: none; }
+.screen { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 24); gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.4); }
+.disp { font-family: 'Syne', sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+
+/* ── The table ── */
+.table { position: relative; }
+.felt {
+  position: absolute; inset: 9% 8%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, var(--felt-edge), var(--felt) 72%);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.5) #0e2618, inset 0 0 calc(var(--u) * 6) rgba(0,0,0,0.5), 0 calc(var(--u) * 1) calc(var(--u) * 4) rgba(0,0,0,0.6);
+}
+.seat {
+  position: absolute; transform: translate(-50%, -50%); width: calc(var(--u) * 16); text-align: center;
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 1.4);
+  background: rgba(20,22,21,0.92); border: calc(var(--u) * 0.2) solid rgba(255,255,255,0.1); transition: border-color 0.3s, box-shadow 0.3s;
+}
+.seat.due { border-color: var(--accent); box-shadow: 0 0 0 calc(var(--u) * 0.3) var(--accent), 0 0 calc(var(--u) * 3) rgba(76,194,122,0.45); }
+.seat .nm { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.6); font-weight: 500; white-space: nowrap; overflow: hidden; }
+.seat .nm span { overflow: hidden; text-overflow: ellipsis; }
+.seat .money { font-size: calc(var(--u) * 2.6); margin-top: calc(var(--u) * 0.2); font-variant-numeric: tabular-nums; }
+.seat .money.neg { color: var(--bad); }
+.seat .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 0.4); margin-top: calc(var(--u) * 0.5); min-height: calc(var(--u) * 1.8); }
+.seat .sub { font-size: calc(var(--u) * 1.05); color: var(--text-muted); margin-top: calc(var(--u) * 0.4); }
+.seat .delta { position: absolute; top: calc(var(--u) * -1.6); left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 1.7); font-weight: 500; background: #141615; padding: 0 calc(var(--u) * 0.7); border-radius: calc(var(--u) * 0.6); }
+.b { font-size: calc(var(--u) * 0.95); letter-spacing: 0.05em; text-transform: uppercase; border-radius: calc(var(--u) * 0.4); padding: calc(var(--u) * 0.15) calc(var(--u) * 0.5); background: rgba(255,255,255,0.1); color: var(--text-secondary); }
+.b.pk { background: var(--accent); color: #06210f; }
+.b.pt { border: calc(var(--u) * 0.12) solid var(--accent); color: var(--accent); background: none; }
+.dot { width: calc(var(--u) * 1.1); height: calc(var(--u) * 1.1); border-radius: 50%; background: var(--c); flex: none; display: inline-block; }
+.up { color: var(--good); } .down { color: var(--bad); }
+
+/* Cards played, each in front of its player. */
+.played { position: absolute; transform: translate(-50%, -50%); width: calc(var(--u) * 6.4); }
+.card {
+  position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: calc(var(--u) * 0.7);
+  background: #fbfaf7; color: #1b1b1a; box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5); container-type: inline-size;
+}
+.card.red { color: #c8261c; }
+.card .ci { position: absolute; top: 6cqi; left: 8cqi; display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
+.card .ci b { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 30cqi; letter-spacing: -0.06em; }
+.card .ci i { font-style: normal; font-size: 24cqi; }
+.card .cc { position: absolute; right: 8cqi; bottom: 6cqi; font-size: 48cqi; line-height: 1; }
+.card.joker { color: #6a4ce2; }
+.card .jk { position: absolute; left: 9cqi; top: 44%; font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13cqi; letter-spacing: 0.04em; }
+.card.back { background-color: #2f7a4d; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 calc(var(--u) * 0.25) #fbfaf7, 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5); }
+.played.win .card { box-shadow: 0 0 0 calc(var(--u) * 0.35) var(--gold), 0 calc(var(--u) * 0.3) calc(var(--u) * 1.2) rgba(0,0,0,0.6); }
+.played.old { opacity: 0.6; }
+.played.in { animation: cardin 0.35s ease-out; }
+@keyframes cardin { from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } }
+
+.center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; width: 30%; pointer-events: none; }
+.center .big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 3.1); line-height: 1.1; }
+.center .small { font-size: calc(var(--u) * 1.4); color: var(--text-secondary); margin-top: calc(var(--u) * 0.8); line-height: 1.5; }
+.center .blind { display: flex; justify-content: center; gap: calc(var(--u) * 0.8); margin-bottom: calc(var(--u) * 1.2); }
+.center .blind .card { width: calc(var(--u) * 4.4); }
+.mult { display: inline-block; font-size: calc(var(--u) * 1.4); background: var(--gold); color: #1b1b1a; border-radius: calc(var(--u) * 0.5); padding: 0 calc(var(--u) * 0.7); margin-top: calc(var(--u) * 0.8); font-family: 'DM Mono', monospace; font-weight: 500; }
+.dice { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: calc(var(--u) * 7); height: calc(var(--u) * 7); padding: calc(var(--u) * 1.1); margin: 0 auto calc(var(--u) * 1); border-radius: calc(var(--u) * 1.4); background: #fbfaf7; box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1.4) rgba(0,0,0,0.5); }
+.dice span.on { width: 72%; aspect-ratio: 1; border-radius: 50%; background: #1b1b1a; place-self: center; }
+.dice.roll { animation: roll 0.9s ease-out; }
+@keyframes roll { 0% { transform: rotate(-300deg) scale(0.3); } 100% { transform: none; } }
+.ticker { margin-top: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.35); color: rgba(255,255,255,0.75); min-height: 1.4em; }
+
+/* ── The side: how to join, and the money ── */
+.side { display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); min-height: 0; }
+.panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.6); }
+.join { text-align: center; }
+.join .lbl { font-size: calc(var(--u) * 1.1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.join .code { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 2.9); letter-spacing: 0.06em; margin: calc(var(--u) * 0.4) 0 calc(var(--u) * 1); }
+.qr { background: #fff; border-radius: calc(var(--u) * 1); padding: calc(var(--u) * 0.8); width: 78%; margin: 0 auto; }
+.qr svg { display: block; width: 100%; height: auto; }
+.join .hint { font-size: calc(var(--u) * 1.05); color: var(--text-secondary); margin-top: calc(var(--u) * 0.9); line-height: 1.5; }
+.money-list { display: grid; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.45); }
+.money-list .r { display: flex; align-items: center; gap: calc(var(--u) * 0.7); }
+.money-list .r span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money-list .r b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.money-list .buy { font-size: calc(var(--u) * 1); color: var(--text-muted); }
+.hand-no { font-size: calc(var(--u) * 1.1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: calc(var(--u) * 1); }
+
+/* ── Lobby and the end ── */
+.lobby { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 5) calc(var(--u) * 7); }
+.lobby h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 6.4); line-height: 1; letter-spacing: -0.03em; }
+.lobby .tag { font-size: calc(var(--u) * 1.7); color: var(--text-secondary); margin: calc(var(--u) * 1.4) 0 calc(var(--u) * 3); line-height: 1.5; }
+.lobby ul { list-style: none; display: grid; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 2.2); }
+.lobby li { display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
+.lobby li.open { color: var(--text-muted); }
+.lobby li .dot { width: calc(var(--u) * 1.6); height: calc(var(--u) * 1.6); }
+.lobby .join .qr { width: 70%; }
+.lobby .join .code { font-size: calc(var(--u) * 5); }
+.lobby .join .qr { width: min(70%, 52vh); }
+.msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; font-size: calc(var(--u) * 2.4); color: var(--text-secondary); padding: 10vh; line-height: 1.5; }
+.final { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); }
+.final .money-list { font-size: calc(var(--u) * 2.6); min-width: 44%; gap: calc(var(--u) * 1.4); }
+@media (prefers-reduced-motion: reduce) { .played.in, .dice.roll { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="msg">Loading the table…</div></div>
+
+<script>
+// ── QR code (byte mode, error correction level M, versions 1-10) ──
+// Written out here rather than loaded from a library, like everything on
+// this site. Follows ISO/IEC 18004: Reed-Solomon over GF(256), the function
+// patterns, format and version bits, and the zigzag data placement. Mask 0
+// is used every time, which the standard allows; scanners read any mask.
+const QR = (() => {
+  const ECC = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];   // per block, level M
+  const BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const rawModules = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCodewords = v => Math.floor(rawModules(v) / 8) - ECC[v - 1] * BLOCKS[v - 1];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  function divisor(deg) {
+    const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1;
+    for (let i = 0; i < deg; i++) {
+      for (let j = 0; j < deg; j++) { r[j] = mul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; }
+      root = mul(root, 2);
+    }
+    return r;
+  }
+  function remainder(data, div) {
+    const r = div.map(() => 0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); }
+    return r;
+  }
+  function alignPositions(v) {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, r = [6];
+    for (let p = v * 4 + 10; r.length < n; p -= step) r.splice(1, 0, p);
+    return r;
+  }
+  return function encode(text) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let v = 1;
+    while (v <= 10 && 4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8) v++;
+    if (v > 10) throw new Error('Too long for a QR code here');
+    // Bits: mode, length, data, terminator, padding.
+    const bits = [];
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCodewords(v) * 8;
+    put(0, Math.min(4, cap - bits.length));
+    put(0, (8 - bits.length % 8) % 8);
+    for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    // Blocks, error correction, interleaving.
+    const nb = BLOCKS[v - 1], ecl = ECC[v - 1], raw = Math.floor(rawModules(v) / 8);
+    const nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), div = divisor(ecl);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const d = data.slice(k, k + shortLen - ecl + (i < nShort ? 0 : 1)); k += d.length;
+      const e = remainder(d, div);
+      if (i < nShort) d.push(0);
+      blocks.push(d.concat(e));
+    }
+    const words = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - ecl || j >= nShort) words.push(b[i]); });
+    // The grid.
+    const size = v * 4 + 17;
+    const m = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, dark) => { m[y][x] = dark; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+    } };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const al = alignPositions(v), last = al.length - 1;
+    al.forEach((ax, i) => al.forEach((ay, j) => {
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    // Format bits: level M (00) and mask 0.
+    const fdata = (0 << 3) | 0; let rem = fdata;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const fb = ((fdata << 10) | rem) ^ 0x5412, bit = (x, i) => ((x >>> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(fb, i));
+    set(8, 7, bit(fb, 6)); set(8, 8, bit(fb, 7)); set(7, 8, bit(fb, 8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(fb, i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(fb, i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(fb, i));
+    set(8, size - 8, true);
+    if (v >= 7) {
+      let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+      const vb = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const a = size - 11 + i % 3, b = Math.floor(i / 3); set(a, b, bit(vb, i)); set(b, a, bit(vb, i)); }
+    }
+    // Data, zigzag from the bottom right, then mask 0 on everything else.
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < words.length * 8) { m[y][x] = bit(words[i >>> 3], 7 - (i & 7)); i++; }
+      }
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+    return m;
+  };
+})();
+function qrSVG(text) {
+  const m = QR(text), n = m.length, q = 2;     // a quiet zone of 2 inside the white panel's own padding
+  let d = '';
+  m.forEach((row, y) => row.forEach((dark, x) => { if (dark) d += `M${x + q},${y + q}h1v1h-1z`; }));
+  return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><path d="${d}" fill="#000"/></svg>`;
+}
+</script>
+<script>
+// ── The table ──
+const API = '/api.php';
+const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+let code = cleanCode(new URLSearchParams(location.search).get('g'));
+const joinURL = () => `${location.origin}/sheepshead.html?join=${code}`;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const SUIT = { C: '♣', S: '♠', H: '♥', D: '♦' };
+const rankTxt = c => c[0] === 'T' ? '10' : c[0];
+const cardName = c => c === 'ZZ' ? 'Joker' : rankTxt(c) + SUIT[c[1]];
+const money = c => (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toFixed(2);
+const signed = c => (c > 0 ? '+' : c < 0 ? '-' : '±') + '$' + (Math.abs(c) / 100).toFixed(2);
+const dot = i => `<span class="dot" style="--c: var(--s${i})"></span>`;
+function cardHTML(c) {
+  if (c === 'back') return '<span class="card back"></span>';
+  const cls = c === 'ZZ' ? 'card joker' : (c[1] === 'H' || c[1] === 'D') ? 'card red' : 'card';
+  const face = c === 'ZZ' ? '<span class="ci"><b>★</b></span><span class="jk">JOKER</span><span class="cc">★</span>' : `<span class="ci"><b>${rankTxt(c)}</b><i>${SUIT[c[1]]}︎</i></span><span class="cc">${SUIT[c[1]]}︎</span>`;
+  return `<span class="${cls}">${face}</span>`;
+}
+
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const diceHTML = (r, cls) => `<div class="dice${cls ? ' ' + cls : ''}" role="img" aria-label="Rolled ${r}">${Array.from({ length: 9 }, (_, k) => `<span${PIPS[r].includes(k) ? ' class="on"' : ''}></span>`).join('')}</div>`;
+
+let view = null, qr = '', ticker = '';
+
+let pollT = null;
+async function poll() {
+  let wait = 1000;
+  const asked = code;
+  try {
+    const r = await fetch(`${API}?action=sh_watch&code=${code}&v=${view ? view.v : -1}`);
+    const j = await r.json();
+    if (asked !== code) return; // switched games mid-request: watch() runs the new loop
+    if (r.status === 404) { $('app').innerHTML = `<div class="msg">There is no game ${esc(code)}. Start one at davenn.com/sheepshead.html and cast again.</div>`; wait = 15000; }
+    else if (!j.same) { const old = view; if (old && JSON.stringify(old.ev) !== JSON.stringify(j.ev)) ticker = evText(j); view = j; render(old); }
+    if (view && view.phase === 'ended') wait = 10000;
+    else if (view && view.bot) wait = 600;
+  } catch (e) { wait = 4000; }
+  if (asked === code) pollT = setTimeout(poll, wait);
+}
+// Show another game: from the Cast sender's message, or the first code.
+function watch(c) {
+  c = cleanCode(c);
+  if (!c || c === code && pollT) return;
+  code = c; view = null; qr = ''; ticker = '';
+  clearTimeout(pollT); poll();
+}
+
+function evText(v) {
+  const e = v.ev; if (!e) return '';
+  const who = i => v.seats[i] ? esc(v.seats[i].name) : '?';
+  switch (e.e) {
+    case 'pass': return `${who(e.p)} passed`;
+    case 'pick': return `${who(e.p)} picked${e.forced ? ' (forced)' : ''}`;
+    case 'call': return `${who(e.p)} called the ${cardName(e.c)}`;
+    case 'alone': return `${who(e.p)} is going alone`;
+    case 'take': return `${who(e.p)} took two from the blind; ${who(e.to)} got the third`;
+    case 'roll': return `${who(e.p)} rolled a ${e.r}`;
+    case 'trick': return `${who(e.w)} took the trick${e.pts ? ` · ${e.pts} points` : ''}`;
+    case 'join': return `${who(e.p)} joined`;
+    case 'buyin': return `${who(e.p)} bought back in`;
+    case 'bot': return `A bot is playing for ${who(e.p)}`;
+  }
+  return '';
+}
+
+function render(old) {
+  const v = view;
+  if (!qr) qr = qrSVG(joinURL());
+  if (v.phase === 'lobby') return lobby();
+  if (v.phase === 'ended') return final();
+  const n = v.n, pos = seatPositions(n);
+  const res = v.phase === 'done' ? v.res : null;
+  const teams4 = v.jacks && v.jacks.length >= 2 ? [...new Set(v.jacks.slice(0, 2))] : [];
+  const seats = v.seats.map((s, i) => {
+    const b = [];
+    if (i === v.dealer) b.push('<span class="b">Dealer</span>');
+    if (i === v.picker) b.push(`<span class="b pk">Picker${v.alone ? ' · alone' : ''}</span>`);
+    if (v.partner !== null && v.partner !== undefined && i === v.partner) b.push('<span class="b pt">Partner</span>');
+    if (teams4.includes(i)) b.push('<span class="b pt">Jacks</span>');
+    if (s.bot) b.push('<span class="b">Bot</span>');
+    const due = v.due[i] !== undefined && v.phase !== 'done';
+    const d = res ? res.delta[i] : 0;
+    return `<div class="seat${due ? ' due' : ''}" style="left:${pos[i].x}%;top:${pos[i].y}%">
+      ${d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : ''}
+      <div class="nm">${dot(i)}<span>${esc(s.name)}</span></div>
+      <div class="money disp${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</div>
+      <div class="badges">${b.join('')}</div>
+      <div class="sub">${v.phase === 'play' || v.phase === 'done' ? `${s.tk} trick${s.tk === 1 ? '' : 's'}` : '&nbsp;'}</div>
+    </div>`;
+  }).join('');
+  // Cards on the table, each partway from its seat to the centre.
+  let cards = '';
+  const at = (s, c, cls) => { const p = pos[s]; return `<div class="played ${cls}" style="left:${50 + (p.x - 50) * 0.6}%;top:${50 + (p.y - 50) * 0.6}%">${cardHTML(c)}</div>`; };
+  if (v.phase === 'play' && v.trick.length) {
+    const fresh = old && old.trick && old.hn === v.hn ? old.trick.length : 0;
+    cards = v.trick.map(([s, c], k) => at(s, c, k >= fresh ? 'in' : '')).join('');
+  } else if (v.phase === 'play' && v.last) {
+    cards = v.last.cards.map(([s, c]) => at(s, c, 'old' + (s === v.last.win ? ' win' : ''))).join('');
+  }
+  $('app').innerHTML = `<div class="screen">
+    <div class="table"><div class="felt"></div>${cards}${seats}<div class="center">${center(old)}<div class="ticker">${ticker}</div></div></div>
+    <div class="side">
+      <div class="panel join"><div class="lbl">Join · Game</div><div class="code">${esc(v.code)}</div><div class="qr">${qr}</div><div class="hint">Scan to take a bot’s seat</div></div>
+      <div class="panel"><div class="hand-no">Hand ${v.hn} · Money</div>${moneyList()}</div>
+    </div></div>`;
+}
+
+// Seats around the oval, clockwise from the bottom, so play (to the left)
+// goes round the table the way it does at a real one.
+function seatPositions(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.PI / 2 + i * 2 * Math.PI / n;
+    return { x: 50 + 41 * Math.cos(a), y: 50 + 39 * Math.sin(a) };
+  });
+}
+
+function partnerLine(v) {
+  const nm = i => esc(v.seats[i].name);
+  if (v.n === 4) {
+    const t = v.jacks && v.jacks.length >= 2 ? [...new Set(v.jacks.slice(0, 2))] : [];
+    if (!t.length) return 'Partners: the first two jacks played';
+    return t.length === 1 ? `${nm(t[0])} played both jacks: alone` : `Partners: ${nm(t[0])} and ${nm(t[1])}`;
+  }
+  if (v.picker === null) return '';
+  if (v.alone) return `${nm(v.picker)} is going alone`;
+  if (v.n === 6) return v.partner !== null ? `Partner: ${nm(v.partner)}` : '';
+  if (v.partner !== null && v.partner !== undefined) return `Partner: ${nm(v.partner)} (${cardName(v.pcard)})`;
+  return v.pcard ? `Partner: whoever holds the ${cardName(v.pcard)}` : '';
+}
+
+function center(old) {
+  const v = view, nm = i => esc(v.seats[i].name);
+  const waiting = Object.keys(v.due).map(Number);
+  if (v.phase === 'done' && v.res) {
+    const r = v.res;
+    const head = r.push ? '60–60: a push'
+      : v.n === 4 ? `${r.side.map(nm).join(' & ')} ${r.win ? 'win' : 'lose'}`
+      : `${nm(r.picker)}${r.alone ? ' alone' : r.partner !== null ? ` & ${nm(r.partner)}` : ''} ${r.win ? 'win' : 'lose'}`;
+    const mult = r.mult === 2 ? '<div class="mult">Schneider · double</div>' : r.mult === 3 ? '<div class="mult">Reinert · triple</div>' : '';
+    return `<div class="big">${head}</div><div class="small">${r.pts} to ${120 - r.pts}</div>${mult}
+      ${waiting.length ? `<div class="small">Waiting for ${waiting.map(nm).join(', ')}</div>` : ''}`;
+  }
+  if (v.phase === 'pick') {
+    const blind = `<div class="blind">${Array.from({ length: v.blindCount }, () => cardHTML('back')).join('')}</div>`;
+    return `${blind}<div class="big">${nm(v.pickTurn)}</div><div class="small">${v.pickTurn === v.dealer ? 'Everyone passed, so the dealer picks' : 'Pick or pass?'}</div>`;
+  }
+  if (v.phase === 'call') return `<div class="big">${nm(v.picker)} picked</div><div class="small">Forced, holding the J♦: alone, or call a jack?</div>`;
+  if (v.phase === 'take') return `<div class="big">${nm(v.picker)} picked</div><div class="small">Taking two from the blind</div>`;
+  if (v.phase === 'roll' || (v.n === 6 && v.phase === 'bury' && v.dice)) {
+    if (!v.dice) return `<div class="big">${nm(v.picker)} rolls</div><div class="small">for a partner</div>`;
+    const anim = old && !old.dice ? ' roll' : '';
+    return `${diceHTML(v.dice, anim.trim())}<div class="big">${nm(v.partner)}</div><div class="small">is the partner</div>`;
+  }
+  if (v.phase === 'bury') return `<div class="big">Burying</div><div class="small">${partnerLine(v)}</div>`;
+  if (v.phase === 'play') {
+    const t = v.turn;
+    return v.trick.length || v.last
+      ? `<div class="small">${partnerLine(v)}</div><div class="small" style="color:#fff">${nm(t)} to play</div>`
+      : `<div class="big">${nm(t)} leads</div><div class="small">${partnerLine(v)}</div>`;
+  }
+  return '';
+}
+
+function moneyList() {
+  const v = view;
+  return `<div class="money-list">${v.seats.map((s, i) => i).sort((a, b) => v.seats[b].bal - v.seats[a].bal).map(i => {
+    const s = v.seats[i];
+    return `<div class="r">${dot(i)}<span>${esc(s.name)}${s.buy ? ` <span class="buy">${s.buy} buy-in${s.buy > 1 ? 's' : ''}</span>` : ''}</span><b class="${s.bal < 0 ? 'down' : ''}">${money(s.bal)}</b></div>`;
+  }).join('')}</div>`;
+}
+
+function lobby() {
+  const v = view, rows = [];
+  for (let i = 0; i < v.n; i++) {
+    const s = v.seats[i];
+    rows.push(s ? `<li>${dot(i)}${esc(s.name)}</li>` : `<li class="open"><span class="dot" style="--c: rgba(255,255,255,0.15)"></span>Open seat</li>`);
+  }
+  $('app').innerHTML = `<div class="lobby">
+    <div><h1>Sheepshead</h1><p class="tag">${v.n} players. Scan the code to join; ${esc(v.seats[v.host] ? v.seats[v.host].name : 'the host')} starts the game, and bots fill any empty seats.</p><ul>${rows.join('')}</ul></div>
+    <div class="join"><div class="qr">${qr}</div><div class="lbl" style="margin-top:calc(var(--u) * 2)">or enter the code at davenn.com/sheepshead.html</div><div class="code">${esc(v.code)}</div></div>
+  </div>`;
+}
+
+function final() {
+  const v = view, net = s => s.bal - 300 * (1 + s.buy);
+  $('app').innerHTML = `<div class="final"><div class="disp" style="font-size:calc(var(--u) * 6)">Game over</div>
+    <div class="money-list">${v.seats.map((s, i) => i).sort((a, b) => net(v.seats[b]) - net(v.seats[a])).map(i => `<div class="r">${dot(i)}<span>${esc(v.seats[i].name)}</span><b class="${net(v.seats[i]) >= 0 ? 'up' : 'down'}">${signed(net(v.seats[i]))}</b></div>`).join('')}</div>
+    <div style="color:var(--text-muted);font-size:calc(var(--u) * 1.5)">Net, after buy-ins · ${v.log.length} hands</div></div>`;
+}
+
+// Cast mode: this page is the Cast app the host's phone launches (see
+// CAST_APP in sheepshead.html). A Cast app's address is fixed, with no ?g=,
+// so a page opened without a code is taken to be on a TV (any device with
+// Chromecast built in, not only those whose browser says CrKey) and the code
+// comes in a message on CAST_NS.
+// - The idle timeout is off, and the media player is skipped: nothing here
+//   plays media, which is what both of those wait for.
+// - The receiver library stops the app when the last phone disconnects,
+//   and a phone disconnects whenever Chrome goes to the background or the
+//   screen locks. ctx.stop is replaced so that does nothing: the table stays
+//   up until someone stops casting, from the phone's Cast logo or the TV,
+//   which the Cast platform handles itself without calling ctx.stop.
+const CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
+if (!code || /CrKey/.test(navigator.userAgent)) {
+  if (!code) $('app').innerHTML = '<div class="msg">Connecting to the game…<br><small>Tap the Cast icon in a Sheepshead game to put its table here.</small></div>';
+  else poll();
+  const sc = document.createElement('script');
+  sc.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+  sc.onload = () => {
+    try {
+      const ctx = cast.framework.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener(CAST_NS, e => watch(e.data && e.data.code));
+      ctx.stop = () => {};
+      const opts = new cast.framework.CastReceiverOptions();
+      opts.disableIdleTimeout = true;
+      opts.skipPlayersLoad = true;
+      opts.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };
+      ctx.start(opts);
+    } catch (e) { if (!code) $('app').innerHTML = `<div class="msg">The Cast receiver did not start: ${esc(e.message || e)}</div>`; }
+  };
+  sc.onerror = () => { if (!code) $('app').innerHTML = '<div class="msg">Could not load Google’s Cast receiver. Open this page from a Sheepshead game’s TV link instead.</div>'; };
+  document.head.appendChild(sc);
+} else poll();
+// Keep a TV or laptop screen awake while the table is up.
+(async () => { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} })();
+</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+</body>
+</html>
