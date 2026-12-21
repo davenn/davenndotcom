@@ -34,8 +34,9 @@ one; the partner's share is one and the picker takes the rest (alone, all of
 them). In 4-handed each loser pays one to the other side, and a lone player
 pays or gets one with each of the three. Everyone starts with $3
 (`SH_STAKE`) and can buy back in for $3 at any time; bots buy back in by
-themselves when they hit zero. Balances can go below zero, and the stats
-show net winnings after buy-ins.
+themselves when they hit zero. Balances can go below zero, and the final
+standings (on the TV and the phone's game-over screen) show net winnings
+after buy-ins.
 
 Defaults the owner did not specify, chosen while building, all easy to
 change in the engine:
@@ -131,14 +132,21 @@ TV** shows the TV page's address, to open on a laptop or tablet and mirror.
 
 ## The phone
 
-- **Table** tab: seat chips (money, dealer, picker, partner once known, bot,
+- Every screen fits one phone screen without scrolling, down to about
+  300×570 (a small phone at a large display size). `main` is exactly the
+  viewport's height; on the game screen the felt takes whatever height is
+  left and sizes its cards from it (`cqh`), the hand's cards are capped at
+  about a sixth of the screen's height, and the seat chips are two short
+  rows with one line of tags. `main` still scrolls as a last resort, for
+  example with the keyboard open.
+- The table: seat chips (money, dealer, picker, partner once known, bot,
   buy-ins), the felt with the current or last trick, the action buttons for
   this seat's move, and the hand. Playing a card takes two taps, so a stray
   tap never plays one. Trump cards carry a thin gold mark.
-- **Stats** tab, for this game only: standings (money, net after buy-ins,
-  buy-ins, picks won, times partner, times alone), net winnings by hand as a
-  line chart, and the hand history. All of it is computed from the hand log
-  the server keeps in the state (`log`).
+- There is no stats page: an earlier Stats tab (standings, a net-winnings
+  chart and the hand history) was removed at the owner's request. The server
+  still keeps the hand log in the state (`log`), which the results and final
+  standings use.
 - The **⋯** menu: buy back in, turn notifications, share the join link,
   cast, hand a seat to a bot, end the game, leave.
 
