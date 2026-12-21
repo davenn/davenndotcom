@@ -435,6 +435,47 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS cr_vapid (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
+// Sheepshead games, one row per game for four to six phones. The whole game
+// (seats, hands, blind, tricks, money, the hand log) is one JSON document in
+// `state`, read and written under a row lock, and only ever sent trimmed to
+// what one seat (or the TV, which sees no hands) may see. A seat is claimed
+// with a random token the server keeps only as a SHA-256 hash, inside the
+// state; there are no accounts. version counts changes, so a poll that has
+// nothing new answers in a few bytes. Rows untouched for 60 days are deleted
+// when a new game is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_games (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(5)    NOT NULL UNIQUE,
+    state      MEDIUMTEXT NOT NULL,
+    version    INT        NOT NULL DEFAULT 1,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per attempt to make or join a Sheepshead game, kept for a day, so
+// one address cannot mint games or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
+)");
+
+// Turn notifications for Sheepshead: one browser push subscription per seat
+// of a game, given by sh_push and sent through Cribbage's crPushSend. Deleted
+// with the game, when the player turns notifications off or leaves the seat,
+// and when the push service says the subscription is gone.
+$pdo->exec("CREATE TABLE IF NOT EXISTS sh_push (
+    game_id    INT           NOT NULL,
+    seat       TINYINT       NOT NULL,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, seat)
+)");
+
 // Bonk Arena rooms, one row per room. A room is one phone hosting a battle
 // for up to eight phones. The game itself runs on the host's phone and goes
 // straight from phone to phone (WebRTC), so the server only introduces the
@@ -6006,6 +6047,863 @@ if ($method === 'POST' && $action === 'cr_push') {
         http_response_code(400); echo json_encode(['error' => 'That is not a push subscription this site can use.']); exit;
     }
     $pdo->prepare("REPLACE INTO cr_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SHEEPSHEAD (online, four to six players, house rules)
+// ══════════════════════════════════════════════════════════════
+// The server runs the game: it shuffles, deals, checks every move, plays the
+// bots and keeps the money, and sends each phone only its own cards. The
+// house rules (the owner's, settled when the app was made) are:
+//   4 players: 8 cards each, no blind, no picker. The players of the first
+//     two jacks played are partners against the other two; one player who
+//     plays both of them is alone against three. 60-60 is a push.
+//   5 players: 6 each, 2 in the blind. Pick or pass from the dealer's left;
+//     if everyone passes the dealer must pick. The partner is whoever holds
+//     the jack of diamonds, kept secret until it is played. A picker who
+//     holds it is alone, unless the dealer was forced to pick: then they may
+//     go alone or call the next jack they do not hold (hearts, spades, clubs).
+//   6 players: the joker is added as the top trump, 5 each, 3 in the blind.
+//     The picker takes 2 of the 3 and the player on their left gets the
+//     third; the picker buries 2 and that player buries 1. The picker rolls a
+//     die for a partner: 1-5 count seats left from the dealer, skipping the
+//     dealer, and 6 counts as 1, so the dealer's left is twice as likely. A
+//     roll that lands on the picker goes to the player on their left.
+// The picker's side needs 61 of the 120 points. Buried cards count for the
+// burier's side only if that side takes a trick. A losing side under 30
+// points pays double (schneider), with none it pays triple (reinert). One
+// payout is 25 cents, and each defender pays or gets one: with a partner,
+// the partner's share is one and the picker's the rest; alone, the picker
+// has them all. In 4-handed each loser pays one to the other side, and a
+// lone player pays or gets one with each of the three. Everyone starts with
+// $3 and can buy back in for $3 at any time.
+// A card is two characters, rank (7 8 9 T J Q K A) and suit (C S H D), or
+// 'ZZ' for the joker. tools/test-sheepshead.mjs plays thousands of bot hands
+// through this block and checks the rules and the money.
+
+// SH-ENGINE:START
+const SH_UNIT = 25;     // cents per payout
+const SH_STAKE = 300;   // cents to start with, and to buy back in
+const SH_BOTS = ['Otto', 'Gus', 'Elsie', 'Marge', 'Lars', 'Hank', 'Dot', 'Vern'];
+
+function shTrump(string $c): bool { return $c === 'ZZ' || $c[0] === 'Q' || $c[0] === 'J' || $c[1] === 'D'; }
+function shSuit(string $c): string { return shTrump($c) ? 'T' : $c[1]; }
+function shPts(string $c): int { return ['A' => 11, 'T' => 10, 'K' => 4, 'Q' => 3, 'J' => 2][$c[0]] ?? 0; }
+// Rank within trump (65 and up) or within a fail suit (1-6). Higher wins.
+function shPower(string $c): int {
+    if ($c === 'ZZ') return 100;
+    $so = ['C' => 3, 'S' => 2, 'H' => 1, 'D' => 0][$c[1]];
+    if ($c[0] === 'Q') return 87 + $so;
+    if ($c[0] === 'J') return 77 + $so;
+    $ro = strpos('789KTA', $c[0]);
+    return $c[1] === 'D' ? 65 + $ro : 1 + $ro;
+}
+function shCardName(string $c): string {
+    if ($c === 'ZZ') return 'Joker';
+    return ($c[0] === 'T' ? '10' : $c[0]) . ['C' => '♣', 'S' => '♠', 'H' => '♥', 'D' => '♦'][$c[1]];
+}
+
+function shDeck(int $n): array {
+    $d = [];
+    foreach (['C', 'S', 'H', 'D'] as $s) foreach (str_split('789TJQKA') as $r) $d[] = $r . $s;
+    if ($n === 6) $d[] = 'ZZ';
+    for ($i = count($d) - 1; $i > 0; $i--) { $j = random_int(0, $i); [$d[$i], $d[$j]] = [$d[$j], $d[$i]]; }
+    return $d;
+}
+
+// Hand order: trump high to low, then clubs, hearts, spades (so the colours
+// alternate), each high to low.
+function shSort(array $h): array {
+    $k = fn($c) => shTrump($c) ? 1000 + shPower($c) : ['C' => 300, 'H' => 200, 'S' => 100][$c[1]] + shPower($c);
+    usort($h, fn($a, $b) => $k($b) <=> $k($a));
+    return $h;
+}
+
+// Must follow the suit led (trump is one suit); otherwise anything.
+function shLegal(array $hand, array $trick): array {
+    if (!$trick) return $hand;
+    $led = shSuit($trick[0][1]);
+    $same = array_values(array_filter($hand, fn($c) => shSuit($c) === $led));
+    return $same ?: $hand;
+}
+function shBeats(string $a, string $b): bool {
+    if (shTrump($a) !== shTrump($b)) return shTrump($a);
+    return shSuit($a) === shSuit($b) && shPower($a) > shPower($b);
+}
+// The [seat, card] winning a trick so far.
+function shTrickBest(array $trick): array {
+    $best = $trick[0];
+    foreach ($trick as $p) if (shBeats($p[1], $best[1])) $best = $p;
+    return $best;
+}
+function shHandPts(array $cards): int { return array_sum(array_map('shPts', $cards)); }
+
+function shNewState(string $name, string $tokHash, int $n): array {
+    return [
+        'n' => max(4, min(6, $n)), 'phase' => 'lobby', 'host' => 0, 'hn' => 0, 'dealer' => 0,
+        'seats' => [shNewSeat($name, $tokHash)],
+        'log' => [], 'ev' => null, 't' => microtime(true),
+    ];
+}
+function shNewSeat(string $name, ?string $tokHash): array {
+    return ['name' => $name, 'bot' => $tokHash === null, 'tok' => $tokHash, 'bal' => SH_STAKE, 'buy' => 0];
+}
+
+// Fill the empty seats with bots and deal the first hand.
+function shStart(array &$S): void {
+    $used = array_column($S['seats'], 'name');
+    $pool = array_values(array_filter(SH_BOTS, fn($b) => !in_array($b, $used, true)));
+    while (count($S['seats']) < $S['n']) $S['seats'][] = shNewSeat(array_shift($pool) ?? 'Bot', null);
+    $S['dealer'] = random_int(0, $S['n'] - 1);
+    $S['hn'] = 1;
+    shDeal($S);
+}
+
+function shDeal(array &$S): void {
+    $n = $S['n'];
+    $d = shDeck($n);
+    $each = [4 => 8, 5 => 6, 6 => 5][$n];
+    $S['hands'] = [];
+    for ($i = 0; $i < $n; $i++) $S['hands'][] = array_slice($d, $i * $each, $each);
+    $S['blind'] = array_slice($d, $n * $each);
+    foreach (['picker', 'pickTurn', 'pcard', 'partner', 'next', 'dice', 'last', 'res'] as $k) $S[$k] = null;
+    $S['forced'] = false; $S['alone'] = false; $S['pknown'] = false;
+    $S['buried'] = array_fill(0, $n, null);
+    $S['trick'] = []; $S['jacks'] = [];
+    $S['won'] = array_fill(0, $n, 0); $S['tk'] = array_fill(0, $n, 0);
+    $S['ready'] = array_fill(0, $n, false);
+    $first = ($S['dealer'] + 1) % $n;
+    if ($n === 4) { $S['phase'] = 'play'; $S['turn'] = $first; }
+    else { $S['phase'] = 'pick'; $S['pickTurn'] = $first; $S['turn'] = null; }
+}
+
+function shHolder(array $S, string $c): ?int {
+    foreach ($S['hands'] as $i => $h) if (in_array($c, $h, true)) return $i;
+    return null;
+}
+// The jack a forced picker holding the jack of diamonds may call instead.
+function shCallJack(array $hand): ?string {
+    foreach (['JH', 'JS', 'JC'] as $j) if (!in_array($j, $hand, true)) return $j;
+    return null;
+}
+function shBuryCount(array $S, int $seat): int {
+    if ($S['phase'] !== 'bury') return 0;
+    if ($seat === $S['picker'] && $S['buried'][$seat] === null) return 2;
+    if ($S['n'] === 6 && $seat === $S['next'] && $S['buried'][$seat] === null) return 1;
+    return 0;
+}
+
+// Whose move it is: the seats the table is waiting on, with what each must do.
+function shDue(array $S): array {
+    switch ($S['phase']) {
+        case 'lobby': return [$S['host'] => 'start'];
+        case 'pick':  return [$S['pickTurn'] => 'pick'];
+        case 'call':  return [$S['picker'] => 'call'];
+        case 'take':  return [$S['picker'] => 'take'];
+        case 'roll':  return [$S['picker'] => 'roll'];
+        case 'bury':
+            $o = [];
+            foreach ($S['buried'] as $i => $b) if (shBuryCount($S, $i)) $o[$i] = 'bury';
+            return $o;
+        case 'play':  return [$S['turn'] => 'play'];
+        case 'done':
+            $o = [];
+            foreach ($S['seats'] as $i => $p) if (!$p['bot'] && !$S['ready'][$i]) $o[$i] = 'next';
+            return $o;
+    }
+    return [];
+}
+
+function shRemove(array &$hand, array $cards): void {
+    foreach ($cards as $c) array_splice($hand, array_search($c, $hand, true), 1);
+}
+
+// One move by one seat. Returns null, or the reason it is refused.
+function shMove(array &$S, int $me, array $b): ?string {
+    $m = (string)($b['move'] ?? '');
+    $n = $S['n'];
+    $ph = $S['phase'];
+    $isHost = $me === $S['host'];
+
+    if ($m === 'buyin') {
+        if ($ph === 'lobby' || $ph === 'ended') return 'Buy back in once the game is going.';
+        $S['seats'][$me]['bal'] += SH_STAKE; $S['seats'][$me]['buy']++;
+        $S['ev'] = ['e' => 'buyin', 'p' => $me];
+        return null;
+    }
+    if ($m === 'end') {
+        if (!$isHost) return 'Only the host can end the game.';
+        $S['phase'] = 'ended'; $S['ev'] = ['e' => 'end'];
+        return null;
+    }
+    if ($m === 'players') {
+        if ($ph !== 'lobby' || !$isHost) return 'Only the host can change that, before the game starts.';
+        $k = (int)($b['n'] ?? 0);
+        if ($k < 4 || $k > 6) return 'Sheepshead here is for 4, 5 or 6 players.';
+        if ($k < count($S['seats'])) return count($S['seats']) . ' people have already joined.';
+        $S['n'] = $k;
+        return null;
+    }
+    if ($m === 'start') {
+        if ($ph !== 'lobby' || !$isHost) return 'Only the host can start the game.';
+        shStart($S); $S['ev'] = ['e' => 'deal'];
+        return null;
+    }
+    if ($m === 'bot') {
+        // The host hands a seat whose player has wandered off to a bot.
+        $t = (int)($b['seat'] ?? -1);
+        if (!$isHost || $ph === 'lobby' || $t === $me || !isset($S['seats'][$t]) || $S['seats'][$t]['bot']) return 'Only the host can hand someone else’s seat to a bot.';
+        $S['seats'][$t]['bot'] = true; $S['seats'][$t]['tok'] = null;
+        if ($ph === 'done') $S['ready'][$t] = true;
+        $S['ev'] = ['e' => 'bot', 'p' => $t];
+        shMaybeNext($S);
+        return null;
+    }
+    if ($m === 'leave') {
+        shLeave($S, $me);
+        return null;
+    }
+    if ($m === 'deal') {
+        if ($ph !== 'done' || !$isHost) return 'Only the host can deal before everyone is ready.';
+        shNextHand($S);
+        return null;
+    }
+
+    $due = shDue($S);
+    if (($due[$me] ?? null) === null) return 'It isn’t your move.';
+    $kind = $due[$me];
+
+    if ($kind === 'pick') {
+        if ($m === 'pass') {
+            if ($me === $S['dealer']) return 'Everyone passed, so the dealer has to pick.';
+            $S['pickTurn'] = ($me + 1) % $n;
+            $S['ev'] = ['e' => 'pass', 'p' => $me];
+            return null;
+        }
+        if ($m !== 'pick') return 'Pick or pass.';
+        $S['picker'] = $me; $S['pickTurn'] = null;
+        $S['forced'] = $me === $S['dealer'];
+        $S['ev'] = ['e' => 'pick', 'p' => $me, 'forced' => $S['forced']];
+        if ($n === 6) { $S['phase'] = 'take'; return null; }
+        $S['hands'][$me] = array_merge($S['hands'][$me], $S['blind']);
+        $S['blind'] = [];
+        $S['pcard'] = 'JD';
+        if (in_array('JD', $S['hands'][$me], true)) {
+            if ($S['forced'] && shCallJack($S['hands'][$me]) !== null) { $S['phase'] = 'call'; return null; }
+            $S['alone'] = true;                 // secret until the jack of diamonds turns up
+        } else {
+            $S['partner'] = shHolder($S, 'JD');
+        }
+        $S['phase'] = 'bury';
+        return null;
+    }
+    if ($kind === 'call') {
+        if ($m !== 'call') return 'Go alone or call a jack.';
+        if (!empty($b['alone'])) {
+            $S['alone'] = true; $S['pknown'] = true; $S['pcard'] = null;
+            $S['ev'] = ['e' => 'alone', 'p' => $me];
+        } else {
+            $j = shCallJack($S['hands'][$me]);
+            $S['pcard'] = $j; $S['partner'] = shHolder($S, $j);
+            $S['ev'] = ['e' => 'call', 'p' => $me, 'c' => $j];
+        }
+        $S['phase'] = 'bury';
+        return null;
+    }
+    if ($kind === 'take') {
+        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
+        if ($m !== 'take' || count($cards) !== 2 || array_diff($cards, $S['blind'])) return 'Take two cards from the blind.';
+        $rest = array_values(array_diff($S['blind'], $cards));
+        $S['next'] = ($me + 1) % $n;
+        $S['hands'][$me] = array_merge($S['hands'][$me], $cards);
+        $S['hands'][$S['next']] = array_merge($S['hands'][$S['next']], $rest);
+        $S['blind'] = [];
+        $S['phase'] = 'roll';
+        $S['ev'] = ['e' => 'take', 'p' => $me, 'to' => $S['next']];
+        return null;
+    }
+    if ($kind === 'roll') {
+        if ($m !== 'roll') return 'Roll for your partner.';
+        $r = random_int(1, 6);
+        $p = ($S['dealer'] + ($r === 6 ? 1 : $r)) % $n;
+        if ($p === $me) $p = ($me + 1) % $n;
+        $S['dice'] = $r; $S['partner'] = $p; $S['pknown'] = true;
+        $S['phase'] = 'bury';
+        $S['ev'] = ['e' => 'roll', 'p' => $me, 'r' => $r, 'to' => $p];
+        return null;
+    }
+    if ($kind === 'bury') {
+        $k = shBuryCount($S, $me);
+        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
+        if ($m !== 'bury' || count($cards) !== $k || array_diff($cards, $S['hands'][$me])) return "Bury $k card" . ($k > 1 ? 's' : '') . '.';
+        shRemove($S['hands'][$me], $cards);
+        $S['buried'][$me] = $cards;
+        $S['ev'] = ['e' => 'bury', 'p' => $me];
+        if (!shDue($S)) { $S['phase'] = 'play'; $S['turn'] = ($S['dealer'] + 1) % $n; }
+        return null;
+    }
+    if ($kind === 'play') {
+        $c = (string)($b['card'] ?? '');
+        if ($m !== 'play' || !in_array($c, $S['hands'][$me], true)) return 'Play a card from your hand.';
+        if (!in_array($c, shLegal($S['hands'][$me], $S['trick']), true)) return 'You have to follow suit.';
+        shRemove($S['hands'][$me], [$c]);
+        $S['trick'][] = [$me, $c];
+        if ($n === 4 && $c[0] === 'J') $S['jacks'][] = $me;
+        if ($c === $S['pcard']) $S['pknown'] = true;
+        $S['ev'] = ['e' => 'play', 'p' => $me, 'c' => $c];
+        if (count($S['trick']) < $n) { $S['turn'] = ($me + 1) % $n; return null; }
+        $w = shTrickBest($S['trick'])[0];
+        $pts = shHandPts(array_column($S['trick'], 1));
+        $S['won'][$w] += $pts; $S['tk'][$w]++;
+        $S['last'] = ['cards' => $S['trick'], 'win' => $w, 'pts' => $pts];
+        $S['trick'] = [];
+        $S['turn'] = $w;
+        $S['ev'] = ['e' => 'trick', 'p' => $me, 'c' => $c, 'w' => $w, 'pts' => $pts];
+        if (!$S['hands'][$w]) shScore($S);
+        return null;
+    }
+    if ($kind === 'next') {
+        if ($m !== 'next') return 'Tap Next hand when you’re ready.';
+        $S['ready'][$me] = true;
+        shMaybeNext($S);
+        return null;
+    }
+    return 'Unknown move.';
+}
+
+// Deal the next hand once every person at the table is ready (or the host
+// says so: move 'deal').
+function shMaybeNext(array &$S): void {
+    if ($S['phase'] !== 'done' || shDue($S)) return;
+    shNextHand($S);
+}
+function shNextHand(array &$S): void {
+    foreach ($S['seats'] as &$p) if ($p['bot'] && $p['bal'] <= 0) { $p['bal'] += SH_STAKE; $p['buy']++; }
+    unset($p);
+    $S['dealer'] = ($S['dealer'] + 1) % $S['n'];
+    $S['hn']++;
+    shDeal($S);
+    $S['ev'] = ['e' => 'deal'];
+}
+
+// A player leaves: in the lobby their seat goes; in a game a bot takes it
+// over, keeping its money, and anyone can take it back by joining. When the
+// host goes, the next person becomes host; when the last person goes, the
+// game is over.
+function shLeave(array &$S, int $me): void {
+    if ($S['phase'] === 'lobby') {
+        array_splice($S['seats'], $me, 1);
+        $S['host'] = 0;
+    } else {
+        $S['seats'][$me]['bot'] = true; $S['seats'][$me]['tok'] = null;
+        if ($S['phase'] === 'done') $S['ready'][$me] = true;
+        if ($me === $S['host']) foreach ($S['seats'] as $i => $p) if (!$p['bot']) { $S['host'] = $i; break; }
+    }
+    $S['ev'] = ['e' => 'left', 'p' => $me];
+    $humans = array_filter($S['seats'], fn($p) => !$p['bot']);
+    if (!$humans) { $S['phase'] = 'ended'; return; }
+    shMaybeNext($S);
+}
+
+// Count the hand, settle the money and log it.
+function shScore(array &$S): void {
+    $n = $S['n'];
+    $res = ['push' => false, 'buried' => $S['buried']];
+    $won = $S['won'];
+    if ($n === 4) {
+        $side = array_values(array_unique([$S['jacks'][0], $S['jacks'][1]]));
+    } else {
+        $side = [$S['picker']];
+        if ($S['partner'] !== null) $side[] = $S['partner'];
+    }
+    $sideTricks = array_sum(array_map(fn($i) => $S['tk'][$i], $side));
+    $pts = array_sum(array_map(fn($i) => $won[$i], $side));
+    // Buried points go to the burier's side if it took a trick, else to the other.
+    foreach ($S['buried'] as $i => $cards) {
+        if (!$cards) continue;
+        $onSide = in_array($i, $side, true);
+        $tookTrick = $onSide ? $sideTricks > 0 : array_sum($S['tk']) - $sideTricks > 0;
+        if ($onSide === $tookTrick) $pts += shHandPts($cards);
+    }
+    $other = 120 - $pts;
+    $win = $pts >= 61;
+    if ($n === 4 && $pts === 60) { $res['push'] = true; $mult = 0; }
+    else { $lose = $win ? $other : $pts; $mult = $lose === 0 ? 3 : ($lose < 30 ? 2 : 1); }
+    $sign = $win ? 1 : -1;
+    $delta = array_fill(0, $n, 0);
+    $u = SH_UNIT * $mult;
+    if ($n === 4) {
+        $lone = count($side) === 1;
+        foreach (range(0, 3) as $i) {
+            $mine = in_array($i, $side, true);
+            $delta[$i] = ($mine ? $sign : -$sign) * $u * ($lone && $mine ? 3 : 1);
+        }
+    } else {
+        $def = $n - count($side);
+        foreach (range(0, $n - 1) as $i) if (!in_array($i, $side, true)) $delta[$i] = -$sign * $u;
+        if ($S['partner'] !== null) { $delta[$S['partner']] = $sign * $u; $delta[$S['picker']] = $sign * $u * ($def - 1); }
+        else $delta[$S['picker']] = $sign * $u * $def;
+    }
+    foreach ($delta as $i => $d) $S['seats'][$i]['bal'] += $d;
+    $res += ['side' => $side, 'pts' => $pts, 'win' => $win, 'mult' => $mult, 'delta' => $delta,
+             'picker' => $S['picker'], 'partner' => $S['partner'], 'alone' => $S['picker'] !== null && $S['partner'] === null,
+             'forced' => $S['forced'], 'won' => $won, 'tk' => $S['tk']];
+    $S['res'] = $res;
+    $S['pknown'] = true;
+    $S['phase'] = 'done';
+    foreach ($S['seats'] as $i => $p) $S['ready'][$i] = $p['bot'];
+    $S['log'][] = [
+        'hn' => $S['hn'], 'dealer' => $S['dealer'], 'picker' => $S['picker'], 'partner' => $S['partner'],
+        'alone' => $res['alone'], 'forced' => $S['forced'], 'side' => $side, 'pts' => $pts, 'win' => $win,
+        'mult' => $mult, 'push' => $res['push'], 'delta' => $delta,
+        'bal' => array_column($S['seats'], 'bal'), 'buy' => array_column($S['seats'], 'buy'),
+    ];
+}
+
+// ── Bots ──
+// Simple, honest players: they see only their own cards and what has been
+// played, and know their partner only when a real player would.
+
+function shStrength(array $hand): array {
+    $s = 0; $t = 0;
+    foreach ($hand as $c) {
+        if (shTrump($c)) { $t++; $s += $c === 'ZZ' ? 4 : ($c[0] === 'Q' ? 3 : ($c[0] === 'J' ? 2 : 1)); }
+        elseif ($c[0] === 'A') $s += 1;
+    }
+    return [$s, $t];
+}
+
+// Is $other on $me's side, as far as $me can know?
+function shKnownFriend(array $S, int $me, int $other): bool {
+    if ($me === $other) return true;
+    if ($S['n'] === 4) {
+        if (count($S['jacks']) < 2) return false;
+        $side = array_unique([$S['jacks'][0], $S['jacks'][1]]);
+        return in_array($me, $side, true) === in_array($other, $side, true);
+    }
+    $pk = $S['picker'];
+    $iAmPartner = $me === $S['partner'];
+    if ($me === $pk) return $S['pknown'] && $other === $S['partner'];
+    if ($iAmPartner) return $other === $pk;
+    // A defender: everyone but the picker and the partner, once known.
+    return $other !== $pk && $S['pknown'] && $other !== $S['partner'];
+}
+function shOnPickerSide(array $S, int $me): bool {
+    if ($S['n'] === 4) {
+        $jacks = count(array_filter($S['hands'][$me], fn($c) => $c[0] === 'J'));
+        return $jacks >= 1 || in_array($me, array_slice($S['jacks'], 0, 2), true);
+    }
+    return $me === $S['picker'] || $me === $S['partner'];
+}
+
+function shBotBury(array $hand, int $k): array {
+    $count = [];
+    foreach ($hand as $c) if (!shTrump($c)) $count[$c[1]] = ($count[$c[1]] ?? 0) + 1;
+    $score = [];
+    foreach ($hand as $c) {
+        if (shTrump($c)) { $score[$c] = -200 + shPower($c); continue; }  // only if nothing else
+        $v = $c[0] === 'A' ? -20 : shPts($c) * 2;
+        if ($count[$c[1]] === 1) $v += 6;                                 // leaves a void
+        $score[$c] = $v - shPower($c) / 10;
+    }
+    arsort($score);
+    return array_slice(array_keys($score), 0, $k);
+}
+
+function shBotPlay(array $S, int $me): string {
+    $hand = $S['hands'][$me];
+    $legal = shLegal($hand, $S['trick']);
+    if (count($legal) === 1) return $legal[0];
+    $byPower = fn($a, $b) => shPower($a) <=> shPower($b);
+    $low = function ($cards) use ($byPower) {   // least points, then weakest; trump last
+        usort($cards, fn($a, $b) => [shTrump($a), shPts($a), shPower($a)] <=> [shTrump($b), shPts($b), shPower($b)]);
+        return $cards[0];
+    };
+    if (!$S['trick']) {
+        $trumps = array_values(array_filter($legal, 'shTrump'));
+        $fail = array_values(array_filter($legal, fn($c) => !shTrump($c)));
+        if (shOnPickerSide($S, $me) && count($trumps) >= 2) { usort($trumps, $byPower); return end($trumps); }
+        foreach ($fail as $c) if ($c[0] === 'A') return $c;
+        return $fail ? $low($fail) : $low($trumps);
+    }
+    [$ws, $wc] = shTrickBest($S['trick']);
+    $last = count($S['trick']) === $S['n'] - 1;
+    if (shKnownFriend($S, $me, $ws) && ($last || shPower($wc) >= 87)) {
+        // Partner has it: give them points, but not a high trump.
+        usort($legal, fn($a, $b) => [shPts($b) - (shTrump($b) && shPower($b) >= 77 ? 30 : 0), -shPower($b)]
+                                  <=> [shPts($a) - (shTrump($a) && shPower($a) >= 77 ? 30 : 0), -shPower($a)]);
+        return $legal[0];
+    }
+    $beat = array_values(array_filter($legal, fn($c) => shBeats($c, $wc)));
+    $trickPts = shHandPts(array_column($S['trick'], 1));
+    if ($beat && !shKnownFriend($S, $me, $ws) && ($last || $trickPts > 0 || shOnPickerSide($S, $me))) {
+        usort($beat, $byPower);
+        return $last ? $beat[0] : end($beat);
+    }
+    return $low($legal);
+}
+
+// The one move a bot at seat $me makes now.
+function shBotMove(array $S, int $me, string $kind): array {
+    $hand = $S['hands'][$me];
+    switch ($kind) {
+        case 'pick':
+            if ($me === $S['dealer']) return ['move' => 'pick'];
+            [$s, $t] = shStrength($hand);
+            $h = count($hand);
+            $go = ($S['n'] === 5 ? ($t >= 4 && $s >= 8) : ($t >= 3 && $s >= 7)) || $t >= $h - 1;
+            return ['move' => $go ? 'pick' : 'pass'];
+        case 'call':
+            return ['move' => 'call', 'alone' => shStrength($hand)[0] >= 16];
+        case 'take':
+            $b = $S['blind'];
+            usort($b, fn($x, $y) => (shTrump($y) ? 100 + shPower($y) : shPts($y) * 3 + shPower($y))
+                                  <=> (shTrump($x) ? 100 + shPower($x) : shPts($x) * 3 + shPower($x)));
+            return ['move' => 'take', 'cards' => array_slice($b, 0, 2)];
+        case 'roll':
+            return ['move' => 'roll'];
+        case 'bury':
+            return ['move' => 'bury', 'cards' => shBotBury($hand, shBuryCount($S, $me))];
+        case 'play':
+            return ['move' => 'play', 'card' => shBotPlay($S, $me)];
+    }
+    return ['move' => 'next'];
+}
+
+// The bot that is due to move, if any, and what it must do.
+function shBotDue(array $S): ?array {
+    if (in_array($S['phase'], ['lobby', 'done', 'ended'], true)) return null;
+    foreach (shDue($S) as $seat => $kind) if ($S['seats'][$seat]['bot']) return [$seat, $kind];
+    return null;
+}
+// How long a bot waits before moving, so people can follow the play: longer
+// after a trick is taken, so everyone sees who took it.
+function shBotDelay(array $S): float {
+    $e = $S['ev']['e'] ?? '';
+    if ($e === 'trick') return 2.2;
+    if ($e === 'deal') return 1.5;
+    return 1.0;
+}
+// SH-ENGINE:END
+
+// The game as one seat may see it, or as the TV sees it ($me null): no one
+// else's cards, the blind only to the picker choosing from it, and who the
+// hidden partner is only once a real player would know.
+function shView(array $row, array $S, ?int $me): array {
+    $ph = $S['phase'];
+    $seats = [];
+    foreach ($S['seats'] as $i => $p) {
+        $seats[] = ['name' => $p['name'], 'bot' => $p['bot'], 'bal' => $p['bal'], 'buy' => $p['buy'],
+                    'cards' => isset($S['hands'][$i]) ? count($S['hands'][$i]) : 0, 'tk' => $S['tk'][$i] ?? 0];
+    }
+    $due = shDue($S);
+    $v = [
+        'code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me, 'n' => $S['n'], 'phase' => $ph,
+        'host' => $S['host'], 'hn' => $S['hn'], 'dealer' => $S['dealer'], 'seats' => $seats,
+        'due' => (object)$due, 'ev' => $S['ev'], 'log' => $S['log'],
+        'bot' => shBotDue($S) !== null,
+    ];
+    if ($ph === 'lobby' || !isset($S['hands'])) return $v;
+    $knowsPartner = $S['pknown'] || ($me !== null && $me === $S['partner']);
+    $v += [
+        'picker' => $S['picker'], 'forced' => $S['forced'], 'pickTurn' => $S['pickTurn'],
+        'pcard' => $S['pcard'], 'partner' => $knowsPartner ? $S['partner'] : null,
+        'alone' => $S['pknown'] ? $S['alone'] : false, 'pknown' => $S['pknown'],
+        'next' => $S['next'], 'dice' => $S['dice'], 'turn' => $S['turn'],
+        'trick' => $S['trick'], 'last' => $S['last'], 'jacks' => $S['jacks'],
+        'blindCount' => count($S['blind']), 'res' => $ph === 'done' || $ph === 'ended' ? $S['res'] : null,
+        'ready' => $S['ready'],
+    ];
+    if ($me === null || !isset($S['hands'][$me])) return $v;
+    $hand = $S['hands'][$me];
+    $v['mine'] = shSort($hand);
+    $v['need'] = $due[$me] ?? null;
+    $v['legal'] = ($due[$me] ?? null) === 'play' ? shLegal($hand, $S['trick']) : [];
+    $v['buried'] = $S['buried'][$me];
+    $v['buryCount'] = shBuryCount($S, $me);
+    if ($ph === 'take' && $me === $S['picker']) $v['blind'] = shSort($S['blind']);
+    if ($ph === 'call' && $me === $S['picker']) $v['callJack'] = shCallJack($hand);
+    return $v;
+}
+
+function shName($s): string {
+    return mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 16);
+}
+function shCode($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
+function shErr(int $code, string $msg, array $extra = []): void {
+    http_response_code($code); echo json_encode(['error' => $msg] + $extra); exit;
+}
+
+// Which seat the X-SH-Token header holds in this game, or answer 401.
+function shSeat(array $S): int {
+    $h = hash('sha256', (string)($_SERVER['HTTP_X_SH_TOKEN'] ?? ''));
+    foreach ($S['seats'] as $i => $p) if ($p['tok'] !== null && hash_equals($p['tok'], $h)) return $i;
+    shErr(401, 'This device is not playing in that game.');
+}
+
+// Caps making and joining games per address per hour; joins are capped too
+// so codes cannot be guessed at speed.
+function shLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM sh_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM sh_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) shErr(429, 'Too many tries from here this hour. Try again later.');
+    $pdo->prepare("INSERT INTO sh_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+
+// Lets a due bot make its move, if it has waited long enough. Bots move only
+// when somebody looks (a phone's poll or the TV's), one move per look, which
+// paces them without anything running on the server between requests. The
+// first check is a plain read, so a poll with no bot to move takes no lock.
+function shTick(PDO $pdo, string $code): void {
+    $st = $pdo->prepare("SELECT state FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $raw = $st->fetchColumn();
+    if (!$raw) return;
+    $S = json_decode($raw, true);
+    if (!shBotDue($S) || microtime(true) - $S['t'] < shBotDelay($S)) return;
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    $S = json_decode($row['state'], true);
+    $due = shBotDue($S);
+    if (!$due || microtime(true) - $S['t'] < shBotDelay($S)) { $pdo->rollBack(); return; }
+    $before = $S;
+    if (shMove($S, $due[0], shBotMove($S, $due[0], $due[1])) !== null) { $pdo->rollBack(); return; }
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    $GLOBALS['sh_after'] = [$row, $before, $S];
+}
+
+function shSave(PDO $pdo, array &$row, array &$S): void {
+    $S['t'] = microtime(true);
+    $row['state'] = json_encode($S, JSON_UNESCAPED_UNICODE);
+    $row['version'] = (int)$row['version'] + 1;
+    $pdo->prepare("UPDATE sh_games SET state = ?, version = ? WHERE id = ?")->execute([$row['state'], $row['version'], $row['id']]);
+}
+
+// What to tell a person who has just been handed something to do.
+function shTurnText(array $S, string $kind): ?string {
+    switch ($kind) {
+        case 'pick': return $S['pickTurn'] === $S['dealer'] && $S['n'] > 4 ? 'Everyone passed. You have to pick.' : 'Your call: pick or pass.';
+        case 'call': return 'You were forced to pick and hold the J♦. Go alone or call a jack.';
+        case 'take': return 'You picked. Take two cards from the blind.';
+        case 'roll': return 'Roll for your partner.';
+        case 'play': return 'Your turn to play.';
+    }
+    return null;
+}
+
+// After a change, tell each person who now has a move to make, and did not
+// before, through their push subscription if they have one. Runs after the
+// answer has gone where PHP-FPM allows, so a slow push service never holds
+// up the game.
+function shNotify(PDO $pdo, array $row, array $before, array $S): void {
+    $was = shDue($before);
+    $send = [];
+    foreach (shDue($S) as $seat => $kind) {
+        if ($S['seats'][$seat]['bot'] || $kind === 'next' || $kind === 'start') continue;
+        if (($was[$seat] ?? null) === $kind && $before['hn'] === $S['hn']) continue;
+        $k = shBuryCount($S, $seat);
+        $text = $kind === 'bury' ? "Bury $k card" . ($k > 1 ? 's.' : '.') : shTurnText($S, $kind);
+        if ($text !== null) $send[$seat] = $text;
+    }
+    if (!$send) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    foreach ($send as $seat => $text) {
+        try {
+            $st = $pdo->prepare("SELECT * FROM sh_push WHERE game_id = ? AND seat = ?");
+            $st->execute([$row['id'], $seat]);
+            $sub = $st->fetch();
+            if (!$sub) continue;
+            $code = crPushSend($pdo, $sub, ['title' => 'Sheepshead', 'body' => $text, 'tag' => 'sh' . $row['code'],
+                                            'url' => '/sheepshead.html', 'icon' => '/icons/sheepshead-192.png']);
+            if ($code === 404 || $code === 410) $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $seat]);
+        } catch (Throwable $e) {}
+    }
+}
+
+// POST ?action=sh_new  body: { name, n }
+// Starts a Sheepshead game for n players (4-6) and takes the first seat, as
+// host. Answers the game's five-character code, which others join with, and
+// a seat token the page keeps and sends as X-SH-Token from then on. No
+// account: losing the token means losing the seat (a bot keeps it warm, and
+// joining again takes it back). Capped at 20 games per address per hour.
+if ($method === 'POST' && $action === 'sh_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    shLimit($pdo, 'new', 20);
+    $pdo->exec("DELETE FROM sh_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
+    $pdo->exec("DELETE FROM sh_push WHERE game_id NOT IN (SELECT id FROM sh_games)");
+    $token = bin2hex(random_bytes(16));
+    $S = shNewState($name, hash('sha256', $token), (int)($b['n'] ?? 5));
+    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
+    for ($try = 0; ; $try++) {
+        $code = '';
+        for ($i = 0; $i < 5; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        try {
+            $pdo->prepare("INSERT INTO sh_games (code, state) VALUES (?, ?)")->execute([$code, json_encode($S, JSON_UNESCAPED_UNICODE)]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 4) throw $e;                 // a duplicate code, five times running
+        }
+    }
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    echo json_encode(['token' => $token, 'state' => shView($row, $S, 0)]);
+    exit;
+}
+
+// POST ?action=sh_join  body: { code, name }
+// Takes a seat in a game from its code (or the link in the TV's QR code).
+// Before the game starts it is a new seat; once it has started, it is a seat
+// a bot is playing, whose cards and money the newcomer takes over. A game
+// with every seat held by a person answers 409. Capped at 30 tries per
+// address per hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'sh_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    shLimit($pdo, 'join', 30);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); shErr(404, 'No game with that code.'); }
+    $S = json_decode($row['state'], true);
+    if ($S['phase'] === 'ended') { $pdo->rollBack(); shErr(409, 'That game is over.'); }
+    $token = bin2hex(random_bytes(16));
+    $before = $S;
+    if ($S['phase'] === 'lobby') {
+        if (count($S['seats']) >= $S['n']) { $pdo->rollBack(); shErr(409, 'That game is full. The host can make room for up to 6.'); }
+        $S['seats'][] = shNewSeat($name, hash('sha256', $token));
+        $me = count($S['seats']) - 1;
+    } else {
+        $me = null;
+        foreach ($S['seats'] as $i => $p) if ($p['bot']) { $me = $i; break; }
+        if ($me === null) { $pdo->rollBack(); shErr(409, 'Every seat in that game is taken.'); }
+        $S['seats'][$me]['bot'] = false;
+        $S['seats'][$me]['name'] = $name;
+        $S['seats'][$me]['tok'] = hash('sha256', $token);
+        if ($S['phase'] === 'done') $S['ready'][$me] = false;
+    }
+    $S['ev'] = ['e' => 'join', 'p' => $me];
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    echo json_encode(['token' => $token, 'state' => shView($row, $S, $me)]);
+    shNotify($pdo, $row, $before, $S);
+    exit;
+}
+
+// GET ?action=sh_state&code=X&v=N  header: X-SH-Token
+// The game as this seat sees it. Phones poll this; each poll may let a due
+// bot move first (shTick). If the game is still at version N it answers only
+// {v, same: true}, and that poll is left out of the an_api request counts,
+// which polling would otherwise swamp.
+if ($method === 'GET' && $action === 'sh_state') {
+    $code = shCode($_GET['code'] ?? '');
+    shTick($pdo, $code);
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    $S = json_decode($row['state'], true);
+    $me = shSeat($S);
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true]);
+    } else {
+        echo json_encode(shView($row, $S, $me));
+    }
+    if (!empty($GLOBALS['sh_after'])) shNotify($pdo, ...$GLOBALS['sh_after']);
+    exit;
+}
+
+// GET ?action=sh_watch&code=X&v=N
+// The table as the TV shows it: everything everyone can see, and no one's
+// cards. Open to anyone with the code, which is the same code that joins
+// the game. Polls like sh_state, and lets a due bot move the same way.
+if ($method === 'GET' && $action === 'sh_watch') {
+    $code = shCode($_GET['code'] ?? '');
+    shTick($pdo, $code);
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true]);
+    } else {
+        echo json_encode(shView($row, json_decode($row['state'], true), null));
+    }
+    if (!empty($GLOBALS['sh_after'])) shNotify($pdo, ...$GLOBALS['sh_after']);
+    exit;
+}
+
+// POST ?action=sh_move  body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
+// One move: pick, pass, call (alone or the next jack), take (two blind
+// cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+// next hand), buyin, leave; and for the host: players (n, in the lobby),
+// start, deal (without waiting for everyone), bot (hand a seat to a bot)
+// and end. The server checks it is this seat's move and legal. Answers the
+// new state, or 409 with the reason and the current state, so the page can
+// catch up. Then tells anyone it hands a move to (shNotify).
+if ($method === 'POST' && $action === 'sh_move') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $pdo->beginTransaction();
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ? FOR UPDATE");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) { $pdo->rollBack(); shErr(404, 'That game no longer exists.'); }
+    $S = json_decode($row['state'], true);
+    $me = shSeat($S);
+    $before = $S;
+    $err = shMove($S, $me, $b);
+    if ($err !== null) { $pdo->rollBack(); shErr(409, $err, ['state' => shView($row, $before, $me)]); }
+    shSave($pdo, $row, $S);
+    $pdo->commit();
+    if (($b['move'] ?? '') === 'leave') {
+        $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['left' => true]);
+    } else {
+        echo json_encode(shView($row, $S, $me));
+    }
+    shNotify($pdo, $row, $before, $S);
+    exit;
+}
+
+// POST ?action=sh_push  body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
+// header: X-SH-Token
+// Turns turn notifications on or off for this seat of a game. The page gets
+// the key to subscribe with from cr_push_key, which Cribbage shares. The
+// subscription must point at a known push service. One per seat.
+if ($method === 'POST' && $action === 'sh_push') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $st = $pdo->prepare("SELECT * FROM sh_games WHERE code = ?");
+    $st->execute([shCode($b['code'] ?? '')]);
+    $row = $st->fetch();
+    if (!$row) shErr(404, 'That game no longer exists.');
+    $me = shSeat(json_decode($row['state'], true));
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM sh_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        shErr(400, 'That is not a push subscription this site can use.');
+    }
+    $pdo->prepare("REPLACE INTO sh_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
         ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
     echo json_encode(['on' => true]);
     exit;

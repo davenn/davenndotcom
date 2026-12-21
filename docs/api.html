@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">117 endpoints · 59 tables</p>
+    <p class="counts">123 endpoints · 62 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1841,6 +1841,109 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Sheepshead</h2>
+        <div class="op post" id="post-sh_join" data-search="sh_join post sheepshead takes a seat in a game from its code (or the link in the tv's qr code).">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_join</span>
+                <span class="op-sum">Takes a seat in a game from its code (or the link in the TV's QR code).</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes a seat in a game from its code (or the link in the TV's QR code). Before the game starts it is a new seat; once it has started, it is a seat a bot is playing, whose cards and money the newcomer takes over. A game with every seat held by a person answers 409. Capped at 30 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (two blind">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_move</span>
+                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (two blind</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (two blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_new" data-search="sh_new post sheepshead starts a sheepshead game for n players (4-6) and takes the first seat, as">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_new</span>
+                <span class="op-sum">Starts a Sheepshead game for n players (4-6) and takes the first seat, as</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts a Sheepshead game for n players (4-6) and takes the first seat, as host. Answers the game's five-character code, which others join with, and a seat token the page keeps and sends as X-SH-Token from then on. No account: losing the token means losing the seat (a bot keeps it warm, and joining again takes it back). Capped at 20 games per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, n }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sh_push" data-search="sh_push post sheepshead header: x-sh-token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sh_push</span>
+                <span class="op-sum">header: X-SH-Token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">header: X-SH-Token Turns turn notifications on or off for this seat of a game. The page gets the key to subscribe with from cr_push_key, which Cribbage shares. The subscription must point at a known push service. One per seat.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-sh_state" data-search="sh_state get sheepshead the game as this seat sees it. phones poll this; each poll may let a due">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sh_state</span>
+                <span class="op-sum">The game as this seat sees it. Phones poll this; each poll may let a due</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The game as this seat sees it. Phones poll this; each poll may let a due bot move first (shTick). If the game is still at version N it answers only {v, same: true}, and that poll is left out of the an_api request counts, which polling would otherwise swamp.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N  header: X-SH-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="op get" id="get-sh_watch" data-search="sh_watch get sheepshead the table as the tv shows it: everything everyone can see, and no one's">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sh_watch</span>
+                <span class="op-sum">The table as the TV shows it: everything everyone can see, and no one's</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The table as the TV shows it: everything everyone can see, and no one's cards. Open to anyone with the code, which is the same code that joins the game. Polls like sh_state, and lets a due bot move the same way.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Gifts</h2>
         <div class="op post" id="post-gf_idea_delete" data-search="gf_idea_delete post gifts ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2477,6 +2580,28 @@ ip         VARCHAR(45) NOT NULL
 kind       VARCHAR(8)  NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip (ip, kind, created_at)</code></pre>
+        <p class="group">Sheepshead</p>
+        <h3>sh_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(5)    NOT NULL UNIQUE
+state      MEDIUMTEXT NOT NULL
+version    INT        NOT NULL DEFAULT 1
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>sh_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
+        <h3>sh_push</h3>
+        <pre><code>game_id    INT           NOT NULL
+seat       TINYINT       NOT NULL
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (game_id, seat)</code></pre>
         <p class="group">Finance</p>
         <h3>fn_vault</h3>
         <pre><code>id         TINYINT     NOT NULL PRIMARY KEY

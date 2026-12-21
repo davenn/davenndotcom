@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v119';
+const CACHE = 'davenn-v120';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -15,6 +15,8 @@ const SHELL = [
   '/signspotter.html',
   '/cribbage.html',
   '/bonk.html',
+  '/sheepshead.html',
+  '/sheepshead-cast.html',
   '/glucose.html',
   '/bgcast.html',
   '/nflpool.html',
@@ -76,8 +78,8 @@ self.addEventListener('fetch', e => {
   );
 });
 
-// Push notifications (Cribbage's turn notifications and Secret Santa's
-// notices and messages, sent by api.php). The payload is { title, body,
+// Push notifications (Cribbage's and Sheepshead's turn notifications and
+// Secret Santa's notices and messages, sent by api.php). The payload is { title, body,
 // tag, url, icon }; icon defaults to Cribbage's. Nothing is shown while the page it
 // belongs to is open on screen: the player can already see it's their turn.
 self.addEventListener('push', e => {
