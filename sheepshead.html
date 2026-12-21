@@ -78,7 +78,13 @@ nav {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 0 1rem; z-index: 200;
 }
-.nav-logo { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; white-space: nowrap; }
+.nav-logo { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; white-space: nowrap; min-width: 0; overflow: hidden; }
+/* Narrow phones (or a large display size): tighter nav, and Install becomes its icon alone. */
+@media (max-width: 380px) {
+  nav { padding: 0 0.75rem; }
+  .nav-right { gap: 0.5rem; }
+  .btn-install .lbl { display: none; }
+}
 .nav-logo strong { color: #fff; }
 .nav-right { display: flex; align-items: center; gap: 0.9rem; }
 .tabs { display: none; gap: 2px; background: rgba(255,255,255,0.07); border-radius: 8px; padding: 2px; }
@@ -100,7 +106,8 @@ nav {
 
 /* ── LAYOUT ── */
 main { max-width: 560px; margin: 0 auto; padding: calc(var(--nav-h) + 16px) 14px calc(28px + env(safe-area-inset-bottom)); }
-h1 { font-family: var(--font-disp); font-weight: 800; font-size: 34px; letter-spacing: -0.02em; line-height: 1.05; }
+/* "Sheepshead" is one long word in a wide face: it scales with the screen so it never pushes the page wider (about 9.9 widths of its font size). */
+h1 { font-family: var(--font-disp); font-weight: 800; font-size: min(34px, 9vw); letter-spacing: -0.02em; line-height: 1.05; }
 h2 { font-family: var(--font-disp); font-weight: 700; font-size: 17px; margin-bottom: 10px; }
 .sub { color: var(--text-secondary); font-size: 13px; line-height: 1.55; margin: 8px 0 20px; }
 .box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
@@ -133,7 +140,8 @@ details.rules summary { cursor: pointer; font-size: 13px; color: var(--text-seco
 details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; color: var(--text-secondary); }
 
 /* ── LOBBY ── */
-.bigcode { font-family: var(--font-disp); font-weight: 800; font-size: 52px; letter-spacing: 0.12em; text-align: center; line-height: 1; margin: 6px 0 4px; }
+/* The code is about 7.4 font-sizes wide; it shrinks to fit the box on narrow phones. */
+.bigcode { font-family: var(--font-disp); font-weight: 800; font-size: min(52px, calc((100vw - 64px) / 7.6)); letter-spacing: 0.12em; text-align: center; line-height: 1; margin: 6px 0 4px; }
 .seatlist { list-style: none; display: grid; gap: 6px; margin: 4px 0 14px; }
 .seatlist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
 .seatlist li.open { background: none; border: 1px dashed var(--border); color: var(--text-muted); }
@@ -227,7 +235,9 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 
 /* ── STATS ── */
 table.st { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-table.st th { text-align: right; font-weight: 400; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); padding: 4px 4px 6px; }
+/* Seven columns at 5 or 6 players: headers wrap, and on the narrowest phones the table scrolls inside its box rather than widening the page. */
+.st-wrap { overflow-x: auto; }
+table.st th { text-align: right; font-weight: 400; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); padding: 4px 4px 6px; vertical-align: bottom; line-height: 1.3; }
 table.st td { text-align: right; padding: 7px 4px; border-top: 1px solid var(--border); }
 table.st th:first-child, table.st td:first-child { text-align: left; }
 table.st td:first-child { display: flex; align-items: center; gap: 6px; }
@@ -287,7 +297,7 @@ table.st td:first-child { display: flex; align-items: center; gap: 6px; }
     <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
       <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
     </button>
-    <button class="btn-install" id="btn-install" onclick="triggerInstall()">⊕&nbsp;Install</button>
+    <button class="btn-install" id="btn-install" onclick="triggerInstall()" aria-label="Install" title="Install">⊕<span class="lbl">&nbsp;Install</span></button>
   </div>
 </nav>
 
@@ -774,7 +784,7 @@ function statsHTML() {
     return `<li><b>Hand ${h.hn}</b> · ${side}${h.forced ? ' (forced)' : ''} · ${what}${me ? ` · you <span class="${me > 0 ? 'up' : 'down'}">${signed(me)}</span>` : ''}</li>`;
   }).join('');
   return `<div class="box"><h2>Standings</h2>
-      <table class="st"><thead><tr><th>Player</th><th>Money</th><th>Net</th><th>Buy-ins</th>${v.n > 4 ? '<th>Picks won</th><th>Partner</th><th>Alone</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+      <div class="st-wrap"><table class="st"><thead><tr><th>Player</th><th>Money</th><th>Net</th><th>Buy-ins</th>${v.n > 4 ? '<th>Picks won</th><th>Partner</th><th>Alone</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="small-print" style="margin-top:8px">Net is money now, less $3 and $3 for each buy-in.</p></div>
     <div class="box"><h2>Net winnings by hand</h2>${log.length ? '<div class="chart" id="chart"><div class="tip" id="tip"></div></div>' : '<p class="small-print">Play a hand and it shows up here.</p>'}</div>
     ${log.length ? `<div class="box"><h2>Hands</h2><ul class="hist">${hist}</ul></div>` : ''}`;
