@@ -417,29 +417,39 @@ function final() {
     <div style="color:var(--text-muted);font-size:calc(var(--u) * 1.5)">Net, after buy-ins · ${v.log.length} hands</div></div>`;
 }
 
-// On a Chromecast (its browser says CrKey) this page is the Cast app the
-// phone launches (see CAST_APP in sheepshead.html). A Cast app's address is
-// fixed, so the game code comes in a message on CAST_NS rather than in ?g=.
-// The idle timeout is off so the table stays up while phones sleep, and the
-// media player is skipped because nothing here plays media.
+// Cast mode: this page is the Cast app the host's phone launches (see
+// CAST_APP in sheepshead.html). A Cast app's address is fixed, with no ?g=,
+// so a page opened without a code is taken to be on a TV (any device with
+// Chromecast built in, not only those whose browser says CrKey) and the code
+// comes in a message on CAST_NS.
+// - The idle timeout is off, and the media player is skipped: nothing here
+//   plays media, which is what both of those wait for.
+// - The receiver library stops the app when the last phone disconnects,
+//   and a phone disconnects whenever Chrome goes to the background or the
+//   screen locks. ctx.stop is replaced so that does nothing: the table stays
+//   up until someone stops casting, from the phone's Cast logo or the TV,
+//   which the Cast platform handles itself without calling ctx.stop.
 const CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
-if (/CrKey/.test(navigator.userAgent)) {
-  if (!code) $('app').innerHTML = '<div class="msg">Connecting to the game…</div>';
+if (!code || /CrKey/.test(navigator.userAgent)) {
+  if (!code) $('app').innerHTML = '<div class="msg">Connecting to the game…<br><small>Tap the Cast icon in a Sheepshead game to put its table here.</small></div>';
   else poll();
   const sc = document.createElement('script');
   sc.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
   sc.onload = () => {
-    const ctx = cast.framework.CastReceiverContext.getInstance();
-    ctx.addCustomMessageListener(CAST_NS, e => watch(e.data && e.data.code));
-    const opts = new cast.framework.CastReceiverOptions();
-    opts.disableIdleTimeout = true;
-    opts.skipPlayersLoad = true;
-    opts.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };
-    ctx.start(opts);
+    try {
+      const ctx = cast.framework.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener(CAST_NS, e => watch(e.data && e.data.code));
+      ctx.stop = () => {};
+      const opts = new cast.framework.CastReceiverOptions();
+      opts.disableIdleTimeout = true;
+      opts.skipPlayersLoad = true;
+      opts.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };
+      ctx.start(opts);
+    } catch (e) { if (!code) $('app').innerHTML = `<div class="msg">The Cast receiver did not start: ${esc(e.message || e)}</div>`; }
   };
+  sc.onerror = () => { if (!code) $('app').innerHTML = '<div class="msg">Could not load Google’s Cast receiver. Open this page from a Sheepshead game’s TV link instead.</div>'; };
   document.head.appendChild(sc);
-} else if (!code) $('app').innerHTML = '<div class="msg">Open this page from a Sheepshead game: tap the Cast icon, or use the TV link in the game’s menu.</div>';
-else poll();
+} else poll();
 // Keep a TV or laptop screen awake while the table is up.
 (async () => { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} })();
 </script>

@@ -111,9 +111,14 @@ Android only casts registered Cast apps, never an arbitrary page.
 - A Cast app's URL is fixed, so the TV page cannot get `?g=`. The phone sends
   `{ code }` on the namespace `urn:x-cast:com.davenn.sheepshead` when the
   session starts or resumes, and again if the host moves to another game.
-- On the Chromecast (user agent `CrKey`) the TV page loads the CAF receiver,
-  turns the idle timeout off and skips the media player. It then polls the
-  server itself, so it keeps going when the host's phone locks.
+- Opened with no `?g=` (as a Cast app always is), or on a `CrKey` browser,
+  the TV page loads the CAF receiver, turns the idle timeout off and skips
+  the media player. It then polls the server itself.
+- The CAF library stops the app when the last phone disconnects, and a phone
+  disconnects whenever Chrome goes to the background or the screen locks: the
+  first live cast closed this way. The page replaces `ctx.stop` with a no-op,
+  so the table stays up until someone stops casting from the phone's Cast
+  logo or the TV, which the Cast platform handles without `ctx.stop`.
 - If the app ID ever changes, or the receiver URL moves, both the constant
   and the registration in the Cast console have to change together.
 
