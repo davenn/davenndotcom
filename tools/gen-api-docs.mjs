@@ -53,6 +53,7 @@ const PREFIX_GROUPS = [
   ['diy_', 'DIY Projects'],
   ['cp_', 'Confidence Pool'],
   ['fb_', 'Face Breaker'],
+  ['sk_', 'Ski Patrol'],
   ['xc_', 'WildcatsXC'],
   ['ml_', 'Movie List'],
   ['cr_', 'Cribbage'],
@@ -86,14 +87,14 @@ const EXPLICIT_GROUPS = {
 // Order groups appear in the output.
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
-  'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker',
+  'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker', 'Ski Patrol',
   'Reaction Test', 'Movie List', 'Cribbage', 'Bonk Arena', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
 const TABLE_GROUPS = [
   ['tb_', 'Toolshare'], ['ft_', 'Flight Tracker'], ['bg_', 'Glucose'],
-  ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'],
+  ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'], ['sk_', 'Ski Patrol'],
   ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Bonk Arena'], ['sh_', 'Sheepshead'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
   ['ss_', 'Secret Santa'], ['an_', 'Analytics'],
 ];

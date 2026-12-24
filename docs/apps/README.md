@@ -20,6 +20,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Track Timer | [tracktimer.md](tracktimer.md) | saved sessions |
 | Reaction Test | [reactiontest.md](reactiontest.md) | weekly top ten |
 | Face Breaker | [facebreaker.md](facebreaker.md) | weekly top ten |
+| Ski Patrol (unlisted) | [skipatrol.md](skipatrol.md) | all-time leaderboard |
 | Crumple | [crumple.md](crumple.md) | none |
 | Pomodoro | [pomodoro.md](pomodoro.md) | none |
 | Cribbage | [cribbage.md](cribbage.md) | none |

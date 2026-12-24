@@ -140,6 +140,14 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS fb_scores (
     INDEX idx_week_score (week_start, score)
 )");
 
+$pdo->exec("CREATE TABLE IF NOT EXISTS sk_scores (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(10)  NOT NULL UNIQUE,
+    ms         INT          NOT NULL,
+    created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ms (ms)
+)");
+
 $pdo->exec("CREATE TABLE IF NOT EXISTS dt_scores (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     name          VARCHAR(60)  NOT NULL,
@@ -1627,6 +1635,44 @@ if ($method === 'POST' && $action === 'fb_save_score') {
     $pdo->prepare("INSERT INTO fb_scores (name, score, week_start) VALUES (?, ?, ?)")
         ->execute([$name, $score, $weekStart]);
     echo json_encode(['success' => true, 'rank' => $above + 1]); exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SKI PATROL — LEADERBOARD
+// ══════════════════════════════════════════════════════════════
+
+// GET ?action=sk_board — the ten fastest patrollers of all time (no auth).
+// One row per name, holding that name's best time.
+if ($method === 'GET' && $action === 'sk_board') {
+    $rows = $pdo->query("SELECT name, ms FROM sk_scores ORDER BY ms ASC, id ASC LIMIT 10")->fetchAll();
+    foreach ($rows as &$r) $r['ms'] = (int)$r['ms'];
+    unset($r);
+    echo json_encode(['success' => true, 'scores' => $rows]); exit;
+}
+
+// POST ?action=sk_save  body: { name, ms } — no auth required.
+// A name keeps only its fastest time, so a slower run answers success with
+// improved:false and the rank of the time already on the board. Times under
+// 75 seconds are refused: the four hills alone take longer than that flat out.
+if ($method === 'POST' && $action === 'sk_save') {
+    $body = json_decode(file_get_contents('php://input'), true);
+    // The game's own keyboard only has these characters
+    $name = preg_replace('/[^A-Z0-9 ]/', '', strtoupper((string)($body['name'] ?? '')));
+    $name = trim(substr(trim($name), 0, 10));
+    $ms   = intval($body['ms'] ?? 0);
+    if ($name === '' || $ms < 75000 || $ms > 3600000) {
+        http_response_code(400); echo json_encode(['error' => 'Invalid input.']); exit;
+    }
+    $stmt = $pdo->prepare("SELECT ms FROM sk_scores WHERE name = ?");
+    $stmt->execute([$name]);
+    $old = $stmt->fetchColumn();
+    $improved = $old === false || $ms < (int)$old;
+    $pdo->prepare("INSERT INTO sk_scores (name, ms) VALUES (?, ?) ON DUPLICATE KEY UPDATE ms = LEAST(ms, VALUES(ms))")
+        ->execute([$name, $ms]);
+    $best = $improved ? $ms : (int)$old;
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM sk_scores WHERE ms < ?");
+    $stmt->execute([$best]);
+    echo json_encode(['success' => true, 'improved' => $improved, 'best' => $best, 'rank' => (int)$stmt->fetchColumn() + 1]); exit;
 }
 
 // ══════════════════════════════════════════════════════════════

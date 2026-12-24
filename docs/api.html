@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">123 endpoints · 62 tables</p>
+    <p class="counts">125 endpoints · 63 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1488,6 +1488,39 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Ski Patrol</h2>
+        <div class="op get" id="get-sk_board" data-search="sk_board get ski patrol one row per name, holding that name's best time.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sk_board</span>
+                <span class="op-sum">One row per name, holding that name's best time.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One row per name, holding that name's best time.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">the ten fastest patrollers of all time (no auth).</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sk_save" data-search="sk_save post ski patrol a name keeps only its fastest time, so a slower run answers success with">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sk_save</span>
+                <span class="op-sum">A name keeps only its fastest time, so a slower run answers success with</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">A name keeps only its fastest time, so a slower run answers success with improved:false and the rank of the time already on the board. Times under 75 seconds are refused: the four hills alone take longer than that flat out.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, ms } — no auth required.</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Reaction Test</h2>
         <div class="op delete" id="delete-clear_reaction_week" data-search="clear_reaction_week delete reaction test ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2486,6 +2519,13 @@ score      INT          NOT NULL
 week_start DATE         NOT NULL
 created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 INDEX idx_week_score (week_start, score)</code></pre>
+        <p class="group">Ski Patrol</p>
+        <h3>sk_scores</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+name       VARCHAR(10)  NOT NULL UNIQUE
+ms         INT          NOT NULL
+created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+INDEX idx_ms (ms)</code></pre>
         <p class="group">Reaction Test</p>
         <h3>reaction_scores</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY

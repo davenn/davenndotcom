@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v126';
+const CACHE = 'davenn-v127';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -25,6 +25,7 @@ const SHELL = [
   '/finance.html',
   '/gifts.html',
   '/secretsanta.html',
+  '/skipatrol.html',
   '/notify.html',
   // Real file paths only. addAll() rejects as a whole if any single entry
   // fails, which would leave every app above uncached — so never list a
