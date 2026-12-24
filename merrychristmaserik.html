@@ -143,6 +143,7 @@ const C = {
   K:'#1a1c2c', W:'#ffffff', w:'#c4d6ea', R:'#dc2a35', r:'#93162b', S:'#f3b78f', s:'#cf8360', B:'#70401f', b:'#43240f',
   Y:'#ffd23f', y:'#c98a1a', G:'#3f9b4b', g:'#1f5d3a', L:'#3d7be0', l:'#234a9c', P:'#a9d96c', p:'#ff8fb0', O:'#f58a2c',
   N:'#7a4a2c', n:'#54301c', D:'#8a94a6', d:'#565f73', V:'#8f5bd6', v:'#5b358f', C:'#46c6d6', M:'#e8edf5',
+  H:'#f3d272', // blonde
 };
 const rect = (x, y, w, h, c, g = ctx) => { g.fillStyle = C[c] || c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
@@ -216,9 +217,9 @@ function person(o) {
 }
 const ERIK = { H:'M', h:'K', A:'B', F:'B', E:'l', J:'R', j:'r', X:'W', T:'K', Z:'Y' };
 const CAST = {
-  ERIK, BROOKS: { A:'y', J:'O', j:'y', T:'l' }, CALI: { A:'B', J:'p', j:'R', T:'K', long:1 }, CARLI: { A:'y', J:'C', j:'l', T:'l', long:1 },
-  LEVI: { H:'L', h:'l', A:'B', J:'G', j:'g', T:'K' }, ETHAN: { H:'O', A:'B', J:'Y', j:'y', T:'l' }, OWEN: { H:'O', A:'B', J:'Y', j:'y', T:'l' },
-  ISAAC: { A:'B', J:'S', j:'s', T:'N', abs:1 }, 'GRANDMA D': { A:'D', J:'V', j:'v', T:'K', long:1 }, 'DUBBA D': { H:'g', h:'G', A:'D', J:'N', j:'n', T:'l' },
+  ERIK, BROOKS: { A:'H', E:'L', J:'O', j:'y', T:'l' }, CALI: { A:'H', E:'L', J:'p', j:'R', T:'K', long:1 }, CARLI: { A:'H', E:'L', J:'C', j:'l', T:'l', long:1 },
+  LEVI: { H:'L', h:'l', A:'H', E:'L', J:'G', j:'g', T:'K' }, ETHAN: { A:'H', E:'L', J:'Y', j:'y', T:'l' }, OWEN: { A:'H', E:'L', J:'Y', j:'y', T:'l' },
+  ISAAC: { A:'H', E:'L', J:'S', j:'s', T:'N', abs:1 }, 'GRANDMA D': { A:'D', J:'V', j:'v', T:'K', long:1 }, 'DUBBA D': { H:'g', h:'G', A:'D', J:'N', j:'n', T:'l' },
   CLARK: { A:'M', J:'P', j:'G', T:'N' }, ANDREW: { A:'B', F:'b', J:'L', j:'l', T:'K' }, HEATHER: { A:'O', J:'R', j:'r', T:'K', long:1 },
   ALEXA: { A:'b', J:'C', j:'l', T:'V', long:1 }, JACOB: { H:'R', h:'W', A:'B', J:'V', j:'v', T:'K' },
 };
@@ -270,14 +271,21 @@ SP.CHAIR = canvasOf(50, 34, px => { px(24, 0, 1, 10, 'K'); px(3, 10, 44, 2, 'd')
   px(58, 23, 9, 3, 'r'); px(59, 23, 2, 1, 'W'); px(60, 25, 5, 6 + f * 2, 'p'); px(62, 26, 1, 4 + f * 2, 'R'); // grin, tongue
   px(46, 27, 10, 3, 'R'); px(51, 30, 3, 3, 'Y');
 }, true));
-for (const n of ['GUS0', 'GUS1', 'DOG', 'TOE', 'BISON', 'WOLF']) SP[n + '_F'] = flip(SP[n]);
+// Muffin: a goldfish on the run, in two flops. TANK is the tipped-over fish tank left behind.
+[0, 1].forEach(f => SP['FISH' + f] = canvasOf(24, 18, px => {
+  const t = f ? 3 : -3; px(2, 7 + t, 3, 6, 'O'); px(4, 8 + (f ? 1 : -1), 4, 4, 'O'); px(1, 6 + t, 2, 3, 'y'); px(1, 11 + t, 2, 3, 'y');
+  px(9, 5, 10, 9, 'O'); px(7, 7, 14, 5, 'O'); px(10, 11, 8, 3, 'Y'); px(11, 2, 6, 3, 'y'); px(11, f ? 14 : 13, 4, 2, 'y'); px(10, 6, 1, 6, 'W'); px(13, 5, 1, 8, 'W');
+  px(16, 6, 4, 4, 'W'); px(18, 7, 2, 2, 'K'); px(20, 10, 2, 2, 'p');
+}, true));
+SP.TANK = canvasOf(28, 20, px => { px(2, 3, 22, 15, 'M'); px(3, 9, 20, 8, 'C'); px(3, 15, 20, 2, 'y'); px(6, 10, 2, 5, 'G'); px(11, 12, 5, 3, 'V'); px(5, 5, 1, 7, 'W'); px(2, 2, 22, 1, 'd'); px(2, 17, 22, 1, 'd'); px(24, 12, 3, 6, 'C'); }, true);
+for (const n of ['FISH0', 'FISH1', 'GUS0', 'GUS1', 'DOG', 'TOE', 'BISON', 'WOLF']) SP[n + '_F'] = flip(SP[n]);
 const spr = (n, x, y) => ctx.drawImage(SP[n], Math.round(x - SP[n].width / 2), Math.round(y - SP[n].height)); // x centre, y feet
 
 // Portraits, 32x32, mouth shut and mouth open
 const LOOK = {
-  ERIK: { cap:1, hair:'B', beard:'B', eye:'L', j:'R', cross:1, bg:'#9fd3ef' }, BROOKS: { hair:'y', messy:1, j:'O', bg:'#c5e8a8' },
-  CALI: { hair:'B', long:1, j:'p', bg:'#ffe08a' }, CARLI: { hair:'y', long:1, j:'C', bg:'#f4b8c8', radio:1 }, LEVI: { hat:'L', hair:'B', j:'G', bg:'#cfd9f5' },
-  ISAAC: { hair:'B', messy:1, bare:1, j:'S', bg:'#f0c08a' }, 'DUBBA D': { hat:'g', hair:'D', stache:'D', j:'N', bg:'#5b6fa8' }, 'GRANDMA D': { hair:'D', long:1, glasses:1, j:'V', bg:'#5b6fa8' },
+  ERIK: { cap:1, hair:'B', beard:'B', eye:'L', j:'R', cross:1, bg:'#9fd3ef' }, BROOKS: { hair:'H', eye:'L', messy:1, j:'O', bg:'#c5e8a8' },
+  CALI: { hair:'H', eye:'L', long:1, j:'p', bg:'#ffe08a' }, CARLI: { hair:'H', eye:'L', long:1, j:'C', bg:'#f4b8c8', radio:1 }, LEVI: { hat:'L', hair:'H', eye:'L', j:'G', bg:'#cfd9f5' },
+  ISAAC: { hair:'H', eye:'L', messy:1, bare:1, j:'S', bg:'#f0c08a' }, 'DUBBA D': { hat:'g', hair:'D', stache:'D', j:'N', bg:'#5b6fa8' }, 'GRANDMA D': { hair:'D', long:1, glasses:1, j:'V', bg:'#5b6fa8' },
   JACOB: { hat:'R', hair:'B', j:'V', bg:'#ffc9a0' }, CLARK: { hair:'M', glasses:1, j:'P', bg:'#f2d3a0' }, BISON: { bison:1, bg:'#f0c08a' },
 };
 const FACE = {};
@@ -454,7 +462,7 @@ function lodge(who) {
 
 // ── STORY ──
 const STORY = {
-  brief1: [['CARLI', 'Patrol one, this is dispatch. Also your wife.'], ['ERIK', 'Go for Erik.'], ['CARLI', 'Brooks is down. He says his leg is "doing a thing."'], ['ERIK', 'Copy. Calculating optimal descent vector.'], ['CARLI', "Heads up: Davenn's puppy Gus got loose."], ['ERIK', 'How big can a puppy be?'], ['CARLI', 'Just ski, babe.']],
+  brief1: [['CARLI', 'Patrol one, this is dispatch. Also your wife.'], ['ERIK', 'Go for Erik.'], ['CARLI', 'Brooks is down. He says his leg is "doing a thing."'], ['ERIK', 'Copy. Calculating optimal descent vector.'], ['CARLI', "Heads up: GUS got loose."], ['ERIK', 'How big can a puppy be?'], ['CARLI', 'Just ski, babe.']],
   meet1: [['BROOKS', 'Erik! Tell Cali I landed it.'], ['ERIK', 'Brooks, your femur is in two zip codes.'], ['BROOKS', 'So... walk it off?'], ['ERIK', "I engineer ovens. I know when something's cooked."]],
   done1: [['BROOKS', 'Is it bad that I could see my own heel?'], ['ERIK', 'Not anymore. Leg is back within tolerance.']],
   brief2: [['CARLI', 'Erik, Cali hurt her ankle. Playing volleyball.'], ['ERIK', 'On a ski hill?'], ['CARLI', "It's match point. Also, watch out for the twins."], ['CARLI', 'And a bison. Isaac made a friend.']],
@@ -486,16 +494,16 @@ const RUNS = [
 ];
 const EY = 40; // where Erik stays on screen
 const KIND = { // half-width, height of the collision box, whether a hop clears it
-  TREE: [5, 6], ROCK: [7, 6, 1], STUMP: [5, 5, 1], GUN: [6, 5], BISON: [15, 9], WOLF: [9, 6], BEG: [6, 7], PAIR: [6, 7], DOG: [8, 6, 1], RUN: [6, 7], ISAAC: [6, 6], MOGUL: [9, 6, 1], CRUTCH: [8, 7], KICK: [12, 8], CAKE: [9, 9],
+  TREE: [5, 6], ROCK: [7, 6, 1], STUMP: [5, 5, 1], GUN: [6, 5], BISON: [15, 9], WOLF: [9, 6], BEG: [6, 7], PAIR: [6, 7], DOG: [8, 6, 1], RUN: [6, 7], ISAAC: [6, 6], MOGUL: [9, 6, 1], CRUTCH: [8, 7], FISH: [8, 6, 1], TANK: [11, 6, 1], KICK: [12, 8], CAKE: [9, 9],
 };
-const OUCH = { TREE: ['BARK!', 'HELLO, TREE', 'TREE: 1'], ROCK: ['YARD SALE!', 'OOF!'], STUMP: ['STUMPED!'], GUN: ['BLOWER? I HARDLY...'], BISON: ['BISON 1, ERIK 0'], WOLF: ['WRONG KIND OF WOLF!'], BEG: ['SORRY, FOLKS!', 'PIZZA! PIZZA!'], PAIR: ['WHICH ONE ARE YOU?!', 'SORRY, BUDDY!'], RUN: ['TOO FAST, ALEXA!'], ISAAC: ['SOLID ABS. OW.'], MOGUL: ['MOGUL MUNCH!', 'MY KNEES!'], CRUTCH: ['BROOKS?! BED REST!'] };
+const OUCH = { TREE: ['BARK!', 'HELLO, TREE', 'TREE: 1'], ROCK: ['YARD SALE!', 'OOF!'], STUMP: ['STUMPED!'], GUN: ['BLOWER? I HARDLY...'], BISON: ['BISON 1, ERIK 0'], WOLF: ['WRONG KIND OF WOLF!'], BEG: ['SORRY, FOLKS!', 'PIZZA! PIZZA!'], PAIR: ['WHICH ONE ARE YOU?!', 'SORRY, BUDDY!'], RUN: ['TOO FAST, ALEXA!'], ISAAC: ['SOLID ABS. OW.'], MOGUL: ['MOGUL MUNCH!', 'MY KNEES!'], CRUTCH: ['BROOKS?! BED REST!'], FISH: ['HOLY MACKEREL!', 'MUFFIN! BACK IN!'], TANK: ['TANKED IT!'] };
 let R = null;
 function buildRun(n) {
   const c = RUNS[n], rand = rng(c.seed), obs = [], busy = []; let lane = 80;
   const add = (k, x, y, o = {}) => { obs.push({ k, x, y, x0: x, ph: rand() * 6, ...o }); };
   const special = (y, h) => busy.push([y - h, y + h]);
   if (n === 0) {
-    add('CHAIR', 60, 300, { who: ['ANDREW', 'HEATHER'] }); add('PAIR', 80, 700, { who: 'LEVI', d: 1 }); add('PAIR', 80, 700, { who: 'JACOB', d: -1 }); special(700, 50);
+    add('CHAIR', 60, 300, { who: ['ANDREW', 'HEATHER'] }); add('TANK', 24, 500); add('FISH', 34, 508); special(504, 42); add('PAIR', 80, 700, { who: 'LEVI', d: 1 }); add('PAIR', 80, 700, { who: 'JACOB', d: -1 }); special(700, 50);
     add('DOG', 0, 1080, { d: 1, tag: 'FOSTER DOG' }); special(1080, 34); add('CHAIR', 100, 1300, { who: ['ANDREW', 'HEATHER'] });
   } else if (n === 1) {
     add('PAIR', 80, 440, { who: 'ETHAN', d: 1 }); add('PAIR', 80, 440, { who: 'OWEN', d: -1 }); special(440, 50); add('BISON', 104, 800); add('ISAAC', 62, 794); special(800, 60);
@@ -564,6 +572,7 @@ function skiStep() {
     else if (o.k === 'CRUTCH') o.x = o.x0 + Math.sin(T / 60) * 12;
     else if (o.k === 'PAIR') { o.y += .35; o.x = o.flee ? o.x + o.flee * 1.8 : 80 + o.d * Math.sin(T / 42) * 46; }
     else if (o.k === 'DOG' && dy < 108) { if (!o.on) { o.on = 1; o.x = o.d > 0 ? -10 : 170; } o.x += o.d * 1.15; }
+    else if (o.k === 'FISH' && dy < 96 && o.x < 190) { o.w = (o.w || 0) + 1; o.x += 1.25; if (o.w % 24 === 1) noise(.07, .1, 1500); }
     else if (o.k === 'RUN' && dy < 100) { o.w = (o.w || 0) + 1; if (o.w === 1) sfx.move(); if (o.w > 22) o.x += o.d * (o.flee ? 5 : 3.1); }
     const b = KIND[o.k]; if (!b || o.gone || R.fall) continue;
     if (Math.abs(o.x - R.x) < b[0] + 4 && Math.abs(dy) < b[1] + R.v / 2) {
@@ -595,6 +604,8 @@ function skiDraw() {
     else if (o.k === 'ISAAC') { spr('ISAAC', o.x, y); tag((T >> 5) % 2 ? 'ISAAC' : 'ABS!', o.x, y - 32); }
     else if (o.k === 'DOG' || o.k === 'PET') { spr(o.d > 0 ? 'DOG' : 'DOG_F', o.x, y + 4 - (o.k === 'DOG' ? (T >> 2) % 2 * 2 : 0)); if (o.k === 'PET') otext('<3', y - 18, 'p', 'K', o.x); else tag(o.tag || "CLARK'S DOG", o.x, y - 19); }
     else if (o.k === 'RUN') { if (o.w && o.w < 30) { rect(o.d > 0 ? 2 : 145, y - 20, 13, 13, 'Y'); text('!', o.d > 0 ? 6 : 149, y - 17, 'K'); } if (o.w) { spr('ALEXA', o.x, y - (T >> 1) % 2 * 2); for (let i = 1; i < 4; i++) rect(o.x - o.d * (8 + i * 7), y - 6 * i, 6, 1, 'W'); tag('ALEXA', o.x, y - 32); } }
+    else if (o.k === 'TANK') { rect(o.x + 8, y - 1, 26, 4, 'C'); rect(o.x + 14, y + 3, 14, 2, 'C'); spr('TANK', o.x, y + 3); }
+    else if (o.k === 'FISH') { const a = o.w ? Math.abs(Math.sin(o.w * Math.PI / 24)) * 11 : 0; rect(o.x - 7, y + 3, 14, 2, 'w'); spr('FISH' + ((T >> 2) % 2), o.x, y + 5 - a); for (let i = 1; i < 5; i++) rect(o.x - 9 - i * 4, y - a / 2 - (i * 5 + T) % 9, 2, 2, 'C'); tag('MUFFIN', o.x, y - 25 - a); }
     else if (o.k === 'CRUTCH') { spr('BROOKS_C', o.x, y + 2); tag('BROOKS', o.x, y - 30); }
     else if (o.k === 'BISON') spr(o.x > 80 ? 'BISON' : 'BISON_F', o.x, y + 3);
     else if (o.k === 'WOLF') { spr(o.x > 80 ? 'WOLF_F' : 'WOLF', o.x, y + 2); tag('WOLF', o.x, y - 32); }
@@ -683,12 +694,12 @@ function rescueDraw() {
 function arrow(d, x, y, c) { for (let i = 0; i < 5; i++) { if (d === 'U') rect(x - i, y - 4 + i, i * 2 + 1, 1, c); if (d === 'D') rect(x - i, y + 4 - i, i * 2 + 1, 1, c); if (d === 'L') rect(x - 4 + i, y - i, 1, i * 2 + 1, c); if (d === 'R') rect(x + 4 - i, y - i, 1, i * 2 + 1, c); } if (d === 'U') rect(x - 1, y + 1, 3, 4, c); if (d === 'D') rect(x - 1, y - 4, 3, 4, c); if (d === 'L') rect(x + 1, y - 1, 4, 3, c); if (d === 'R') rect(x - 4, y - 1, 4, 3, c); }
 
 // ── FINISH, NAME, BOARD ───────────────────────────────────────────────────
-const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['GRANDMA D', 'KEEPER OF THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['GUS', '7 MONTHS OLD. HELPING.']];
+const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['GRANDMA D', 'KEEPER OF THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['MUFFIN', 'STILL AT LARGE.'], ['GUS', '7 MONTHS OLD. HELPING.']];
 function finish() { G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); go('finish'); }
 function finishDraw() {
   rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 28, 'P'); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');
   const who = Math.floor(T / 100) % ROLES.length;
-  ROLES.forEach(([n], i) => { if (n === 'GUS') return; const back = i < 8, x = back ? 10 + i * 20 : 20 + (i - 8) * 20, y = (back ? 76 : 102) - (i === who ? Math.abs(Math.sin(T / 6)) * 5 : 0); spr(n, x, y); }); spr('DOG', 10, 104); spr('CAKE', 151, 104); if (ROLES[who][0] === 'GUS') { const q = T % 100, f = (T >> 3) % 2; spr('GUS' + f, q * 2.4 - 40, 106 - f * 6); }
+  ROLES.forEach(([n], i) => { if (n === 'GUS' || n === 'MUFFIN') return; const back = i < 8, x = back ? 10 + i * 20 : 20 + (i - 8) * 20, y = (back ? 76 : 102) - (i === who ? Math.abs(Math.sin(T / 6)) * 5 : 0); spr(n, x, y); }); spr('DOG', 10, 104); spr('CAKE', 151, 104); if (ROLES[who][0] === 'MUFFIN') spr('FISH' + ((T >> 2) % 2), T % 100 * 1.9 - 15, 104 - Math.abs(Math.sin(T / 8)) * 14); if (ROLES[who][0] === 'GUS') { const q = T % 100, f = (T >> 3) % 2; spr('GUS' + f, q * 2.4 - 40, 106 - f * 6); }
   rect(0, 108, 160, 22, 'K'); ctext(ROLES[who][0], 110, 'Y'); ctext(ROLES[who][1], 120, 'W'); ctext((T >> 5) % 2 ? 'PRESS A' : 'MADE FOR ERIK BY DAVENN', 134, 'l');
 }
 const GRID = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ0', '123456789', '_<+']; // _ space, < delete, + save

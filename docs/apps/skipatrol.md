@@ -36,6 +36,12 @@ path differ every run, on purpose. Red paw prints show his path for a second
 first, and the edge farther from where he crosses is always safe. He flattens
 scenery on his way through, so he can also clear a path.
 
+## Muffin
+
+A goldfish escaping a tipped-over tank on the first hill (`TANK` and `FISH` in
+`buildRun`). It starts flopping across when Erik gets near, the same way every
+run, and can be hopped over.
+
 ## Changing the words or looks
 
 Dialogue is all in `STORY`, at most four lines of 18 characters each. Small
