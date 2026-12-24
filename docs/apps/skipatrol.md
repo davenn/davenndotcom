@@ -38,7 +38,7 @@ scenery on his way through, so he can also clear a path.
 
 ## Muffin
 
-A goldfish escaping a tipped-over tank on the first hill (`TANK` and `FISH` in
+A purple fish escaping a tipped-over tank on the first hill (`TANK` and `FISH` in
 `buildRun`). It starts flopping across when Erik gets near, the same way every
 run, and can be hopped over.
 

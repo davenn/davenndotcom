@@ -271,13 +271,13 @@ SP.CHAIR = canvasOf(50, 34, px => { px(24, 0, 1, 10, 'K'); px(3, 10, 44, 2, 'd')
   px(58, 23, 9, 3, 'r'); px(59, 23, 2, 1, 'W'); px(60, 25, 5, 6 + f * 2, 'p'); px(62, 26, 1, 4 + f * 2, 'R'); // grin, tongue
   px(46, 27, 10, 3, 'R'); px(51, 30, 3, 3, 'Y');
 }, true));
-// Muffin: a goldfish on the run, in two flops. TANK is the tipped-over fish tank left behind.
+// Muffin: a purple fish on the run, in two flops. TANK is the tipped-over fish tank left behind.
 [0, 1].forEach(f => SP['FISH' + f] = canvasOf(24, 18, px => {
-  const t = f ? 3 : -3; px(2, 7 + t, 3, 6, 'O'); px(4, 8 + (f ? 1 : -1), 4, 4, 'O'); px(1, 6 + t, 2, 3, 'y'); px(1, 11 + t, 2, 3, 'y');
-  px(9, 5, 10, 9, 'O'); px(7, 7, 14, 5, 'O'); px(10, 11, 8, 3, 'Y'); px(11, 2, 6, 3, 'y'); px(11, f ? 14 : 13, 4, 2, 'y'); px(10, 6, 1, 6, 'W'); px(13, 5, 1, 8, 'W');
+  const t = f ? 3 : -3; px(2, 7 + t, 3, 6, 'V'); px(4, 8 + (f ? 1 : -1), 4, 4, 'V'); px(1, 6 + t, 2, 3, 'v'); px(1, 11 + t, 2, 3, 'v');
+  px(9, 5, 10, 9, 'V'); px(7, 7, 14, 5, 'V'); px(10, 11, 8, 3, '#c9a4f5'); px(11, 2, 6, 3, 'v'); px(11, f ? 14 : 13, 4, 2, 'v'); px(10, 6, 1, 6, '#c9a4f5'); px(13, 5, 1, 8, '#c9a4f5');
   px(16, 6, 4, 4, 'W'); px(18, 7, 2, 2, 'K'); px(20, 10, 2, 2, 'p');
 }, true));
-SP.TANK = canvasOf(28, 20, px => { px(2, 3, 22, 15, 'M'); px(3, 9, 20, 8, 'C'); px(3, 15, 20, 2, 'y'); px(6, 10, 2, 5, 'G'); px(11, 12, 5, 3, 'V'); px(5, 5, 1, 7, 'W'); px(2, 2, 22, 1, 'd'); px(2, 17, 22, 1, 'd'); px(24, 12, 3, 6, 'C'); }, true);
+SP.TANK = canvasOf(28, 20, px => { px(2, 3, 22, 15, 'M'); px(3, 9, 20, 8, 'C'); px(3, 15, 20, 2, 'y'); px(6, 10, 2, 5, 'G'); px(11, 12, 5, 3, 'p'); px(5, 5, 1, 7, 'W'); px(2, 2, 22, 1, 'd'); px(2, 17, 22, 1, 'd'); px(24, 12, 3, 6, 'C'); }, true);
 for (const n of ['FISH0', 'FISH1', 'GUS0', 'GUS1', 'DOG', 'TOE', 'BISON', 'WOLF']) SP[n + '_F'] = flip(SP[n]);
 const spr = (n, x, y) => ctx.drawImage(SP[n], Math.round(x - SP[n].width / 2), Math.round(y - SP[n].height)); // x centre, y feet
 
