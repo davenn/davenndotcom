@@ -7,8 +7,8 @@ hills, each ending in a rescue. The total time goes on a public leaderboard.
 **Tables:** `sk_scores`
 **Auth:** none
 
-It was made as a gift, so it is unlisted and `noindex`: open to anyone with the
-link, but not on the home grid. The people in it are real, by first name only.
+It was made as a gift, so it is `noindex`: on the home grid and open to anyone,
+but kept out of search results. The people in it are real, by first name only.
 
 ## The clock
 
