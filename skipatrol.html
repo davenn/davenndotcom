@@ -25,6 +25,9 @@ html, body { height: 100%; overflow: hidden; background: #7d1220; touch-action: 
 #top { width: 100%; display: flex; justify-content: space-between; align-items: center;
   font-size: 10px; letter-spacing: .12em; color: rgba(255,255,255,.75); padding: 0 6px 6px; }
 #top a { color: inherit; text-decoration: none; padding: 4px 8px 4px 0; }
+#note { flex: 1; text-align: right; }
+#cast { border: 0; background: none; color: rgba(255,255,255,.55); padding: 4px 0 4px 10px; line-height: 0; cursor: pointer; }
+#cast svg { width: 17px; height: 17px; } #cast.on { color: #fff; filter: drop-shadow(0 0 4px #fff); }
 #bezel { background: #17171f; border-radius: 14px 14px 34px 14px; padding: 12px 14px 8px;
   box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,255,255,.25); }
 #lcd { position: relative; background: #0d0f14; line-height: 0; overflow: hidden; }
@@ -71,11 +74,15 @@ canvas.classic { filter: grayscale(1) contrast(1.05) sepia(1) hue-rotate(38deg) 
     box-shadow: 0 24px 60px rgba(20,40,70,.45), inset 0 2px 0 rgba(255,255,255,.35); padding: 14px 22px; }
   #keys { display: block; text-align: center; font: 11px system-ui, sans-serif; color: rgba(255,255,255,.75); }
 }
+/* On a TV: nothing but the screen. */
+.tv #top, .tv #pad, .tv #ss, .tv #keys, .tv #brand { display: none; }
+.tv #shell { inset: 0; width: 100vw; height: 100vh; border-radius: 0; padding: 0; display: grid; place-content: center; grid-template-rows: auto; }
+.tv #bezel { position: static; transform: none; padding: 0; border-radius: 6px; box-shadow: 0 0 60px rgba(0,0,0,.5); }
 /* A phone on its side: controls either side of the screen. */
 @media (orientation: landscape) and (max-height: 500px) {
   #shell { display: block; }
   #top { position: absolute; left: 12px; top: 4px; width: auto; }
-  #top span { display: none; }
+  #top { z-index: 3; max-width: calc(50% - 170px); flex-wrap: wrap; } #note { order: 3; flex: 1 0 100%; text-align: left; font-size: 8px; }
   #bezel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 8px; border-radius: 10px; }
   #brand { padding-top: 5px; } #brand i { font-size: 12px; } #brand span { font-size: 9px; }
   #pad { position: absolute; inset: 0; max-width: none; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); pointer-events: none; }
@@ -87,7 +94,7 @@ canvas.classic { filter: grayscale(1) contrast(1.05) sepia(1) hue-rotate(38deg) 
 </head>
 <body>
 <div id="shell">
-  <div id="top"><a href="/index.html" aria-label="Back to davenn.com">◁ OFF</a><span>PROPERTY OF SKI PATROL</span></div>
+  <div id="top"><a href="/index.html" aria-label="Back to davenn.com">◁ OFF</a><span id="note">PROPERTY OF SKI PATROL</span><button id="cast" aria-label="Show the game on a TV" title="Show the game on a TV"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button></div>
   <div id="bezel">
     <div id="lcd">
       <canvas id="c" width="160" height="144" aria-label="Erik: Ski Patrol, a downhill skiing game"></canvas>
@@ -111,9 +118,10 @@ const W = 160, H = 144;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const $ = id => document.getElementById(id);
+const TV = /[?&]tv\b/.test(location.search); // the copy of the game shown on a TV: see CASTING
 const store = {
   get(k, d) { try { const v = localStorage.getItem('skipatrol_' + k); return v === null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('skipatrol_' + k, v); } catch (e) {} },
+  set(k, v) { if (TV) return; try { localStorage.setItem('skipatrol_' + k, v); } catch (e) {} },
 };
 
 function fit() {
@@ -121,6 +129,7 @@ function fit() {
   const desk = !side && innerWidth >= 600;
   const aw = side ? innerWidth - 330 : (desk ? 440 - 72 : innerWidth - 52);
   const ah = side ? innerHeight - 42 : Math.min(innerHeight, desk ? 780 : 9999) - 330;
+  if (TV) { const z = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H) * 2) / 2); cv.style.width = W * z + 'px'; cv.style.height = H * z + 'px'; return; }
   const dpr = window.devicePixelRatio || 1;
   // Whole device pixels per game pixel, so every pixel is the same size
   const s = Math.max(1, Math.floor(Math.min(aw / W, ah / H) * dpr)) / dpr;
@@ -243,7 +252,23 @@ SP.LAMP = canvasOf(9, 40, px => { px(4, 5, 1, 34, 'd'); px(1, 1, 7, 4, 'Y'); });
 SP.BALL = canvasOf(13, 13, px => { px(3, 1, 7, 11, 'W'); px(1, 3, 11, 7, 'W'); px(2, 2, 9, 9, 'W'); px(6, 1, 1, 6, 'D'); px(2, 7, 9, 1, 'D'); px(3, 9, 7, 1, 'Y'); px(3, 3, 2, 2, 'Y'); px(8, 3, 2, 2, 'L'); }, true);
 SP.TOE = canvasOf(17, 14, px => { px(3, 3, 11, 7, 'S'); px(4, 2, 9, 9, 'S'); px(10, 3, 4, 5, 'p'); px(11, 3, 2, 2, 'W'); px(2, 4, 2, 5, 'R'); px(4, 11, 2, 2, 'K'); px(9, 11, 2, 2, 'K'); px(6, 5, 1, 2, 'K'); px(9, 5, 1, 2, 'K'); px(7, 8, 2, 1, 's'); }, true);
 SP.CHAIR = canvasOf(50, 34, px => { px(24, 0, 1, 10, 'K'); px(3, 10, 44, 2, 'd'); px(3, 26, 44, 3, 'd'); px(3, 12, 1, 14, 'K'); px(46, 12, 1, 14, 'K'); });
-for (const n of ['DOG', 'TOE', 'BISON', 'WOLF']) SP[n + '_F'] = flip(SP[n]);
+// Gus: seven months old, black, curly, and the size of a groomer. Two gallop frames.
+[0, 1].forEach(f => SP['GUS' + f] = canvasOf(72, 56, px => {
+  const k = '#2b2b38', dk = '#1d1d27', hi = '#55556a';
+  const blob = (cx, cy, rad, c) => { for (let j = -rad; j <= rad; j++) { const w = Math.floor(Math.sqrt(rad * rad - j * j + rad)); px(cx - w, cy + j, w * 2 + 1, 1, c); } };
+  const leg = (x, dx, c) => { for (let i = 0; i < 6; i++) px(x + Math.round(dx * i / 5), 36 + i * 2, 7, 3, c); blob(x + dx + 4, 49, 4, c); px(x + dx + 2, 51, 1, 2, 'D'); px(x + dx + 5, 51, 1, 2, 'D'); };
+  leg(17, f ? 8 : -9, dk); leg(41, f ? -8 : 9, dk);
+  blob(7, 18 - f * 3, 5, k); blob(10, 23 - f, 5, k); // tail
+  for (const [x, y, q] of [[18,28,10],[27,26,10],[36,27,10],[43,28,10],[22,33,8],[33,34,8],[42,34,8]]) blob(x, y, q, k);
+  leg(13, f ? 6 : -6, k); leg(45, f ? -5 : 8, k);
+  blob(52, 16, 11, k); blob(46, 9, 5, k); blob(54, 6, 5, k); blob(60, 9, 4, k); blob(62, 20, 6, k); // head, mop, muzzle
+  blob(44, 18, 5, dk); blob(43, 24 - f * 5, 5, dk); // floppy ear
+  for (const [x, y] of [[16,22],[24,19],[33,20],[41,24],[20,30],[29,29],[38,32],[14,29],[51,5],[57,8],[47,11],[8,16],[45,20]]) { px(x, y, 3, 1, hi); px(x + 2, y + 1, 1, 2, hi); }
+  px(55, 12, 5, 5, 'W'); px(58, 13, 2, 3, 'K'); px(65, 16, 4, 3, 'K'); px(66, 16, 1, 1, 'W');
+  px(58, 23, 9, 3, 'r'); px(59, 23, 2, 1, 'W'); px(60, 25, 5, 6 + f * 2, 'p'); px(62, 26, 1, 4 + f * 2, 'R'); // grin, tongue
+  px(46, 27, 10, 3, 'R'); px(51, 30, 3, 3, 'Y');
+}, true));
+for (const n of ['GUS0', 'GUS1', 'DOG', 'TOE', 'BISON', 'WOLF']) SP[n + '_F'] = flip(SP[n]);
 const spr = (n, x, y) => ctx.drawImage(SP[n], Math.round(x - SP[n].width / 2), Math.round(y - SP[n].height)); // x centre, y feet
 
 // Portraits, 32x32, mouth shut and mouth open
@@ -279,14 +304,15 @@ for (const n in LOOK) FACE[n] = [0, 1].map(open => canvasOf(32, 32, px => {
 }));
 
 // ── SOUND ─────────────────────────────────────────────────────────────────
-let AC = null, master = null, mute = store.get('mute', '0') === '1';
+let casting = null, AC = null, master = null, mute = store.get('mute', '0') === '1';
+const volume = () => mute || casting ? 0 : .5; // while casting the sound comes from the TV, not both a moment apart
 function audioOn() {
   try {
-    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = mute ? 0 : .5; master.connect(AC.destination); }
+    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = volume(); master.connect(AC.destination); }
     if (AC.state === 'suspended') AC.resume();
   } catch (e) {}
 }
-function setMute(m) { mute = m; store.set('mute', m ? '1' : '0'); if (master) master.gain.value = m ? 0 : .5; }
+function setMute(m) { mute = m; store.set('mute', m ? '1' : '0'); dirty = true; if (master) master.gain.value = volume(); }
 function tone(f, d, type = 'square', v = .12, to = 0, at = 0) {
   if (!AC || AC.state !== 'running') return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
@@ -302,6 +328,7 @@ function noise(d, v = .15, freq = 2000) {
 const sfx = {
   ok: () => { tone(660, .06); tone(990, .1, 'square', .12, 0, .06); }, move: () => tone(440, .03, 'square', .07), bad: () => { tone(160, .25, 'sawtooth', .13, 70); },
   hop: () => tone(280, .16, 'square', .1, 720), crash: () => { noise(.4, .35, 1400); tone(220, .35, 'square', .12, 50); }, cake: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .07, 'square', .1, 0, i * .06)),
+  gus: () => { tone(150, .16, 'sawtooth', .22, 80); tone(170, .22, 'sawtooth', .22, 70, .22); noise(.2, .2, 500); },
   yell: () => { tone(500, .1, 'sawtooth', .1); tone(700, .16, 'sawtooth', .1, 0, .1); }, bump: () => tone(300, .08, 'triangle', .3, 500), win: () => [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'square', .1, 0, i * .11)),
   ding: () => { tone(1047, .09, 'square', .12); tone(2093, .6, 'square', .1, 0, .09); }, blip: p => tone(p, .025, 'square', .035),
 };
@@ -348,31 +375,33 @@ addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k) { kbd.delete(k)
 addEventListener('blur', () => { kbd.clear(); ptrs.clear(); refreshKeys(); });
 cv.addEventListener('pointerdown', e => {
   audioOn(); const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  if (mode === 'name') tapName(x, y); else if (mode === 'title') { const i = Math.floor((y - 95) / 11); if (i >= 0 && i < TITLE.length) { G.sel = i; hit.A = 1; } } else if (mode !== 'ski' && mode !== 'rescue') hit.A = 1;
+  if (mode === 'name') tapName(x, y); else if (mode === 'title') { const i = Math.floor((y - 95) / 11); if (i >= 0 && i < TITLE.length) { G.sel = i; dirty = true; hit.A = 1; } } else if (mode !== 'ski' && mode !== 'rescue') hit.A = 1;
 });
 
 // ── GAME STATE ────────────────────────────────────────────────────────────
 // The clock counts fixed 60 Hz steps, only while skiing or rescuing, so
 // reading the dialogue is free and a 120 Hz phone gains nothing.
-let mode = 'off', T = 0, paused = false, pauseSel = 0;
+let dirty = true, mode = 'off', T = 0, paused = false, pauseSel = 0;
 const G = { ticks: 0, splits: [], sel: 0, best: +store.get('best', 0) };
 const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000); return m + ':' + String(Math.floor(c / 100) % 60).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
 const now = () => Math.round(G.ticks * 1000 / 60);
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-function go(m) { mode = m; T = 0; for (const k in hit) delete hit[k]; }
+// The same generator with its state in o.seed, so a game in progress is plain data
+const rnd = o => { o.seed = o.seed + 0x6D2B79F5 | 0; let t = Math.imul(o.seed ^ o.seed >>> 15, 1 | o.seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function go(m) { dirty = true; mode = m; T = 0; for (const k in hit) delete hit[k]; }
 
 // ── DIALOGUE ──
 let talk = null;
-function say(lines, scene, then) { talk = { lines, i: 0, n: 0, scene, then }; go('talk'); }
+function say(id) { talk = { id, i: 0, n: 0 }; go('talk'); } // id: a key of TALKS
 const PITCH = { ERIK: 150, 'DUBBA D': 120, CLARK: 135, CARLI: 420, CALI: 460, JULIE: 390, BROOKS: 230, LEVI: 260, JACOB: 285, ISAAC: 240, BISON: 60 };
 function talkStep() {
-  const [who, s] = talk.lines[talk.i];
+  const { lines, then } = TALKS[talk.id], [who, s] = lines[talk.i];
   if (talk.n < s.length) { talk.n += held.B ? 3 : 1; if (T % 4 === 0) sfx.blip((PITCH[who] || 250) + (T * 37 % 5) * 12); }
-  if (hit.START) { talk.then(); return; }
-  if (hit.A || hit.B) { if (talk.n < s.length) talk.n = s.length; else { sfx.move(); talk.n = 0; if (++talk.i >= talk.lines.length) talk.then(); } }
+  if (hit.START) { then(); return; }
+  if (hit.A || hit.B) { if (talk.n < s.length) talk.n = s.length; else { sfx.move(); talk.n = 0; if (++talk.i >= lines.length) then(); } }
 }
 function talkDraw() {
-  const i = Math.min(talk.i, talk.lines.length - 1), [who, s] = talk.lines[i]; talk.scene(who);
+  const { lines, scene } = TALKS[talk.id], [who, s] = lines[Math.min(talk.i, lines.length - 1)]; scene(who);
   rect(0, 88, 160, 56, 'K'); rect(2, 90, 156, 52, 'W'); rect(3, 91, 154, 50, 'l'); rect(4, 92, 152, 48, 'M');
   rect(6, 99, 34, 34, 'K'); const f = FACE[who]; if (f) ctx.drawImage(f[talk.n < s.length && (T >> 3) % 2 ? 1 : 0], 7, 100);
   tag(who, 4 + who.length * 3, 81, 'R'); let left = Math.floor(talk.n);
@@ -418,12 +447,12 @@ function gummyHill(x = BIGX, open = false) { // Levi at double size, so there is
 }
 function lodge(who) {
   hills(true); rect(92, 14, 68, 46, 'n'); for (let i = 0; i < 8; i++) rect(88 + i * 3, 14 - i * 2, 90, 2, i < 3 ? 'w' : 'W'); rect(102, 28, 18, 14, 'Y'); rect(132, 28, 18, 14, 'Y'); rect(110, 28, 1, 14, 'n'); rect(140, 28, 1, 14, 'n');
-  spr('DUBBA D', 104, 82); for (let i = 0; i < 5; i++) rect(100 - i * 11, 82 + i % 2, 3, 1, 'R'); spr('ERIK', 66, 82); if (who === 'JULIE' || talk && talk.lines[talk.i] && talk.lines.slice(0, talk.i + 1).some(l => l[0] === 'JULIE')) spr('JULIE', 126, 82); snowfall(16);
+  spr('DUBBA D', 104, 82); for (let i = 0; i < 5; i++) rect(100 - i * 11, 82 + i % 2, 3, 1, 'R'); spr('ERIK', 66, 82); if (TALKS[talk.id].lines.slice(0, talk.i + 1).some(l => l[0] === 'JULIE')) spr('JULIE', 126, 82); snowfall(16);
 }
 
 // ── STORY ──
 const STORY = {
-  brief1: [['CARLI', 'Patrol one, this is dispatch. Also your wife.'], ['ERIK', 'Go for Erik.'], ['CARLI', 'Brooks is down. He says his leg is "doing a thing."'], ['ERIK', 'Copy. Calculating optimal descent vector.'], ['CARLI', 'Just ski, babe.']],
+  brief1: [['CARLI', 'Patrol one, this is dispatch. Also your wife.'], ['ERIK', 'Go for Erik.'], ['CARLI', 'Brooks is down. He says his leg is "doing a thing."'], ['ERIK', 'Copy. Calculating optimal descent vector.'], ['CARLI', "Heads up: Davenn's puppy Gus got loose."], ['ERIK', 'How big can a puppy be?'], ['CARLI', 'Just ski, babe.']],
   meet1: [['BROOKS', 'Erik! Tell Cali I landed it.'], ['ERIK', 'Brooks, your femur is in two zip codes.'], ['BROOKS', 'So... walk it off?'], ['ERIK', "I engineer ovens. I know when something's cooked."]],
   done1: [['BROOKS', 'Is it bad that I could see my own heel?'], ['ERIK', 'Not anymore. Leg is back within tolerance.']],
   brief2: [['CARLI', 'Erik, Cali hurt her ankle. Playing volleyball.'], ['ERIK', 'On a ski hill?'], ['CARLI', "It's match point. Also, watch out for the twins."], ['CARLI', 'And a bison. Isaac made a friend.']],
@@ -436,7 +465,14 @@ const STORY = {
   meet4: [['DUBBA D', 'Oh, hey Erik. Nice night.'], ['ERIK', 'Larry, why is your boot leaking?'], ['DUBBA D', 'What boot?'], ['ERIK', "Where's your toe?!"], ['DUBBA D', "PART of a toe. Let's not be dramatic."], ['ERIK', "It's getting away!"]],
   done4: [['ERIK', "Got it! Why didn't you tell anyone?"], ['DUBBA D', "Still had nine and a half. Don't tell Julie."], ['JULIE', "Don't tell Julie WHAT?"], ['DUBBA D', '...Nice night.']],
 };
-function newGame() { G.ticks = 0; G.splits = []; G.saved = null; play({ per: 10, up: -5, soft: 1 }); say(STORY.brief1, patrolHut, () => startRun(0)); }
+const TALKS = {
+  start: { lines: STORY.brief1, scene: patrolHut, then: () => startRun(0) },
+  meet1: { lines: STORY.meet1, scene: scene1(1, 1), then: () => startRescue(0) }, done1: { lines: STORY.done1.concat(STORY.brief2), scene: scene1(0), then: () => startRun(1) },
+  meet2: { lines: STORY.meet2, scene: () => court(), then: () => startRescue(1) }, done2: { lines: STORY.done2.concat(STORY.brief3), scene: courtIsaac, then: () => startRun(2) },
+  meet3: { lines: STORY.meet3, scene: () => gummyHill(), then: () => startRescue(2) }, done3: { lines: STORY.done3.concat(STORY.brief4), scene: () => { gummyHill(); spr('DOG_F', 66, 84); }, then: () => startRun(3) },
+  meet4: { lines: STORY.meet4, scene: lodge, then: () => startRescue(3) }, done4: { lines: STORY.done4, scene: lodge, then: () => finish() },
+};
+function newGame() { G.ticks = 0; G.splits = []; G.saved = null; play({ per: 10, up: -5, soft: 1 }); say('start'); }
 
 // ── THE HILL ──────────────────────────────────────────────────────────────
 // Every course is built from a fixed seed, so all times are for the same hill.
@@ -480,7 +516,30 @@ function buildRun(n) {
   }
   return obs;
 }
-function startRun(n) { R = { n, c: RUNS[n], obs: buildRun(n), x: 80, y: 0, v: .8, air: 0, fall: 0, safe: 0, boost: 0, yell: 0, dir: 0, pop: null, trail: [], t0: G.ticks, crash: 0, done: 0 }; play(null); go('card'); }
+function startRun(n) { const q = { seed: Math.random() * 1e9 | 0 }; R = { n, c: RUNS[n], obs: buildRun(n), x: 80, y: 0, v: .8, air: 0, fall: 0, safe: 0, boost: 0, yell: 0, dir: 0, pop: null, gus: null, gusY: gusTimes(n, q), seed: q.seed, bits: [], trail: [], t0: G.ticks, crash: 0, done: 0 }; play(null); go('card'); }
+// Gus turns up at a different moment, from a different side, every single run.
+// His paw prints show his path first; he crosses Erik's height at g.cx, so the
+// way out is always the edge farther from it. Hopping and yelling do nothing.
+const GWARN = 62, GVX = 2.4, GVY = 1.7, GHIT = ['SLOBBERED!', 'GUS! SIT! SIT!!', 'HE JUST WANTS HUGS'];
+const gusTimes = (n, q) => (n ? [[.16, .42], [.56, .84]] : [[.3, .75]]).map(([a, b]) => (a + rnd(q) * (b - a)) * RUNS[n].len);
+const gusAt = (g, t) => [g.d > 0 ? t * GVX - 40 : 200 - t * GVX, EY + (g.tc - t) * GVY];
+function gusStep() {
+  if (!R.gus) { if (!R.gusY.length || R.y < R.gusY[0] || R.fall) return; R.gusY.shift(); const d = rnd(R) < .5 ? 1 : -1, cx = 48 + rnd(R) * 64; R.gus = { d, cx, t: -GWARN, tc: (d > 0 ? cx + 40 : 200 - cx) / GVX }; sfx.gus(); }
+  const g = R.gus; g.t++; if (g.t < 0) return; if (g.t === 0) sfx.gus(); if (g.t % 9 === 0) noise(.09, .3, 260);
+  const [x, y] = gusAt(g, g.t); if (y < -30 || g.t > 105) { R.gus = null; return; }
+  for (const o of R.obs) { const oy = o.y - R.y + EY; if (o.gone || Math.abs(o.x - x) > 28 || Math.abs(oy - y) > 16) continue;
+    if (['TREE', 'ROCK', 'STUMP', 'MOGUL', 'GUN'].includes(o.k)) { o.gone = 1; R.bits.push({ k: o.k, x: o.x, y: oy, vx: g.d * 2 + rnd(R) - .5, vy: -3 - rnd(R), a: 0 }); noise(.12, .22, 1200); } else if (['BEG', 'PAIR'].includes(o.k)) o.flee = o.x < x ? -1 : 1; }
+  if (!R.fall && !R.safe && Math.abs(R.x - x) < 24 && Math.abs(EY - y) < 11) { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); pop(GHIT[R.crash % 3], 'p'); if (navigator.vibrate) try { navigator.vibrate(140); } catch (e) {} }
+}
+function gusDraw() {
+  for (const b of R.bits) { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y) - 10); ctx.rotate(b.a * Math.PI / 2 | 0); ctx.drawImage(SP[b.k], -SP[b.k].width >> 1, -SP[b.k].height >> 1); ctx.restore(); }
+  const g = R.gus; if (!g) return;
+  if (g.t < 0) { // the warning: giant paw prints along the way he is about to come
+    for (let t = 18, i = 0; t < 100; t += 9, i++) { const [x, y] = gusAt(g, t); if (y < 14 || (GWARN + g.t) / 4 < i) continue; const yy = y + (i % 2 ? 5 : -5); rect(x - 3, yy, 7, 5, 'R'); for (const q of [-5, -2, 2, 5]) rect(x + q - 1 + (q > 0 ? 1 : 0), yy - (Math.abs(q) > 3 ? 2 : 4), 2, 3, 'R'); }
+    if ((g.t >> 3) % 2) otext('!! GUS !!', 22, 'R', 'W'); return; }
+  const [x, y] = gusAt(g, g.t), f = (g.t >> 3) % 2; rect(x - 22, y + 3, 44, 3, R.c.night ? '#3e4d8c' : '#b9c6dc'); spr('GUS' + f + (g.d > 0 ? '' : '_F'), x, y + 6 - f * 6);
+  for (let i = 0; i < 8; i++) rect(x - g.d * (24 + i * 4 % 17), y + 4 - (g.t * 2 + i * 7) % 15, 3, 2, R.c.night ? 'W' : 'w');
+}
 const pop = (s, c = 'Y') => { R.pop = { s, t: 70, c }; };
 function skiStep() {
   const c = R.c; if (!R.done) G.ticks++;
@@ -495,6 +554,7 @@ function skiStep() {
     if (hit.B && !R.yell) { R.yell = 100; sfx.yell(); for (const o of R.obs) if ((o.k === 'BEG' || o.k === 'PAIR' || o.k === 'RUN') && o.y > R.y - 10 && o.y < R.y + 105) o.flee = o.x < R.x ? -1 : 1; }
   }
   if (R.air && !--R.air) noise(.1, .12, 1800); if (R.safe) R.safe--; if (R.boost) R.boost--; if (R.yell) R.yell--; if (R.pop && !--R.pop.t) R.pop = null;
+  gusStep(); for (const b of R.bits) { b.x += b.vx; b.y += b.vy; b.vy += .16; b.a += .12; } R.bits = R.bits.filter(b => b.y < 190);
   R.y += R.v; R.trail.push([R.x, R.y, R.air || R.fall ? 0 : 1]); if (R.trail.length > 40) R.trail.shift(); if (T % 14 === 0 && !R.air && R.dir) noise(.09, .035, 3500);
   for (const o of R.obs) {
     const dy = o.y - R.y; if (dy < -60 || dy > 180) continue;
@@ -512,10 +572,10 @@ function skiStep() {
       else { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {} const l = OUCH[o.k]; pop(l[R.crash % l.length], 'W'); if (o.k !== 'BISON') o.flee = o.flee || (o.x < R.x ? -1 : 1); }
     }
   }
-  if (R.y >= c.len) { G.splits.push(G.ticks - R.t0); play(null); sfx.ok(); [() => say(STORY.meet1, scene1(1, 1), () => startRescue(0)), () => say(STORY.meet2, () => court(), () => startRescue(1)), () => say(STORY.meet3, () => gummyHill(), () => startRescue(2)), () => say(STORY.meet4, lodge, () => startRescue(3))][R.n](); }
+  if (R.y >= c.len) { G.splits.push(G.ticks - R.t0); play(null); sfx.ok(); say('meet' + (R.n + 1)); }
 }
 function skiDraw() {
-  const c = R.c, n = c.night, bg = n ? '#5b6db0' : c.dusk ? '#ffeee4' : 'W', sh = n ? '#4a5a9a' : c.dusk ? '#f3cdbf' : '#dce9f5', tr = n ? '#3e4d8c' : c.dusk ? '#e6b8b0' : 'w'; rect(0, 0, W, H, bg); const sy = y => y - R.y + EY;
+  const c = R.c, n = c.night, bg = n ? '#5b6db0' : c.dusk ? '#ffeee4' : 'W', sh = n ? '#4a5a9a' : c.dusk ? '#f3cdbf' : '#dce9f5', tr = n ? '#3e4d8c' : c.dusk ? '#e6b8b0' : 'w'; rect(0, 0, W, H, bg); ctx.save(); if (R.gus && R.gus.t > 0) ctx.translate(0, (T >> 2) % 2); const sy = y => y - R.y + EY;
   for (let i = 0; i < 34; i++) { const y = ((i * 71 - R.y) % 170 + 170) % 170 - 10; rect(i * 47 % 160, y, 3 + i % 4, 1, sh); }
   if (n) for (const o of R.obs) if (o.k === 'LAMP') { const y = sy(o.y); if (y > -60 && y < 210) for (const [r, col] of [[46, '#7486c6'], [34, '#95a6de']]) for (let j = -r; j < r; j += 2) { const w = Math.sqrt(r * r - j * j) * 1.4; rect(o.x - w, y + j, w * 2, 2, col); } }
   for (const [x, y, on] of R.trail) if (on) { rect(x - 4, sy(y), 1, 2, tr); rect(x + 3, sy(y), 1, 2, tr); }
@@ -541,8 +601,8 @@ function skiDraw() {
   }
   if (!drawn) erik();
   for (const o of vis) if (o.k === 'CHAIR') { const y = sy(o.y) + 8; rect(0, y - 34, 160, 1, 'K'); const x = 10 + (o.y + R.y * .35) % 90 + 20; spr('CHAIR', x, y); spr(o.who[0], x - 11, y - 3); spr(o.who[1], x + 11, y - 3); tag('GO ERIK!', x, y + 1, 'L'); }
-  if (R.yell > 60 && !R.fall) { tag('ON YOUR LEFT!', R.x, EY + 9, 'W', 'R'); }
-  if (n) snowfall(20, .9); if (R.pop) otext(R.pop.s, 62, R.pop.c);
+  gusDraw(); if (R.yell > 60 && !R.fall) { tag('ON YOUR LEFT!', R.x, EY + 9, 'W', 'R'); }
+  ctx.restore(); if (n) snowfall(20, .9); if (R.pop) otext(R.pop.s, 62, R.pop.c);
   rect(0, 0, 160, 12, 'K'); text(fmt(now()), 3, 3, 'W'); const mph = Math.round(R.v * 21) + ' MPH'; text(mph, 157 - mph.length * 6, 3, R.boost ? 'P' : R.v > c.cap * .95 ? 'Y' : 'w');
   rect(56, 5, 48, 2, 'd'); rect(56, 5, Math.min(48, 48 * R.y / c.len), 2, 'R'); rect(55 + Math.min(48, 48 * R.y / c.len), 3, 3, 6, 'W');
 }
@@ -554,14 +614,14 @@ function cardDraw() {
 
 // ── RESCUES ───────────────────────────────────────────────────────────────
 let Q = null;
-function startRescue(n) { Q = { n, t0: G.ticks, k: 0, stun: 0, msg: '', mt: 0, stage: 0, rand: rng(500 + n) }; play({ per: 6, up: n * 2 });
+function startRescue(n) { Q = { n, t0: G.ticks, k: 0, stun: 0, msg: '', mt: 0, stage: 0, seed: 500 + n }; play({ per: 6, up: n * 2 });
   if (n === 0) { Q.p = 0; Q.zone = .62; Q.seq = ['L','R','U','L','D','R','U','R']; }
   if (n === 1) { Q.x = 50; serve(); }
   if (n === 2) { Q.lx = BIGX; Q.pw = -1; Q.fly = 0; Q.dog = 0; }
   if (n === 3) { Q.x = 60; Q.y = 95; Q.tx = 110; Q.ty = 80; Q.vx = 1.1; Q.vy = .7; Q.lunge = 0; Q.face = 1; }
   go('rescue'); }
 const shout = (s, t = 45) => { Q.msg = s; Q.mt = t; };
-function serve() { Q.bx0 = 118; Q.bt = 0; Q.bd = 62; Q.bx1 = 44 + Q.rand() * 60; Q.bh = 60; }
+function serve() { Q.bx0 = 118; Q.bt = 0; Q.bd = 62; Q.bx1 = 44 + rnd(Q) * 60; Q.bh = 60; }
 // Gummy toss: hold A and the aim runs out and back, let go to throw. Levi keeps
 // swaying, faster with each one, and the gummy takes GF steps to get there.
 const GF = 30, SUGAR = [58, 66, 77, 89, 104, 118], aimX = p => 52 + (1 - Math.abs(1 - p % 2)) * 100, leviX = t => 108 + Math.sin(t) * 24;
@@ -574,7 +634,7 @@ function rescueStep() {
     } else { for (const d of ['L','R','U','D']) if (hit[d] && !Q.stun) { if (d === Q.seq[Q.k]) { Q.k++; sfx.ok(); if (Q.k === Q.seq.length) return endRescue(); } else { Q.stun = 30; sfx.bad(); shout('THAT IS MY EAR!'); } break; } }
   } else if (Q.n === 1) {
     Q.x = Math.max(34, Math.min(118, Q.x + ((held.R ? 1 : 0) - (held.L ? 1 : 0)) * 1.75)); Q.bt++;
-    if (Q.bt >= Q.bd) { const bx = Q.bx1; if (Math.abs(bx - Q.x) < 13) { Q.k++; sfx.bump(); shout(['BUMP!', 'NICE!', 'DIG IT!', 'BUMP!', 'MINE!', 'SET!', 'SPIKE!'][Q.k - 1], 30); if (Q.k === 7) return endRescue(); Q.bx0 = bx; Q.bt = 0; Q.bd = 62 - Q.k * 3; Q.bh = 52; do { Q.bx1 = 38 + Q.rand() * 76; } while (Math.abs(Q.bx1 - bx) < 24); } else { sfx.bad(); noise(.15, .3, 700); shout('DAAAD!'); serve(); } }
+    if (Q.bt >= Q.bd) { const bx = Q.bx1; if (Math.abs(bx - Q.x) < 13) { Q.k++; sfx.bump(); shout(['BUMP!', 'NICE!', 'DIG IT!', 'BUMP!', 'MINE!', 'SET!', 'SPIKE!'][Q.k - 1], 30); if (Q.k === 7) return endRescue(); Q.bx0 = bx; Q.bt = 0; Q.bd = 62 - Q.k * 3; Q.bh = 52; do { Q.bx1 = 38 + rnd(Q) * 76; } while (Math.abs(Q.bx1 - bx) < 24); } else { sfx.bad(); noise(.15, .3, 700); shout('DAAAD!'); serve(); } }
   } else if (Q.n === 2) {
     Q.ph = (Q.ph || 0) + .022 + Q.k * .004; Q.lx = leviX(Q.ph); if (Q.dog) Q.dog--;
     if (Q.fly) { if (!--Q.fly) {
@@ -589,16 +649,13 @@ function rescueStep() {
     const ax = Q.tx - Q.x, ay = Q.ty - Q.y, d = Math.hypot(ax, ay) || 1, tired = Q.tired = T % 150 > 105, top = tired ? .45 : 1.15 + Q.k * .15;
     if (d < 46) { Q.vx += ax / d * .13; Q.vy += ay / d * .13; } Q.vx += Math.sin(T / 17) * .06; Q.vy += Math.cos(T / 23) * .06; const v = Math.hypot(Q.vx, Q.vy) || 1; Q.vx *= top / v; Q.vy *= top / v; Q.tx += Q.vx; Q.ty += Q.vy;
     if (Q.tx < 14 || Q.tx > 146) { Q.vx = -Q.vx; Q.vy += Q.ty < 94 ? .8 : -.8; Q.tx = Math.max(14, Math.min(146, Q.tx)); } if (Q.ty < 54 || Q.ty > 134) { Q.vy = -Q.vy; Q.vx += Q.tx < 80 ? .8 : -.8; Q.ty = Math.max(54, Math.min(134, Q.ty)); }
-    if (Q.lunge > 14 && Math.hypot(Q.tx - Q.x, Q.ty - Q.y) < 15) { Q.k++; Q.lunge = 12; if (Q.k === 3) return endRescue(); sfx.bad(); shout(['IT SLIPPED OUT!', 'SO SLIMY!'][Q.k - 1], 60); const a = Q.rand() * 6.28; Q.tx = Math.max(14, Math.min(146, 160 - Q.x)); Q.ty = Math.max(54, Math.min(134, 188 - Q.y)); Q.vx = Math.cos(a); Q.vy = Math.sin(a); }
+    if (Q.lunge > 14 && Math.hypot(Q.tx - Q.x, Q.ty - Q.y) < 15) { Q.k++; Q.lunge = 12; if (Q.k === 3) return endRescue(); sfx.bad(); shout(['IT SLIPPED OUT!', 'SO SLIMY!'][Q.k - 1], 60); const a = rnd(Q) * 6.28; Q.tx = Math.max(14, Math.min(146, 160 - Q.x)); Q.ty = Math.max(54, Math.min(134, 188 - Q.y)); Q.vx = Math.cos(a); Q.vy = Math.sin(a); }
   }
 }
 const needle = () => { const p = Q.p % 2; return p < 1 ? p : 2 - p; };
 function endRescue() {
   G.splits.push(G.ticks - Q.t0); sfx.win(); const n = Q.n; play({ per: 10, up: -5, soft: 1 });
-  if (n === 0) say(STORY.done1.concat(STORY.brief2), scene1(0), () => startRun(1));
-  else if (n === 1) say(STORY.done2.concat(STORY.brief3), courtIsaac, () => startRun(2));
-  else if (n === 2) say(STORY.done3.concat(STORY.brief4), () => { gummyHill(); spr('DOG_F', 66, 84); }, () => startRun(3));
-  else say(STORY.done4, lodge, finish);
+  say('done' + (n + 1));
 }
 function rescueDraw() {
   if (Q.n === 0) {
@@ -624,17 +681,17 @@ function rescueDraw() {
 function arrow(d, x, y, c) { for (let i = 0; i < 5; i++) { if (d === 'U') rect(x - i, y - 4 + i, i * 2 + 1, 1, c); if (d === 'D') rect(x - i, y + 4 - i, i * 2 + 1, 1, c); if (d === 'L') rect(x - 4 + i, y - i, 1, i * 2 + 1, c); if (d === 'R') rect(x + 4 - i, y - i, 1, i * 2 + 1, c); } if (d === 'U') rect(x - 1, y + 1, 3, 4, c); if (d === 'D') rect(x - 1, y - 4, 3, 4, c); if (d === 'L') rect(x + 1, y - 1, 4, 3, c); if (d === 'R') rect(x - 4, y - 1, 4, 3, c); }
 
 // ── FINISH, NAME, BOARD ───────────────────────────────────────────────────
-const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['JULIE', 'KNOWS ABOUT THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)']];
+const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['JULIE', 'KNOWS ABOUT THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['GUS', '7 MONTHS OLD. HELPING.']];
 function finish() { G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); go('finish'); }
 function finishDraw() {
   rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 28, 'P'); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');
   const who = Math.floor(T / 100) % ROLES.length;
-  ROLES.forEach(([n], i) => { const back = i < 8, x = back ? 10 + i * 20 : 20 + (i - 8) * 20, y = (back ? 76 : 102) - (i === who ? Math.abs(Math.sin(T / 6)) * 5 : 0); spr(n, x, y); }); spr('DOG', 10, 104); spr('CAKE', 151, 104);
+  ROLES.forEach(([n], i) => { if (n === 'GUS') return; const back = i < 8, x = back ? 10 + i * 20 : 20 + (i - 8) * 20, y = (back ? 76 : 102) - (i === who ? Math.abs(Math.sin(T / 6)) * 5 : 0); spr(n, x, y); }); spr('DOG', 10, 104); spr('CAKE', 151, 104); if (ROLES[who][0] === 'GUS') { const q = T % 100, f = (T >> 3) % 2; spr('GUS' + f, q * 2.4 - 40, 106 - f * 6); }
   rect(0, 108, 160, 22, 'K'); ctext(ROLES[who][0], 110, 'Y'); ctext(ROLES[who][1], 120, 'W'); ctext((T >> 5) % 2 ? 'PRESS A' : 'MADE FOR ERIK BY DAVENN', 134, 'l');
 }
 const GRID = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ0', '123456789', '_<+']; // _ space, < delete, + save
 const N = { s: store.get('name', ''), r: 0, c: 0, msg: '' };
-function typeName(ch) { if (N.busy) return; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
+function typeName(ch) { dirty = true; if (N.busy) return; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
 const cellW = r => r === 4 ? 48 : 16;
 function tapName(x, y) { const r = Math.floor((y - 48) / 16); if (r < 0 || r > 4) return; const c = Math.floor((x - 8) / cellW(r)); if (c < 0 || c >= GRID[r].length) return; N.r = r; N.c = c; typeName(GRID[r][c]); }
 function nameStep() {
@@ -651,13 +708,14 @@ function nameDraw() {
 const API = (/(^|\.)davenn\.com$|^localhost$|^127\./.test(location.hostname) ? '' : 'https://davenn.com') + '/api.php';
 let board = { rows: null, err: false, me: null };
 async function submit() {
+  if (TV) return; // the phone does the saving, and shows the TV how it went
   const name = N.s.trim(); if (!name) { N.msg = 'EVERY HERO HAS A NAME'; sfx.bad(); return; } if (N.busy) return; N.busy = true; N.msg = 'RADIOING IT IN...'; store.set('name', name);
   try {
     const r = await fetch(API + '?action=sk_save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ms: G.ms }) }), j = await r.json();
     if (!j.success) throw 0; board.me = { name, rank: j.rank, better: j.improved }; N.msg = ''; N.busy = false; sfx.win(); openBoard();
-  } catch (e) { N.busy = false; N.msg = 'NO SIGNAL. TRY AGAIN'; sfx.bad(); }
+  } catch (e) { dirty = true; N.busy = false; N.msg = 'NO SIGNAL. TRY AGAIN'; sfx.bad(); }
 }
-async function openBoard() { board.rows = null; board.err = false; go('board'); try { const r = await fetch(API + '?action=sk_board'), j = await r.json(); if (!Array.isArray(j.scores)) throw 0; board.rows = j.scores; } catch (e) { board.err = true; } }
+async function openBoard() { board.rows = null; board.err = false; go('board'); if (TV) return; try { const r = await fetch(API + '?action=sk_board'), j = await r.json(); if (!Array.isArray(j.scores)) throw 0; board.rows = j.scores; } catch (e) { board.err = true; } dirty = true; }
 function boardDraw() {
   rect(0, 0, W, H, '#16203f'); snowfall(20); rect(0, 0, 160, 14, 'R'); ctext('FASTEST PATROLLERS', 4, 'W');
   if (board.err) { ctext('NO SIGNAL ON THE', 56, 'W'); ctext('MOUNTAIN', 66, 'W'); } else if (!board.rows) ctext('LOADING...', 60, 'w'); else if (!board.rows.length) { ctext('NOBODY YET.', 56, 'W'); ctext('GO SAVE SOMEBODY!', 68, 'Y'); }
@@ -682,7 +740,7 @@ function titleStep() {
 function howDraw() {
   rect(0, 0, W, H, 'M'); rect(0, 0, 160, 14, 'R'); ctext('PATROL HANDBOOK', 4, 'W');
   [['< >', 'STEER'], ['DOWN', 'TUCK: GO FASTER'], ['UP', 'SLOW DOWN'], ['A', 'HOP ROCKS + STUMPS'], ['B', '"ON YOUR LEFT!"']].forEach(([k, s], i) => { text(k, 6, 20 + i * 11, 'R'); text(s, 34, 20 + i * 11, 'K'); });
-  spr('CAKE', 16, 96); text('PISTACHIO CAKE =', 30, 80, 'g'); text('SPEED BOOST', 30, 90, 'g'); text('SKI CLEAN TO KEEP', 6, 103, 'K'); text('SPEEDING UP. DIALOGUE', 6, 112, 'K'); text("DOESN'T USE THE CLOCK.", 6, 121, 'K'); ctext('PRESS A', 134, 'R');
+  spr('CAKE', 16, 96); text('PISTACHIO CAKE =', 30, 80, 'g'); text('SPEED BOOST', 30, 90, 'g'); text('SKI CLEAN TO KEEP', 6, 103, 'K'); text('SPEEDING UP. DIALOGUE', 6, 112, 'K'); text("DOESN'T USE THE CLOCK.", 6, 121, 'K'); ctext((T >> 6) % 2 ? 'PRESS A' : 'RED PAWS = RUN FROM GUS', 134, 'R');
 }
 function bootDraw() { rect(0, 0, W, H, 'M'); const y = Math.min(58, -14 + T * .75); const s = 'GAMEBUD', cs = ['R', 'O', 'y', 'G', 'C', 'L', 'V']; [...s].forEach((ch, i) => bigText(ch, 38 + i * 12, y, cs[i], 2)); if (T > 100) ctext('COLOR', 78, 'K'); if (T > 115) ctext('LICENSED BY NOBODY', 128, 'D'); }
 function powerOn() { audioOn(); $('power').hidden = true; $('led').classList.add('on'); go('boot'); }
@@ -695,10 +753,11 @@ function pauseStep() {
   if (hit.A) { sfx.ok(); if (pauseSel === 1) return setMute(!mute); paused = false; if (pauseSel === 2) newGame(); if (pauseSel === 3) toTitle(); }
 }
 function pauseDraw() { rect(30, 34, 100, 76, 'K'); rect(32, 36, 96, 72, '#234a9c'); ctext('PAUSED', 42, 'Y'); PAUSE.forEach((s, i) => { const y = 58 + i * 12; if (i === pauseSel) rect(35, y - 2, 90, 11, 'R'); ctext(s === 'SOUND' ? 'SOUND: ' + (mute ? 'OFF' : 'ON') : s, y, 'W'); }); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'ski' || mode === 'rescue') { paused = true; pauseSel = 0; } if (AC) AC.suspend(); } else if (AC) AC.resume(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'ski' || mode === 'rescue') { paused = true; pauseSel = 0; dirty = true; } if (AC) AC.suspend(); } else if (AC) AC.resume(); });
 
 // ── LOOP ──────────────────────────────────────────────────────────────────
 function step() {
+  if (casting) record();
   if (hit.SELECT) { const on = cv.classList.toggle('classic'); store.set('classic', on ? '1' : '0'); sfx.move(); }
   if (paused) pauseStep();
   else if (hit.START && (mode === 'ski' || mode === 'rescue')) { paused = true; pauseSel = 0; sfx.move(); }
@@ -715,8 +774,67 @@ function step() {
 }
 const DRAW = { off() {}, boot: bootDraw, title: titleDraw, how: howDraw, talk: talkDraw, card: cardDraw, ski: skiDraw, rescue: rescueDraw, finish: finishDraw, name: nameDraw, board: boardDraw };
 function draw() { DRAW[mode](); if (paused) pauseDraw(); }
+
+// ── CASTING ───────────────────────────────────────────────────────────────
+// The TV runs its own copy of the game (skipatrol.html?tv, in a frame inside
+// sheepshead-cast.html, the one Cast app this site has registered). The phone
+// sends it the buttons held at every step, ten times a second, and a full
+// picture of the game (snap) whenever the scene changes, something happens
+// outside a step, or two seconds pass, so the two can never stay apart.
+const BITS = ['U', 'D', 'L', 'R', 'A', 'B', 'START', 'SELECT'];
+const snap = () => ({ mode, T, paused, pauseSel, G, talk, N, board, song, songT, mute, classic: cv.classList.contains('classic'), R: mode === 'ski' || mode === 'card' ? R : undefined, Q: mode === 'rescue' ? Q : undefined });
+function applySnap(s) {
+  ({ mode, T, paused, pauseSel, talk, board, song, songT, mute } = s); Object.assign(G, s.G); Object.assign(N, s.N); if (s.R) R = s.R; if (s.Q) Q = s.Q;
+  cv.classList.toggle('classic', s.classic); if (master) master.gain.value = volume();
+}
+let out = [], since = 0, flying = 0;
+function record() {
+  if (dirty || ++since > 120) { out.push(JSON.parse(JSON.stringify(snap()))); dirty = false; since = 0; }
+  out.push(BITS.reduce((b, k, i) => b | (held[k] ? 1 << i : 0) | (hit[k] ? 256 << i : 0), 0));
+  if (out.length > 400) { out = []; dirty = true; } // the TV has gone quiet: start afresh when it is back
+  else if (out.length >= 6 && flying < 4) { const e = out; out = []; flying++; casting.sendMessage(CAST_NS, { ski: e }).catch(() => { dirty = true; }).then(() => { flying--; }); }
+}
+let feed = [], playing = false;
+function playOne() { while (feed.length && typeof feed[0] === 'object') applySnap(feed.shift()); if (!feed.length) return; const b = feed.shift(); BITS.forEach((k, i) => { held[k] = !!(b >> i & 1); if (b >> i & 256) hit[k] = 1; else delete hit[k]; }); step(); }
+function playback(dt) {
+  if (!playing) { if (feed.length < 12) return; playing = true; acc = 0; } // a fifth of a second in hand, to ride out hiccups
+  acc += Math.min(500, dt); while (acc >= 1000 / 60) { acc -= 1000 / 60; playOne(); }
+  if (feed.length > 90) { const v = master && master.gain.value; if (master) master.gain.value = 0; while (feed.length > 12) playOne(); if (master) master.gain.value = v; } else if (feed.length > 26) playOne();
+  if (!feed.length) playing = false;
+}
+if (TV) {
+  document.body.classList.add('tv'); $('power').hidden = true; fit();
+  addEventListener('message', e => { if (e.origin === location.origin && Array.isArray(e.data && e.data.ski)) { audioOn(); feed.push(...e.data.ski); } });
+  if (parent !== window) parent.postMessage('ski-ready', location.origin);
+}
+
+// The button. Google's Cast script is loaded only when somebody taps it.
+const CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
+let noteT = 0; function note(s, ms = 7000) { $('note').textContent = s; clearTimeout(noteT); noteT = setTimeout(() => { $('note').textContent = casting ? 'ON THE TV' : 'PROPERTY OF SKI PATROL'; }, ms); }
+let castReady = null;
+function loadCast() {
+  return castReady = castReady || new Promise((ok, no) => {
+    const fail = () => { castReady = null; no(new Error('no cast')); }, t = setTimeout(fail, 8000);
+    window.__onGCastApiAvailable = yes => { clearTimeout(t); if (!yes) return fail();
+      const F = cast.framework, ctx = F.CastContext.getInstance(); ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.PAGE_SCOPED });
+      ctx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, e => { const S = F.SessionState;
+        if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) { casting = ctx.getCurrentSession(); out = []; flying = 0; dirty = true; note('ON THE TV'); }
+        else if (e.sessionState === S.SESSION_ENDED) { casting = null; note('CASTING STOPPED', 3000); } else return;
+        $('cast').classList.toggle('on', !!casting); if (master) master.gain.value = volume(); });
+      ok(ctx); };
+    const sc = document.createElement('script'); sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; sc.onerror = () => { clearTimeout(t); fail(); }; document.head.appendChild(sc);
+  });
+}
+$('cast').addEventListener('click', async () => {
+  audioOn(); if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) return note('USE SCREEN MIRRORING IN CONTROL CENTER', 9000);
+  if (!window.chrome) return note('OPEN IN CHROME TO CAST');
+  if (casting) return cast.framework.CastContext.getInstance().endCurrentSession(true);
+  if ((mode === 'ski' || mode === 'rescue') && !paused) { paused = true; pauseSel = 0; dirty = true; }
+  note('LOOKING FOR TVS...', 9000); let ctx; try { ctx = await loadCast(); } catch (e) { return note('OPEN IN CHROME TO CAST'); }
+  try { await ctx.requestSession(); } catch (e) { const c = String(e && e.code || e); note(c === 'cancel' ? 'PROPERTY OF SKI PATROL' : c === 'receiver_unavailable' ? 'NO CHROMECAST FOUND ON THIS WI-FI' : 'TAP AGAIN TO CAST (' + c.toUpperCase().slice(0, 20) + ')'); }
+});
 let lastT = 0, acc = 0;
-function frame(t) { acc += Math.min(100, t - lastT); lastT = t; while (acc >= 1000 / 60) { acc -= 1000 / 60; step(); } draw(); requestAnimationFrame(frame); }
+function frame(t) { const dt = t - lastT; lastT = t; if (TV) playback(dt); else { acc += Math.min(100, dt); while (acc >= 1000 / 60) { acc -= 1000 / 60; step(); } } draw(); requestAnimationFrame(frame); }
 if (store.get('classic', '0') === '1') cv.classList.add('classic');
 requestAnimationFrame(frame);
 </script>

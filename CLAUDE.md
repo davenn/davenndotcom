@@ -357,6 +357,7 @@ against a local env file.
   launching a Cast app registered in the owner's Cast developer console,
   app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
   game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
+  Ski Patrol's cast button uses the same app and receiver page.
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
 - **WebRTC, with no servers** — Bonk Arena's phones talk to the host's phone

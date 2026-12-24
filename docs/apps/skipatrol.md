@@ -17,7 +17,7 @@ link, but not on the home grid. The people in it are real, by first name only.
 - It counts only while skiing or in a rescue. Dialogue, the "ready" card and
   the pause menu are free.
 - Hills and rescues come from fixed seeds (`RUNS[n].seed`), so every time on
-  the board is for the same course. **Changing a seed, a hill's length or a
+  the board is for the same course, apart from Gus (below). **Changing a seed, a hill's length or a
   speed makes old times unfair**: empty `sk_scores` if you do.
 
 ## The hill
@@ -28,6 +28,14 @@ pistachio cake raise the cap. A crash drops Erik almost to a stop.
 it, so there is always a way through. Cameos are placed by hand in the
 same function, and random obstacles are kept away from them.
 
+## Gus
+
+A giant puppy charges across once on the first hill and twice on the others
+(`gusStep`). He is the **only random thing** on the course: the moment, side and
+path differ every run, on purpose. Red paw prints show his path for a second
+first, and the edge farther from where he crosses is always safe. He flattens
+scenery on his way through, so he can also clear a path.
+
 ## Changing the words or looks
 
 Dialogue is all in `STORY`, at most four lines of 18 characters each. Small
@@ -35,6 +43,24 @@ figures are colours in `CAST`, portraits are in `LOOK`, and the closing credits
 are in `ROLES`. All art is drawn in code; there are no image files.
 
 SELECT switches to a green four-shade style screen.
+
+## On the TV
+
+The cast button on the shell uses Google's Cast SDK and **Sheepshead's
+registered Cast app** (`CAST_APP`, see [Sheepshead](sheepshead.md)), so the TV
+opens `sheepshead-cast.html`, which shows `skipatrol.html?tv` in a frame when
+messages carry `{ ski }`. No video is sent. The phone sends the buttons held at
+each step, and the TV plays its own copy of the game a fraction of a second
+behind. A full copy of the game's state (`snap`) goes along at every scene
+change and every two seconds, so any difference corrects itself.
+
+- Everything in `snap()` must stay plain data: no functions in `R`, `Q` or
+  `talk`, and randomness through `rnd()`, whose state travels with it.
+- Code that changes the game outside `step()` must set `dirty = true`.
+- The phone is silent while casting; the sound comes from the TV.
+- Only Chrome can cast from a page. On an iPhone the button says to use Screen
+  Mirroring, and the game's wide layout fills most of the TV.
+- Casting works only from davenn.com, or a domain where both pages are served.
 
 ## A domain of its own
 
