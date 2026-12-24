@@ -1,9 +1,9 @@
 {
-  "name": "Erik: Ski Patrol",
+  "name": "Merry Christmas Erik",
   "short_name": "Ski Patrol",
-  "id": "/skipatrol.html",
-  "scope": "/skipatrol.html",
-  "start_url": "/skipatrol.html",
+  "id": "/MerryChristmasErik.html",
+  "scope": "/MerryChristmasErik.html",
+  "start_url": "/MerryChristmasErik.html",
   "display": "standalone",
   "theme_color": "#7d1220",
   "background_color": "#7d1220",

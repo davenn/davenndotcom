@@ -34,7 +34,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
 | `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
 | `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
-| `skipatrol.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. **Unlisted**, `noindex`, no sign-in |
+| `MerryChristmasErik.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. **Unlisted**, `noindex`, no sign-in. The name is case-sensitive; `skipatrol.html`, its first address, redirects to it |
 | `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
@@ -66,7 +66,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Daily Tasks | `dailytasks.html` | `dt_scores` `dt_tasks` | none for the leaderboard; `X-Auth-Token` (Toolshare accounts) for cross-device sync |
 | DIY Projects | `diyprojects.html` | `diy_projects` `diy_photos` | `X-Auth-Token` (Toolshare accounts) on every endpoint; private per user, photos served only through `diy_photo` |
 | Face Breaker | `facebreaker.html` | `fb_scores` | — |
-| Ski Patrol (unlisted) | `skipatrol.html` | `sk_scores` | — |
+| Ski Patrol (unlisted) | `MerryChristmasErik.html` | `sk_scores` | — |
 | Crumple | `crumple.html` | — | local only |
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |

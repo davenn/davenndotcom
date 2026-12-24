@@ -8385,7 +8385,9 @@ function anPage(string $path): ?string {
     if ($p === '' || str_ends_with($path, '/')) $p = ltrim($p . '/index', '/');
     $p = preg_replace('/\.html$/', '', $p);
     if (!preg_match('/^[a-z0-9-]+(\/[a-z0-9-]+)?$/', $p) || $p === 'stats') return null;
-    return is_file(__DIR__ . "/$p.html") ? $p : null;
+    // MerryChristmasErik.html has capitals, and the server's file names are case-sensitive
+    $raw = preg_replace('/\.html$/i', '', trim($path, '/'));
+    return is_file(__DIR__ . "/$p.html") || (strtolower($raw) === $p && is_file(__DIR__ . "/$raw.html")) ? $p : null;
 }
 
 // Referrer reduced to its host. A full URL can carry a search query or a

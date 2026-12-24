@@ -1535,7 +1535,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:8848`](../api.php#L8848)
+- **Source:** [`api.php:8850`](../api.php#L8850)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1544,7 +1544,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:8825`](../api.php#L8825)
+- **Source:** [`api.php:8827`](../api.php#L8827)
 
 ### POST `?action=an_hit`
 
@@ -1556,7 +1556,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:8678`](../api.php#L8678)
+- **Source:** [`api.php:8680`](../api.php#L8680)
 
 ### GET `?action=an_stats`
 
@@ -1570,7 +1570,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:8727`](../api.php#L8727)
+- **Source:** [`api.php:8729`](../api.php#L8729)
 
 ## Schema
 
