@@ -1653,14 +1653,14 @@ if ($method === 'GET' && $action === 'sk_board') {
 // POST ?action=sk_save  body: { name, ms } — no auth required.
 // A name keeps only its fastest time, so a slower run answers success with
 // improved:false and the rank of the time already on the board. Times under
-// 75 seconds are refused: the four hills alone take longer than that flat out.
+// 45 seconds are refused: the four hills alone take longer than that flat out.
 if ($method === 'POST' && $action === 'sk_save') {
     $body = json_decode(file_get_contents('php://input'), true);
     // The game's own keyboard only has these characters
     $name = preg_replace('/[^A-Z0-9 ]/', '', strtoupper((string)($body['name'] ?? '')));
     $name = trim(substr(trim($name), 0, 10));
     $ms   = intval($body['ms'] ?? 0);
-    if ($name === '' || $ms < 75000 || $ms > 3600000) {
+    if ($name === '' || $ms < 45000 || $ms > 3600000) {
         http_response_code(400); echo json_encode(['error' => 'Invalid input.']); exit;
     }
     $stmt = $pdo->prepare("SELECT ms FROM sk_scores WHERE name = ?");
@@ -8385,9 +8385,7 @@ function anPage(string $path): ?string {
     if ($p === '' || str_ends_with($path, '/')) $p = ltrim($p . '/index', '/');
     $p = preg_replace('/\.html$/', '', $p);
     if (!preg_match('/^[a-z0-9-]+(\/[a-z0-9-]+)?$/', $p) || $p === 'stats') return null;
-    // MerryChristmasErik.html has capitals, and the server's file names are case-sensitive
-    $raw = preg_replace('/\.html$/i', '', trim($path, '/'));
-    return is_file(__DIR__ . "/$p.html") || (strtolower($raw) === $p && is_file(__DIR__ . "/$raw.html")) ? $p : null;
+    return is_file(__DIR__ . "/$p.html") ? $p : null;
 }
 
 // Referrer reduced to its host. A full URL can carry a search query or a

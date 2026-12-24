@@ -3,7 +3,7 @@
 A downhill skiing game on a make-believe handheld, the GameBud Color. Four
 hills, each ending in a rescue. The total time goes on a public leaderboard.
 
-**File:** [`MerryChristmasErik.html`](../../MerryChristmasErik.html) (`skipatrol.html` redirects to it)
+**File:** [`merrychristmaserik.html`](../../merrychristmaserik.html) (`skipatrol.html` redirects to it)
 **Tables:** `sk_scores`
 **Auth:** none
 
@@ -30,7 +30,7 @@ same function, and random obstacles are kept away from them.
 
 ## Gus
 
-A giant puppy charges across once on the first hill and twice on the others
+A giant puppy charges across once on each hill and twice on the last
 (`gusStep`). He is the **only random thing** on the course: the moment, side and
 path differ every run, on purpose. Red paw prints show his path for a second
 first, and the edge farther from where he crosses is always safe. He flattens
@@ -48,7 +48,7 @@ SELECT switches to a green four-shade style screen.
 
 The cast button on the shell uses Google's Cast SDK and **Sheepshead's
 registered Cast app** (`CAST_APP`, see [Sheepshead](sheepshead.md)), so the TV
-opens `sheepshead-cast.html`, which shows `MerryChristmasErik.html?tv` in a frame when
+opens `sheepshead-cast.html`, which shows `merrychristmaserik.html?tv` in a frame when
 messages carry `{ ski }`. No video is sent. The phone sends the buttons held at
 each step, and the TV plays its own copy of the game a moment behind. A full
 copy of the game's state (`snap`) goes along at every scene change and a light

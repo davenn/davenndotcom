@@ -218,7 +218,7 @@ const ERIK = { H:'M', h:'K', A:'B', F:'B', E:'l', J:'R', j:'r', X:'W', T:'K', Z:
 const CAST = {
   ERIK, BROOKS: { A:'y', J:'O', j:'y', T:'l' }, CALI: { A:'B', J:'p', j:'R', T:'K', long:1 }, CARLI: { A:'y', J:'C', j:'l', T:'l', long:1 },
   LEVI: { H:'L', h:'l', A:'B', J:'G', j:'g', T:'K' }, ETHAN: { H:'O', A:'B', J:'Y', j:'y', T:'l' }, OWEN: { H:'O', A:'B', J:'Y', j:'y', T:'l' },
-  ISAAC: { A:'B', J:'S', j:'s', T:'N', abs:1 }, JULIE: { A:'D', J:'V', j:'v', T:'K', long:1 }, 'DUBBA D': { H:'g', h:'G', A:'D', J:'N', j:'n', T:'l' },
+  ISAAC: { A:'B', J:'S', j:'s', T:'N', abs:1 }, 'GRANDMA D': { A:'D', J:'V', j:'v', T:'K', long:1 }, 'DUBBA D': { H:'g', h:'G', A:'D', J:'N', j:'n', T:'l' },
   CLARK: { A:'M', J:'P', j:'G', T:'N' }, ANDREW: { A:'B', F:'b', J:'L', j:'l', T:'K' }, HEATHER: { A:'O', J:'R', j:'r', T:'K', long:1 },
   ALEXA: { A:'b', J:'C', j:'l', T:'V', long:1 }, JACOB: { H:'R', h:'W', A:'B', J:'V', j:'v', T:'K' },
 };
@@ -277,7 +277,7 @@ const spr = (n, x, y) => ctx.drawImage(SP[n], Math.round(x - SP[n].width / 2), M
 const LOOK = {
   ERIK: { cap:1, hair:'B', beard:'B', eye:'L', j:'R', cross:1, bg:'#9fd3ef' }, BROOKS: { hair:'y', messy:1, j:'O', bg:'#c5e8a8' },
   CALI: { hair:'B', long:1, j:'p', bg:'#ffe08a' }, CARLI: { hair:'y', long:1, j:'C', bg:'#f4b8c8', radio:1 }, LEVI: { hat:'L', hair:'B', j:'G', bg:'#cfd9f5' },
-  ISAAC: { hair:'B', messy:1, bare:1, j:'S', bg:'#f0c08a' }, 'DUBBA D': { hat:'g', hair:'D', stache:'D', j:'N', bg:'#5b6fa8' }, JULIE: { hair:'D', long:1, glasses:1, j:'V', bg:'#5b6fa8' },
+  ISAAC: { hair:'B', messy:1, bare:1, j:'S', bg:'#f0c08a' }, 'DUBBA D': { hat:'g', hair:'D', stache:'D', j:'N', bg:'#5b6fa8' }, 'GRANDMA D': { hair:'D', long:1, glasses:1, j:'V', bg:'#5b6fa8' },
   JACOB: { hat:'R', hair:'B', j:'V', bg:'#ffc9a0' }, CLARK: { hair:'M', glasses:1, j:'P', bg:'#f2d3a0' }, BISON: { bison:1, bg:'#f0c08a' },
 };
 const FACE = {};
@@ -311,7 +311,7 @@ const volume = () => mute || casting ? 0 : .5; // while casting the sound comes 
 function audioOn() {
   try {
     if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = volume(); master.connect(AC.destination); }
-    if (AC.state === 'suspended') AC.resume();
+    if (AC.state !== 'running') AC.resume(); // an iPhone says 'interrupted' after a call or an AirPlay switch
   } catch (e) {}
 }
 function setMute(m) { mute = m; store.set('mute', m ? '1' : '0'); dirty = true; if (master) master.gain.value = volume(); }
@@ -395,7 +395,7 @@ function go(m) { dirty = true; mode = m; T = 0; for (const k in hit) delete hit[
 // ── DIALOGUE ──
 let talk = null;
 function say(id) { talk = { id, i: 0, n: 0 }; go('talk'); } // id: a key of TALKS
-const PITCH = { ERIK: 150, 'DUBBA D': 120, CLARK: 135, CARLI: 420, CALI: 460, JULIE: 390, BROOKS: 230, LEVI: 260, JACOB: 285, ISAAC: 240, BISON: 60 };
+const PITCH = { ERIK: 150, 'DUBBA D': 120, CLARK: 135, CARLI: 420, CALI: 460, 'GRANDMA D': 390, BROOKS: 230, LEVI: 260, JACOB: 285, ISAAC: 240, BISON: 60 };
 function talkStep() {
   const { lines, then } = TALKS[talk.id], [who, s] = lines[talk.i];
   if (talk.n < s.length) { talk.n += held.B ? 3 : 1; if (T % 4 === 0) sfx.blip((PITCH[who] || 250) + (T * 37 % 5) * 12); }
@@ -449,7 +449,7 @@ function gummyHill(x = BIGX, open = false) { // Levi at double size, so there is
 }
 function lodge(who) {
   hills(true); rect(92, 14, 68, 46, 'n'); for (let i = 0; i < 8; i++) rect(88 + i * 3, 14 - i * 2, 90, 2, i < 3 ? 'w' : 'W'); rect(102, 28, 18, 14, 'Y'); rect(132, 28, 18, 14, 'Y'); rect(110, 28, 1, 14, 'n'); rect(140, 28, 1, 14, 'n');
-  spr('DUBBA D', 104, 82); for (let i = 0; i < 5; i++) rect(100 - i * 11, 82 + i % 2, 3, 1, 'R'); spr('ERIK', 66, 82); if (TALKS[talk.id].lines.slice(0, talk.i + 1).some(l => l[0] === 'JULIE')) spr('JULIE', 126, 82); snowfall(16);
+  spr('DUBBA D', 104, 82); for (let i = 0; i < 5; i++) rect(100 - i * 11, 82 + i % 2, 3, 1, 'R'); spr('ERIK', 66, 82); if (TALKS[talk.id].lines.slice(0, talk.i + 1).some(l => l[0] === 'GRANDMA D')) spr('GRANDMA D', 126, 82); snowfall(16);
 }
 
 // ── STORY ──
@@ -463,9 +463,9 @@ const STORY = {
   brief3: [['CARLI', "Levi's sugar is low. Jacob is with him."], ['ERIK', "On my way. I've got gummies."], ['CARLI', 'Which pocket?'], ['ERIK', 'All of them.']],
   meet3: [['LEVI', "Dad, I'm low. Did you bring snacks?"], ['ERIK', 'Gummies. Open up.'], ['JACOB', 'From all the way over THERE?'], ['ERIK', "It's a simple parabola, Jacob."], ['LEVI', 'Less math. More gummies.']],
   done3: [['LEVI', 'Much better. Can I have the rest of the bag?'], ['ERIK', 'Ask the dog.'], ['JACOB', 'Best rescue ever.']],
-  brief4: [['CARLI', "Erik... it's my dad."], ['ERIK', 'What happened to Dubba D?'], ['CARLI', 'He says "nothing." There\'s a trail in the snow.'], ['ERIK', 'A trail of what?'], ['CARLI', "Hurry. It's dark, and Alexa is out there doing sprints."]],
-  meet4: [['DUBBA D', 'Oh, hey Erik. Nice night.'], ['ERIK', 'Larry, why is your boot leaking?'], ['DUBBA D', 'What boot?'], ['ERIK', "Where's your toe?!"], ['DUBBA D', "PART of a toe. Let's not be dramatic."], ['ERIK', "It's getting away!"]],
-  done4: [['ERIK', "Got it! Why didn't you tell anyone?"], ['DUBBA D', "Still had nine and a half. Don't tell Julie."], ['JULIE', "Don't tell Julie WHAT?"], ['DUBBA D', '...Nice night.']],
+  brief4: [['CARLI', "Erik... it's my dad."], ['ERIK', 'What happened to Dubba D?'], ['CARLI', 'He lost part of a toe. Follow the trail in the snow.'], ['ERIK', 'A trail of what?'], ['CARLI', "Hurry. It's dark, and Alexa is out there doing sprints."]],
+  meet4: [['DUBBA D', 'Oh, hey Erik. Nice night.'], ['ERIK', 'Dubba D, why is your boot leaking?'], ['DUBBA D', 'Just a little toe trouble.'], ['ERIK', "Where's your toe?!"], ['DUBBA D', "PART of a toe. Let's not be dramatic."], ['ERIK', "It's getting away!"]],
+  done4: [['ERIK', 'Got it! Back to ten out of ten.'], ['DUBBA D', 'Nine and a half was plenty.'], ['GRANDMA D', 'Dubba D, put your toe back on. The cake is ready.'], ['DUBBA D', 'Yes, dear.']],
 };
 const TALKS = {
   start: { lines: STORY.brief1, scene: patrolHut, then: () => startRun(0) },
@@ -479,10 +479,10 @@ function newGame() { G.ticks = 0; G.splits = []; G.saved = null; play({ per: 10,
 // ── THE HILL ──────────────────────────────────────────────────────────────
 // Every course is built from a fixed seed, so all times are for the same hill.
 const RUNS = [
-  { name: 'MORNING SWEEP', diff: 'GREEN CIRCLE', len: 3000, gap: 46, cap: 2.05, seed: 11, dens: 0, night: 0, song: { per: 8, up: 0 } },
-  { name: 'BISON BOWL', diff: 'BLUE SQUARE', len: 3500, gap: 41, cap: 2.3, seed: 29, dens: 1, night: 0, song: { per: 7, up: 2 } },
-  { name: 'SUGAR RUSH', diff: 'BLACK DIAMOND', len: 3700, gap: 39, cap: 2.4, seed: 53, dens: 1.5, night: 0, dusk: 1, song: { per: 7, up: 4 } },
-  { name: 'THE TOE LINE', diff: 'DOUBLE BLACK', len: 4000, gap: 37, cap: 2.5, seed: 77, dens: 2, night: 1, song: { per: 7, up: -3, minor: 1 } },
+  { name: 'MORNING SWEEP', diff: 'GREEN CIRCLE', len: 1500, gap: 46, cap: 2.05, seed: 11, dens: 0, night: 0, song: { per: 8, up: 0 } },
+  { name: 'BISON BOWL', diff: 'BLUE SQUARE', len: 1750, gap: 41, cap: 2.3, seed: 29, dens: 1, night: 0, song: { per: 7, up: 2 } },
+  { name: 'SUGAR RUSH', diff: 'BLACK DIAMOND', len: 1850, gap: 39, cap: 2.4, seed: 53, dens: 1.5, night: 0, dusk: 1, song: { per: 7, up: 4 } },
+  { name: 'THE TOE LINE', diff: 'DOUBLE BLACK', len: 2000, gap: 37, cap: 2.5, seed: 77, dens: 2, night: 1, song: { per: 7, up: -3, minor: 1 } },
 ];
 const EY = 40; // where Erik stays on screen
 const KIND = { // half-width, height of the collision box, whether a hop clears it
@@ -495,16 +495,16 @@ function buildRun(n) {
   const add = (k, x, y, o = {}) => { obs.push({ k, x, y, x0: x, ph: rand() * 6, ...o }); };
   const special = (y, h) => busy.push([y - h, y + h]);
   if (n === 0) {
-    add('CHAIR', 60, 520, { who: ['ANDREW', 'HEATHER'] }); add('PAIR', 80, 1400, { who: 'LEVI', d: 1 }); add('PAIR', 80, 1400, { who: 'JACOB', d: -1 }); special(1400, 50);
-    add('DOG', 0, 2150, { d: 1, tag: 'FOSTER DOG' }); special(2150, 34); add('CHAIR', 100, 2600, { who: ['ANDREW', 'HEATHER'] });
+    add('CHAIR', 60, 300, { who: ['ANDREW', 'HEATHER'] }); add('PAIR', 80, 700, { who: 'LEVI', d: 1 }); add('PAIR', 80, 700, { who: 'JACOB', d: -1 }); special(700, 50);
+    add('DOG', 0, 1080, { d: 1, tag: 'FOSTER DOG' }); special(1080, 34); add('CHAIR', 100, 1300, { who: ['ANDREW', 'HEATHER'] });
   } else if (n === 1) {
-    add('PAIR', 80, 800, { who: 'ETHAN', d: 1 }); add('PAIR', 80, 800, { who: 'OWEN', d: -1 }); special(800, 50); add('BISON', 104, 1500); add('ISAAC', 62, 1494); special(1500, 60);
-    add('DOG', 0, 2050, { d: -1 }); special(2050, 34); add('PAIR', 80, 2500, { who: 'OWEN', d: 1 }); add('PAIR', 80, 2500, { who: 'ETHAN', d: -1 }); special(2500, 50); add('BISON', 46, 3050); add('BISON', 122, 3080); special(3065, 60);
+    add('PAIR', 80, 440, { who: 'ETHAN', d: 1 }); add('PAIR', 80, 440, { who: 'OWEN', d: -1 }); special(440, 50); add('BISON', 104, 800); add('ISAAC', 62, 794); special(800, 60);
+    add('DOG', 0, 1080, { d: -1 }); special(1080, 34); add('PAIR', 80, 1310, { who: 'OWEN', d: 1 }); add('PAIR', 80, 1310, { who: 'ETHAN', d: -1 }); special(1310, 50); add('BISON', 46, 1560); add('BISON', 122, 1590); special(1575, 60);
   } else if (n === 2) {
-    add('CRUTCH', 88, 760); special(760, 40); [1500, 1545, 1590, 1635].forEach((y, i) => add('DOG', 0, y, { d: i % 2 ? -1 : 1, tag: ['BISCUIT', 'MOOSE', 'WAFFLES', 'GRAVY'][i] })); special(1568, 90);
-    add('CHAIR', 70, 2150, { who: ['ANDREW', 'HEATHER'] }); add('CRUTCH', 60, 2900); special(2900, 40);
+    add('CRUTCH', 88, 440); special(440, 40); [800, 845, 890, 935].forEach((y, i) => add('DOG', 0, y, { d: i % 2 ? -1 : 1, tag: ['BISCUIT', 'MOOSE', 'WAFFLES', 'GRAVY'][i] })); special(868, 90);
+    add('CHAIR', 70, 1150, { who: ['ANDREW', 'HEATHER'] }); add('CRUTCH', 60, 1460); special(1460, 40);
   } else {
-    [600, 1500, 2300, 3300].forEach((y, i) => { add('RUN', i % 2 ? 176 : -16, y, { d: i % 2 ? -1 : 1 }); special(y, 26); }); add('WOLF', 92, 1050); special(1050, 40); add('DOG', 0, 1900, { d: 1 }); special(1900, 34); add('WOLF', 60, 2800); special(2800, 40);
+    [330, 720, 1180, 1660].forEach((y, i) => { add('RUN', i % 2 ? 176 : -16, y, { d: i % 2 ? -1 : 1 }); special(y, 26); }); add('WOLF', 92, 530); special(530, 40); add('DOG', 0, 950, { d: 1 }); special(950, 34); add('WOLF', 60, 1430); special(1430, 40);
     for (let y = 150; y < c.len; y += 210) add('LAMP', (y / 210 | 0) % 2 ? 5 : 155, y);
   }
   let last = 0;
@@ -514,7 +514,7 @@ function buildRun(n) {
     const cnt = 1 + (rand() < .35 + c.dens * .16) + (rand() < c.dens * .2), xs = [];
     for (let i = 0; i < cnt; i++) { let x, t = 0; do { x = 16 + rand() * 128; } while (++t < 12 && (Math.abs(x - lane) < 21 || xs.some(q => Math.abs(q - x) < 22))); if (t >= 12) continue; xs.push(x);
       const p = rand(); add(p < (n === 2 ? .38 : .5) ? 'TREE' : p < .66 ? (n === 2 ? 'MOGUL' : 'ROCK') : p < .77 ? 'STUMP' : p < .87 ? (n ? 'GUN' : 'TREE') : 'BEG', x, y + rand() * 10, { v: rand() * 3 | 0 }); }
-    if (y - last > 520) { last = y; add(rand() < .5 ? 'CAKE' : 'KICK', lane, y + c.gap / 2); }
+    if (y - last > 380) { last = y; add(rand() < .5 ? 'CAKE' : 'KICK', lane, y + c.gap / 2); }
   }
   return obs;
 }
@@ -523,7 +523,7 @@ function startRun(n) { const q = { seed: Math.random() * 1e9 | 0 }; R = { n, c: 
 // His paw prints show his path first; he crosses Erik's height at g.cx, so the
 // way out is always the edge farther from it. Hopping and yelling do nothing.
 const GWARN = 62, GVX = 2.4, GVY = 1.7, GHIT = ['SLOBBERED!', 'GUS! SIT! SIT!!', 'HE JUST WANTS HUGS'];
-const gusTimes = (n, q) => (n ? [[.16, .42], [.56, .84]] : [[.3, .75]]).map(([a, b]) => (a + rnd(q) * (b - a)) * RUNS[n].len);
+const gusTimes = (n, q) => (n === 3 ? [[.12, .3], [.55, .78]] : [[.25, .75]]).map(([a, b]) => (a + rnd(q) * (b - a)) * RUNS[n].len);
 const gusAt = (g, t) => [g.d > 0 ? t * GVX - 40 : 200 - t * GVX, EY + (g.tc - t) * GVY];
 function gusStep() {
   if (!R.gus) { if (!R.gusY.length || R.y < R.gusY[0] || R.fall) return; R.gusY.shift(); const d = rnd(R) < .5 ? 1 : -1, cx = 48 + rnd(R) * 64; R.gus = { d, cx, t: -GWARN, tc: (d > 0 ? cx + 40 : 200 - cx) / GVX }; sfx.gus(); }
@@ -683,7 +683,7 @@ function rescueDraw() {
 function arrow(d, x, y, c) { for (let i = 0; i < 5; i++) { if (d === 'U') rect(x - i, y - 4 + i, i * 2 + 1, 1, c); if (d === 'D') rect(x - i, y + 4 - i, i * 2 + 1, 1, c); if (d === 'L') rect(x - 4 + i, y - i, 1, i * 2 + 1, c); if (d === 'R') rect(x + 4 - i, y - i, 1, i * 2 + 1, c); } if (d === 'U') rect(x - 1, y + 1, 3, 4, c); if (d === 'D') rect(x - 1, y - 4, 3, 4, c); if (d === 'L') rect(x + 1, y - 1, 4, 3, c); if (d === 'R') rect(x - 4, y - 1, 4, 3, c); }
 
 // ── FINISH, NAME, BOARD ───────────────────────────────────────────────────
-const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['JULIE', 'KNOWS ABOUT THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['GUS', '7 MONTHS OLD. HELPING.']];
+const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['GRANDMA D', 'KEEPER OF THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['GUS', '7 MONTHS OLD. HELPING.']];
 function finish() { G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); go('finish'); }
 function finishDraw() {
   rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 28, 'P'); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');

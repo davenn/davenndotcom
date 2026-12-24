@@ -938,7 +938,7 @@ One row per name, holding that name's best time.
 
 A name keeps only its fastest time, so a slower run answers success with
 improved:false and the rank of the time already on the board. Times under
-75 seconds are refused: the four hills alone take longer than that flat out.
+45 seconds are refused: the four hills alone take longer than that flat out.
 
 - **Auth:** None
 - **Takes:** body: { name, ms } — no auth required.
@@ -1535,7 +1535,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:8850`](../api.php#L8850)
+- **Source:** [`api.php:8848`](../api.php#L8848)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1544,7 +1544,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:8827`](../api.php#L8827)
+- **Source:** [`api.php:8825`](../api.php#L8825)
 
 ### POST `?action=an_hit`
 
@@ -1556,7 +1556,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:8680`](../api.php#L8680)
+- **Source:** [`api.php:8678`](../api.php#L8678)
 
 ### GET `?action=an_stats`
 
@@ -1570,7 +1570,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:8729`](../api.php#L8729)
+- **Source:** [`api.php:8727`](../api.php#L8727)
 
 ## Schema
 

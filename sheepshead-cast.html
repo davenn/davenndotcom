@@ -273,7 +273,7 @@ let ski = null;
 function skiShow(m) {
   if (!ski) {
     const el = document.createElement('iframe');
-    el.src = '/MerryChristmasErik.html?tv'; el.allow = 'autoplay';
+    el.src = '/merrychristmaserik.html?tv'; el.allow = 'autoplay';
     el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99';
     ski = { el, ready: false, held: [] };
     document.body.appendChild(el);
