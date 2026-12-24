@@ -150,6 +150,31 @@
             max-width: 460px;
         }
 
+        /* ── CATEGORY BUTTONS ── */
+        .jump {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 2rem 36px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .jump a {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-primary);
+            text-decoration: none;
+            border: 1px solid var(--card-border);
+            border-radius: 999px;
+            padding: 9px 14px;
+            transition: border-color 0.15s;
+        }
+
+        .jump a:hover { border-color: var(--card-hover-border); }
+
+        @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
         /* ── SECTION HEADER ── */
         .section-header {
             max-width: 900px;
@@ -158,9 +183,11 @@
             display: flex;
             align-items: center;
             gap: 14px;
+            scroll-margin-top: calc(var(--nav-height) + 24px);
         }
 
         .section-header-label {
+            font-weight: 400;
             font-family: var(--font-mono);
             font-size: 11px;
             letter-spacing: 0.1em;
@@ -175,7 +202,7 @@
         .apps-grid {
             max-width: 900px;
             margin: 0 auto;
-            padding: 0 2rem 80px;
+            padding: 0 2rem 48px;
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
             gap: 14px;
@@ -276,6 +303,7 @@
         }
 
         /* ── FOOTER ── */
+        footer { margin-top: 32px; }
         footer {
             border-top: 1px solid var(--card-border);
             padding: 20px 2rem;
@@ -336,96 +364,19 @@
         <p class="hero-sub">A small collection of utilities</p>
     </section>
 
-    <div class="section-header" id="apps">
-        <span class="section-header-label">Apps</span>
+    <div class="jump" id="apps" role="navigation" aria-label="App categories">
+        <a href="#games">Games</a>
+        <a href="#family">Friends &amp; Family</a>
+        <a href="#sports">Sports</a>
+        <a href="#tools">Everyday Tools</a>
+    </div>
+
+    <div class="section-header" id="games">
+        <h2 class="section-header-label">Games</h2>
         <div class="section-header-line"></div>
     </div>
 
     <div class="apps-grid">
-        <a class="app-card fade-in" href="meetingtimer.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">⏱</div>
-            <div class="app-name">Meeting Cost Timer</div>
-            <p class="app-desc">Real-time salary burn calculator for meetings. Track cost by headcount and seniority, save to a weekly leaderboard.</p>
-            <span class="app-tag">Productivity</span>
-        </a>
-        <a class="app-card fade-in" href="tracktimer.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🏃</div>
-            <div class="app-name">Track Timer</div>
-            <p class="app-desc">Millisecond-accurate multi-athlete split timer. Lap athletes individually or all at once, save sessions to a board.</p>
-            <span class="app-tag">Athletics</span>
-        </a>
-        <a class="app-card fade-in" href="reactiontest.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">⚡</div>
-            <div class="app-name">Reaction Test</div>
-            <p class="app-desc">Benchmark your reaction time across 5 rounds. Average score is compared against the weekly leaderboard — top 10 can save.</p>
-            <span class="app-tag">Athletics</span>
-        </a>
-        <a class="app-card fade-in" href="toolshare.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🔧</div>
-            <div class="app-name">Toolshare</div>
-            <p class="app-desc">Tool library for sharing with friends. See what friends own, request to borrow, approve loans, and track what's out.</p>
-            <span class="app-tag">Community</span>
-        </a>
-        <a class="app-card fade-in" href="facebreaker.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">👾</div>
-            <div class="app-name">Face Breaker</div>
-            <p class="app-desc">Block breaker where your face is the paddle. Snap a photo, detect your face outline, and break bricks with it.</p>
-            <span class="app-tag">Game</span>
-        </a>
-        <a class="app-card fade-in" href="crumple.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🗑️</div>
-            <div class="app-name">Crumple</div>
-            <p class="app-desc">Flick a crumpled paper ball into the bin from 3, 5 or 8 metres. Read the wind, keep the streak alive.</p>
-            <span class="app-tag">Game</span>
-        </a>
-        <a class="app-card fade-in" href="pomodoro.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🍅</div>
-            <div class="app-name">Pomodoro</div>
-            <p class="app-desc">Minimalist focus timer. Set your work, short break, and long break lengths and stay in the zone.</p>
-            <span class="app-tag">Productivity</span>
-        </a>
-        <a class="app-card fade-in" href="dailytasks.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">📋</div>
-            <div class="app-name">Daily Tasks</div>
-            <p class="app-desc">Build a task list for the day, play/pause a timer per task, and save your count and time to a weekly leaderboard. Resets every midnight.</p>
-            <span class="app-tag">Productivity</span>
-        </a>
-        <a class="app-card fade-in" href="diyprojects.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🔨</div>
-            <div class="app-name">DIY Projects</div>
-            <p class="app-desc">Track home projects from idea to done. Drag cards around a canvas or across a kanban board, and keep progress photos for each one. Private to your account.</p>
-            <span class="app-tag">Home</span>
-        </a>
-        <a class="app-card fade-in" href="flighttracker.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">✈️</div>
-            <div class="app-name">Flight Tracker</div>
-            <p class="app-desc">Lifetime flight log with a world map. Track every route you've flown, see stats, and browse your history.</p>
-            <span class="app-tag">Travel</span>
-        </a>
-        <a class="app-card fade-in" href="signspotter.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🤟</div>
-            <div class="app-name">SignSpotter</div>
-            <p class="app-desc">Point your camera at an object and look up how to sign it in ASL. Prototype — illustrations are placeholders for now.</p>
-            <span class="app-tag">Accessibility</span>
-        </a>
-        <a class="app-card fade-in" href="cribbage.html">
-            <span class="app-arrow">↗</span>
-            <div class="app-icon">🃏</div>
-            <div class="app-name">Cribbage</div>
-            <p class="app-desc">Cribbage on a peg board. Keep score for a real game, play the computer offline, or play a friend online.</p>
-            <span class="app-tag">Game</span>
-        </a>
         <a class="app-card fade-in" href="bonk.html">
             <span class="app-arrow">↗</span>
             <div class="app-icon">🥊</div>
@@ -433,6 +384,15 @@
             <p class="app-desc">A real-time battle for up to eight phones in the same room. Pick a silly creature, share a four-letter code, and bonk each other for ninety seconds.</p>
             <span class="app-tag">Game</span>
         </a>
+
+        <a class="app-card fade-in" href="cribbage.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🃏</div>
+            <div class="app-name">Cribbage</div>
+            <p class="app-desc">Cribbage on a peg board. Keep score for a real game, play the computer offline, or play a friend online.</p>
+            <span class="app-tag">Game</span>
+        </a>
+
         <a class="app-card fade-in" href="sheepshead.html">
             <span class="app-arrow">↗</span>
             <div class="app-icon">🐑</div>
@@ -440,27 +400,46 @@
             <p class="app-desc">Sheepshead for 4 to 6 phones, with house rules and money totals. Bots fill the empty seats, and the table can go up on the TV.</p>
             <span class="app-tag">Game</span>
         </a>
-        <a class="app-card fade-in" href="glucose.html">
+
+        <a class="app-card fade-in" href="facebreaker.html">
             <span class="app-arrow">↗</span>
-            <div class="app-icon">🩸</div>
-            <div class="app-name">Glucose</div>
-            <p class="app-desc">Continuous glucose dashboard. Current reading and trend, the last 24 hours, and time in range. Private — readings need an access token.</p>
-            <span class="app-tag">Health</span>
+            <div class="app-icon">👾</div>
+            <div class="app-name">Face Breaker</div>
+            <p class="app-desc">Block breaker where your face is the paddle. Snap a photo, detect your face outline, and break bricks with it.</p>
+            <span class="app-tag">Game</span>
         </a>
-        <a class="app-card fade-in" href="nflpool.html">
+
+        <a class="app-card fade-in" href="crumple.html">
             <span class="app-arrow">↗</span>
-            <div class="app-icon">🏈</div>
-            <div class="app-name">Confidence Pool</div>
-            <p class="app-desc">Photograph your filled-in NFL pick sheet and it reads the marks and confidence points off the paper. Standings update live as the games play.</p>
-            <span class="app-tag">Sports</span>
+            <div class="app-icon">🗑️</div>
+            <div class="app-name">Crumple</div>
+            <p class="app-desc">Flick a crumpled paper ball into the bin from 3, 5 or 8 metres. Read the wind, keep the streak alive.</p>
+            <span class="app-tag">Game</span>
         </a>
-        <a class="app-card fade-in" href="wildcatsxc.html">
+
+        <a class="app-card fade-in" href="reactiontest.html">
             <span class="app-arrow">↗</span>
-            <div class="app-icon"><img src="icons/wildcatsxc-192.png" alt=""></div>
-            <div class="app-name">WildcatsXC</div>
-            <p class="app-desc">Upload a results PDF, paste results, or drop in a MileSplit link, and every runner, school and time is read off it. Builds a season record for each athlete. Team PIN required.</p>
-            <span class="app-tag">Sports</span>
+            <div class="app-icon">⚡</div>
+            <div class="app-name">Reaction Test</div>
+            <p class="app-desc">Benchmark your reaction time across 5 rounds. Average score is compared against the weekly leaderboard — top 10 can save.</p>
+            <span class="app-tag">Game</span>
         </a>
+    </div>
+
+    <div class="section-header" id="family">
+        <h2 class="section-header-label">Friends &amp; Family</h2>
+        <div class="section-header-line"></div>
+    </div>
+
+    <div class="apps-grid">
+        <a class="app-card fade-in" href="toolshare.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🔧</div>
+            <div class="app-name">Toolshare</div>
+            <p class="app-desc">Tool library for sharing with friends. See what friends own, request to borrow, approve loans, and track what's out.</p>
+            <span class="app-tag">Community</span>
+        </a>
+
         <a class="app-card fade-in" href="movielist.html">
             <span class="app-arrow">↗</span>
             <div class="app-icon">🍿</div>
@@ -468,12 +447,107 @@
             <p class="app-desc">A watch list of tearjerkers and feel-good favorites. Each one gets a tissue rating, a vibe check and its Rotten Tomatoes scores.</p>
             <span class="app-tag">Movies</span>
         </a>
+
         <a class="app-card fade-in" href="secretsanta.html">
             <span class="app-arrow">↗</span>
             <div class="app-icon">🎅</div>
             <div class="app-name">Secret Santa</div>
             <p class="app-desc">Our family gift exchange. Sign up with your name and a PIN, see who you drew, and ask them questions without giving yourself away.</p>
             <span class="app-tag">Family</span>
+        </a>
+    </div>
+
+    <div class="section-header" id="sports">
+        <h2 class="section-header-label">Sports</h2>
+        <div class="section-header-line"></div>
+    </div>
+
+    <div class="apps-grid">
+        <a class="app-card fade-in" href="nflpool.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🏈</div>
+            <div class="app-name">Confidence Pool</div>
+            <p class="app-desc">Photograph your filled-in NFL pick sheet and it reads the marks and confidence points off the paper. Standings update live as the games play.</p>
+            <span class="app-tag">Sports</span>
+        </a>
+
+        <a class="app-card fade-in" href="wildcatsxc.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon"><img src="icons/wildcatsxc-192.png" alt=""></div>
+            <div class="app-name">WildcatsXC</div>
+            <p class="app-desc">Upload a results PDF, paste results, or drop in a MileSplit link, and every runner, school and time is read off it. Builds a season record for each athlete. Team PIN required.</p>
+            <span class="app-tag">Sports</span>
+        </a>
+
+        <a class="app-card fade-in" href="tracktimer.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🏃</div>
+            <div class="app-name">Track Timer</div>
+            <p class="app-desc">Millisecond-accurate multi-athlete split timer. Lap athletes individually or all at once, save sessions to a board.</p>
+            <span class="app-tag">Athletics</span>
+        </a>
+    </div>
+
+    <div class="section-header" id="tools">
+        <h2 class="section-header-label">Everyday Tools</h2>
+        <div class="section-header-line"></div>
+    </div>
+
+    <div class="apps-grid">
+        <a class="app-card fade-in" href="dailytasks.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">📋</div>
+            <div class="app-name">Daily Tasks</div>
+            <p class="app-desc">Build a task list for the day, play/pause a timer per task, and save your count and time to a weekly leaderboard. Resets every midnight.</p>
+            <span class="app-tag">Productivity</span>
+        </a>
+
+        <a class="app-card fade-in" href="pomodoro.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🍅</div>
+            <div class="app-name">Pomodoro</div>
+            <p class="app-desc">Minimalist focus timer. Set your work, short break, and long break lengths and stay in the zone.</p>
+            <span class="app-tag">Productivity</span>
+        </a>
+
+        <a class="app-card fade-in" href="meetingtimer.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">⏱</div>
+            <div class="app-name">Meeting Cost Timer</div>
+            <p class="app-desc">Real-time salary burn calculator for meetings. Track cost by headcount and seniority, save to a weekly leaderboard.</p>
+            <span class="app-tag">Productivity</span>
+        </a>
+
+        <a class="app-card fade-in" href="diyprojects.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🔨</div>
+            <div class="app-name">DIY Projects</div>
+            <p class="app-desc">Track home projects from idea to done. Drag cards around a canvas or across a kanban board, and keep progress photos for each one. Private to your account.</p>
+            <span class="app-tag">Home</span>
+        </a>
+
+        <a class="app-card fade-in" href="flighttracker.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">✈️</div>
+            <div class="app-name">Flight Tracker</div>
+            <p class="app-desc">Lifetime flight log with a world map. Track every route you've flown, see stats, and browse your history.</p>
+            <span class="app-tag">Travel</span>
+        </a>
+
+        <a class="app-card fade-in" href="glucose.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🩸</div>
+            <div class="app-name">Glucose</div>
+            <p class="app-desc">Continuous glucose dashboard. Current reading and trend, the last 24 hours, and time in range. Private — readings need an access token.</p>
+            <span class="app-tag">Health</span>
+        </a>
+
+        <a class="app-card fade-in" href="signspotter.html">
+            <span class="app-arrow">↗</span>
+            <div class="app-icon">🤟</div>
+            <div class="app-name">SignSpotter</div>
+            <p class="app-desc">Point your camera at an object and look up how to sign it in ASL. Prototype — illustrations are placeholders for now.</p>
+            <span class="app-tag">Accessibility</span>
         </a>
     </div>
 
