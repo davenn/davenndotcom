@@ -107,6 +107,11 @@ Operator endpoints are excluded from the public reference. Full detail in
   so the name can be corrected too; renaming onto another player's sheet is
   refused (409) rather than replacing it. Picks stay editable after kickoff,
   the same as re-uploading a sheet always was.
+- **Picking a number** — tapping a game's confidence box opens a grid of every
+  number for the week, not a keyboard. Numbers used on another game are greyed
+  out, cannot be tapped, and show the logo of the team they went to (or the
+  matchup, if that game has no team marked). To move a number, clear it on the
+  game that holds it first.
 - **Team records** — each team's season record ("7-2") shows small beside
   its name in the pick grid (making, scanning or editing picks). The score
   refresh reads it off the same ESPN scoreboard and saves it in `cp_records`,
