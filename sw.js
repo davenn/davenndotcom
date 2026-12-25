@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v137';
+const CACHE = 'davenn-v138';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -56,7 +56,9 @@ self.addEventListener('fetch', e => {
   // Network-first for HTML — always get fresh code, fall back to cache if offline
   if (e.request.destination === 'document') {
     e.respondWith(
-      fetch(e.request)
+      // no-cache: ask the server every time. It sends no Cache-Control, so browsers
+      // would otherwise reuse an old copy for a while after a deploy.
+      fetch(e.request, { cache: 'no-cache' })
         .then(res => {
           const clone = res.clone();
           caches.open(CACHE).then(c => c.put(e.request, clone));

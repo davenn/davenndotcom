@@ -710,7 +710,7 @@ function arrow(d, x, y, c) { for (let i = 0; i < 5; i++) { if (d === 'U') rect(x
 // ── FINISH, NAME, BOARD ───────────────────────────────────────────────────
 const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['GRANDMA D', 'KEEPER OF THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['MUFFIN', 'STILL AT LARGE.'], ['GUS', '7 MONTHS OLD. HELPING.']];
 // The end of a run: sign the leaderboard, see the board, then the credits
-function signUp() { N.fresh = !!N.s; N.msg = ''; N.tries = 0; N.r = N.s ? 4 : 0; N.c = N.s ? 2 : 0; go('name'); }
+function signUp() { N.fresh = !!N.s; N.ready = false; N.calm = 0; N.msg = ''; N.tries = 0; N.r = N.s ? 4 : 0; N.c = N.s ? 2 : 0; go('name'); }
 function finish() { G.over = G.unsaved = true; board.me = null; G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); signUp(); }
 function finishDraw() {
   rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 27, 'P'); shareDraw(); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');
@@ -721,11 +721,15 @@ function finishDraw() {
 const GRID = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ0', '123456789', '_<+']; // _ space, < delete, + save
 const N = { s: store.get('name', ''), r: 0, c: 0, msg: '' };
 // A name left from last time is replaced by the first key, so phones can be passed around
-function typeName(ch) { dirty = true; if (N.busy) return; if (N.fresh && ch !== '+') { N.fresh = false; N.s = ''; } N.msg = ''; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
+function typeName(ch) { dirty = true; if (N.busy) return; if (N.fresh && ch !== '+') { N.fresh = false; N.s = ''; } if (ch !== '+') N.ready = true; N.msg = ''; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
 const cellW = r => r === 4 ? 48 : 16;
-function tapName(x, y) { if (T < 30) return; const r = Math.floor((y - 48) / 16); if (r < 0 || r > 4) return; const c = Math.floor((x - 8) / cellW(r)); if (c < 0 || c >= GRID[r].length) return; N.r = r; N.c = c; typeName(GRID[r][c]); }
+function tapName(x, y) { if (T < 45) return; const r = Math.floor((y - 48) / 16); if (r < 0 || r > 4) return; const c = Math.floor((x - 8) / cellW(r)); if (c < 0 || c >= GRID[r].length) return; if (GRID[r][c] === '+' && !N.ready) { N.calm = 0; return; } N.r = r; N.c = c; typeName(GRID[r][c]); }
 function nameStep() {
-  if (T < 30) return; // a tap meant for the last line of dialogue
+  // Presses still meant for the dialogue must not save: a pause first, then a break of
+  // a third of a second without any press. SAVE may already be selected.
+  // Moving about or typing a letter is deliberate, so it ends the wait.
+  if (T > 45 && (hit.U || hit.D || hit.L || hit.R)) N.ready = true;
+  if (!N.ready) { N.calm = held.A || held.START || hit.A || hit.START ? 0 : (N.calm || 0) + 1; if (T > 60 && N.calm > 20) N.ready = true; return; }
   const dy = (hit.D ? 1 : 0) - (hit.U ? 1 : 0), dx = (hit.R ? 1 : 0) - (hit.L ? 1 : 0);
   if (dy) { const o = N.r; N.r = (N.r + dy + 5) % 5; if (N.r === 4 && o !== 4) N.c = Math.floor(N.c / 3); else if (o === 4 && N.r !== 4) N.c = N.c * 3 + 1; sfx.move(); } if (dx) { const l = GRID[N.r].length; N.c = (N.c + dx + l) % l; sfx.move(); }
   if (hit.A) typeName(GRID[N.r][N.c]); if (hit.B) typeName('<'); if (hit.START) submit();
@@ -816,7 +820,7 @@ function step() {
     else if (mode === 'talk') talkStep(); else if (mode === 'card') { if (T === 50 || T === 70) tone(440, .1); if (T === 90) tone(880, .3); if (T > 105) { play(R.c.song); go('ski'); } }
     else if (mode === 'ski') skiStep(); else if (mode === 'rescue') rescueStep();
     else if (mode === 'finish') { if (T > 60 && (hit.A || hit.B || hit.START)) { if (G.unsaved && !hit.B) signUp(); else toTitle(); } } else if (mode === 'name') nameStep();
-    else if (mode === 'board') { if (T > 20 && (hit.A || hit.B || hit.START)) { if (G.over) go('finish'); else toTitle(); } }
+    else if (mode === 'board') { if (T > (G.over ? 60 : 20) && (hit.A || hit.B || hit.START)) { if (G.over) go('finish'); else toTitle(); } }
   }
   for (const k in hit) delete hit[k];
 }
