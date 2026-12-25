@@ -61,6 +61,13 @@ are in `ROLES`. All art is drawn in code; there are no image files.
 
 SELECT switches to a green four-shade style screen.
 
+## Installing
+
+The small arrow left of the cast icon appears only when the game is not
+installed: Chrome and Edge open their own install prompt, and iPhones, which
+have none, get the Add to Home Screen steps on the Gamebud's screen. An iPhone
+cannot tell a Safari tab that the game is already on the home screen.
+
 ## On the TV
 
 The cast button on the shell uses Google's Cast SDK and **Sheepshead's
