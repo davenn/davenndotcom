@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+* { touch-action: none; }
 html, body { height: 100%; overflow: hidden; background: #7d1220; touch-action: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   font-family: 'Gill Sans', 'Trebuchet MS', system-ui, sans-serif; }
@@ -373,6 +374,14 @@ $('dpad').addEventListener('pointermove', e => { if (ptrs.has(e.pointerId)) setK
 document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); audioOn(); setKeys(e.pointerId, [b.dataset.k]); }));
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (ptrs.has(e.pointerId)) setKeys(e.pointerId, null); });
 addEventListener('contextmenu', e => e.preventDefault());
+// No zooming: iPhones ignore the viewport tag's user-scalable=no, so quick taps and
+// two thumbs could still zoom. Links and click buttons keep their taps, one at a time.
+const noZoom = e => { if (e.cancelable) e.preventDefault(); }, firm = { passive: false };
+for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, noZoom, firm);
+document.addEventListener('touchstart', e => { if (e.touches.length > 1) noZoom(e); }, firm);
+document.addEventListener('touchmove', noZoom, firm);
+document.addEventListener('touchend', e => { if (!e.target.closest('a, #power, #cast')) noZoom(e); }, firm);
+addEventListener('wheel', e => { if (e.ctrlKey) noZoom(e); }, firm); // a trackpad's pinch
 const KEYMAP = { ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R', x:'A', X:'A', ' ':'A', z:'B', Z:'B', Enter:'START', Shift:'SELECT' };
 const kbd = new Set();
 addEventListener('keydown', e => {
