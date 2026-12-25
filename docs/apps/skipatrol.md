@@ -42,6 +42,17 @@ A purple fish escaping a tipped-over tank on the first hill (`TANK` and `FISH` i
 `buildRun`). It starts flopping across when Erik gets near, the same way every
 run, and can be hopped over.
 
+## The end of a run
+
+Signing the leaderboard comes first, then the board, then the credits. A name
+left from the last run is kept, and the first key typed replaces it. After two
+failed saves the credits run anyway and offer another try.
+
+SHARE SCORE, on the board and the credits, shares plain text in the style of a
+Wordle grid: a row per hill in six parts (`G.log`), snow for clean, a crash or
+Gus where they happened, then that hill's rescue. Phones get their share sheet,
+computers copy to the clipboard. Nothing is sent to the server.
+
 ## Changing the words or looks
 
 Dialogue is all in `STORY`, at most four lines of 18 characters each. Small

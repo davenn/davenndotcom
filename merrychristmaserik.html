@@ -38,6 +38,7 @@ canvas.classic { filter: grayscale(1) contrast(1.05) sepia(1) hue-rotate(38deg) 
   background: linear-gradient(120deg, rgba(255,255,255,.07), transparent 38%); }
 #power { position: absolute; inset: 0; z-index: 2; border: 0; background: #0d0f14; color: #8b93a7;
   font: 600 13px/1.6 inherit; font-family: inherit; letter-spacing: .14em; cursor: pointer; }
+#share { position: absolute; left: 25%; width: 50%; height: 11.2%; padding: 0; border: 0; background: none; cursor: pointer; } /* drawn on the canvas */
 #power b { display: block; font-size: 30px; line-height: 1.3; color: #e8404c; }
 #power[hidden] { display: none; }
 #brand { display: flex; align-items: baseline; justify-content: center; gap: 7px; padding-top: 9px; line-height: 1; }
@@ -100,6 +101,7 @@ canvas.classic { filter: grayscale(1) contrast(1.05) sepia(1) hue-rotate(38deg) 
   <div id="bezel">
     <div id="lcd">
       <canvas id="c" width="160" height="144" aria-label="Erik: Ski Patrol, a downhill skiing game"></canvas>
+      <button id="share" aria-label="Share your score" hidden></button>
       <button id="power"><b>⏻</b>TAP TO POWER ON</button>
     </div>
     <div id="brand"><div id="led"></div><i>GameBud</i><span><b style="color:#ff5a7a">C</b><b style="color:#a77bff">O</b><b style="color:#5ed36a">L</b><b style="color:#ffc93c">O</b><b style="color:#4cc3ff">R</b></span></div>
@@ -380,7 +382,7 @@ const noZoom = e => { if (e.cancelable) e.preventDefault(); }, firm = { passive:
 for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, noZoom, firm);
 document.addEventListener('touchstart', e => { if (e.touches.length > 1) noZoom(e); }, firm);
 document.addEventListener('touchmove', noZoom, firm);
-document.addEventListener('touchend', e => { if (!e.target.closest('a, #power, #cast')) noZoom(e); }, firm);
+document.addEventListener('touchend', e => { if (!e.target.closest('a, #power, #cast, #share')) noZoom(e); }, firm);
 addEventListener('wheel', e => { if (e.ctrlKey) noZoom(e); }, firm); // a trackpad's pinch
 const KEYMAP = { ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R', x:'A', X:'A', ' ':'A', z:'B', Z:'B', Enter:'START', Shift:'SELECT' };
 const kbd = new Set();
@@ -401,7 +403,9 @@ cv.addEventListener('pointerdown', e => {
 // The clock counts fixed 60 Hz steps, only while skiing or rescuing, so
 // reading the dialogue is free and a 120 Hz phone gains nothing.
 let dirty = true, mode = 'off', T = 0, paused = false, pauseSel = 0;
-const G = { ticks: 0, splits: [], sel: 0, best: +store.get('best', 0) };
+const cleanLog = () => [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0, 0]);
+// log: each hill in six parts, for the shared score: 0 clean, 1 crashed, 2 Gus. over: a run is done, and unsaved: not on the board yet
+const G = { ticks: 0, splits: [], log: cleanLog(), over: false, unsaved: false, sel: 0, best: +store.get('best', 0) };
 const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000); return m + ':' + String(Math.floor(c / 100) % 60).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
 const now = () => Math.round(G.ticks * 1000 / 60);
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -491,7 +495,7 @@ const TALKS = {
   meet3: { lines: STORY.meet3, scene: () => gummyHill(), then: () => startRescue(2) }, done3: { lines: STORY.done3.concat(STORY.brief4), scene: () => { gummyHill(); spr('DOG_F', 66, 84); }, then: () => startRun(3) },
   meet4: { lines: STORY.meet4, scene: lodge, then: () => startRescue(3) }, done4: { lines: STORY.done4, scene: lodge, then: () => finish() },
 };
-function newGame() { G.ticks = 0; G.splits = []; G.saved = null; play({ per: 10, up: -5, soft: 1 }); say('start'); }
+function newGame() { G.ticks = 0; G.splits = []; G.log = cleanLog(); G.over = G.unsaved = false; play({ per: 10, up: -5, soft: 1 }); say('start'); }
 
 // ── THE HILL ──────────────────────────────────────────────────────────────
 // Every course is built from a fixed seed, so all times are for the same hill.
@@ -548,7 +552,7 @@ function gusStep() {
   const [x, y] = gusAt(g, g.t); if (y < -30 || g.t > 105) { R.gus = null; return; }
   for (const o of R.obs) { const oy = o.y - R.y + EY; if (o.gone || Math.abs(o.x - x) > 28 || Math.abs(oy - y) > 16) continue;
     if (['TREE', 'ROCK', 'STUMP', 'MOGUL', 'GUN'].includes(o.k)) { o.gone = 1; R.bits.push({ k: o.k, x: o.x, y: oy, vx: g.d * 2 + rnd(R) - .5, vy: -3 - rnd(R), a: 0 }); noise(.12, .22, 1200); } else if (['BEG', 'PAIR'].includes(o.k)) o.flee = o.x < x ? -1 : 1; }
-  if (!R.fall && !R.safe && Math.abs(R.x - x) < 24 && Math.abs(EY - y) < 11) { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); pop(GHIT[R.crash % 3], 'p'); if (navigator.vibrate) try { navigator.vibrate(140); } catch (e) {} }
+  if (!R.fall && !R.safe && Math.abs(R.x - x) < 24 && Math.abs(EY - y) < 11) { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); mark(2); pop(GHIT[R.crash % 3], 'p'); if (navigator.vibrate) try { navigator.vibrate(140); } catch (e) {} }
 }
 function gusDraw() {
   for (const b of R.bits) { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y) - 10); ctx.rotate(b.a * Math.PI / 2 | 0); ctx.drawImage(SP[b.k], -SP[b.k].width >> 1, -SP[b.k].height >> 1); ctx.restore(); }
@@ -559,6 +563,7 @@ function gusDraw() {
   const [x, y] = gusAt(g, g.t), f = (g.t >> 3) % 2; rect(x - 22, y + 3, 44, 3, R.c.night ? '#3e4d8c' : '#b9c6dc'); spr('GUS' + f + (g.d > 0 ? '' : '_F'), x, y + 6 - f * 6);
   for (let i = 0; i < 8; i++) rect(x - g.d * (24 + i * 4 % 17), y + 4 - (g.t * 2 + i * 7) % 15, 3, 2, R.c.night ? 'W' : 'w');
 }
+const mark = v => { G.log[R.n][Math.min(5, Math.floor(R.y / R.c.len * 6))] = v; };
 const pop = (s, c = 'Y') => { R.pop = { s, t: 70, c }; };
 function skiStep() {
   const c = R.c; if (!R.done) G.ticks++;
@@ -589,7 +594,7 @@ function skiStep() {
       else if (o.k === 'KICK') { if (!R.air) { R.air = R.airMax = 58; R.boost = Math.max(R.boost, 50); sfx.hop(); pop('SEND IT!'); } }
       else if (R.safe || (R.air && (b[2] || R.airMax > 40))) continue;
       else if (o.k === 'DOG') { o.k = 'PET'; R.v = .5; sfx.ok(); pop('GOOD DOG! WORTH IT.'); }
-      else { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {} const l = OUCH[o.k]; pop(l[R.crash % l.length], 'W'); if (o.k !== 'BISON') o.flee = o.flee || (o.x < R.x ? -1 : 1); }
+      else { R.fall = 46; R.air = 0; R.boost = 0; R.crash++; sfx.crash(); mark(1); if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {} const l = OUCH[o.k]; pop(l[R.crash % l.length], 'W'); if (o.k !== 'BISON') o.flee = o.flee || (o.x < R.x ? -1 : 1); }
     }
   }
   if (R.y >= c.len) { G.splits.push(G.ticks - R.t0); play(null); sfx.ok(); say('meet' + (R.n + 1)); }
@@ -704,27 +709,31 @@ function arrow(d, x, y, c) { for (let i = 0; i < 5; i++) { if (d === 'U') rect(x
 
 // ── FINISH, NAME, BOARD ───────────────────────────────────────────────────
 const ROLES = [['ERIK', 'SKI PATROL. OVEN GUY.'], ['CARLI', 'DISPATCH. ALSO WIFE.'], ['CALI', 'MATCH POINT MVP'], ['LEVI', 'OFFICIAL SCOREKEEPER'], ['ETHAN', 'NOT OWEN'], ['OWEN', 'NOT ETHAN'], ['ISAAC', 'BISON EXPERT. HAS ABS.'], ['CLARK', 'PISTACHIO CAKE. DOGS.'], ['GRANDMA D', 'KEEPER OF THE TOE'], ['DUBBA D', 'NINE AND A HALF TOES'], ['ANDREW', 'CHAIRLIFT CREW'], ['HEATHER', 'CHAIRLIFT CREW'], ['ALEXA', 'FINISHED AN HOUR AGO'], ['JACOB', "LEVI AND CALI'S CREW"], ['BROOKS', 'LANDED IT (HE SAYS)'], ['MUFFIN', 'STILL AT LARGE.'], ['GUS', '7 MONTHS OLD. HELPING.']];
-function finish() { G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); go('finish'); }
+// The end of a run: sign the leaderboard, see the board, then the credits
+function signUp() { N.fresh = !!N.s; N.msg = ''; N.tries = 0; N.r = N.s ? 4 : 0; N.c = N.s ? 2 : 0; go('name'); }
+function finish() { G.over = G.unsaved = true; board.me = null; G.ms = now(); G.record = !G.best || G.ms < G.best; if (G.record) { G.best = G.ms; store.set('best', G.ms); } sfx.win(); play(RUNS[0].song); signUp(); }
 function finishDraw() {
-  rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 28, 'P'); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');
+  rect(0, 0, W, H, '#1b2350'); snowfall(30); otext('SHIFT COMPLETE!', 5, 'Y'); otext(fmt(G.ms), 17, 'W'); if (G.record) ctext('YOUR BEST YET!', 27, 'P'); shareDraw(); rect(0, 100, 160, 44, 'w'); rect(0, 78, 160, 22, '#a9b9dc');
   const who = Math.floor(T / 100) % ROLES.length;
   ROLES.forEach(([n], i) => { if (n === 'GUS' || n === 'MUFFIN') return; const back = i < 8, x = back ? 10 + i * 20 : 20 + (i - 8) * 20, y = (back ? 76 : 102) - (i === who ? Math.abs(Math.sin(T / 6)) * 5 : 0); spr(n, x, y); }); spr('DOG', 10, 104); spr('CAKE', 151, 104); if (ROLES[who][0] === 'MUFFIN') spr('FISH' + ((T >> 2) % 2), T % 100 * 1.9 - 15, 104 - Math.abs(Math.sin(T / 8)) * 14); if (ROLES[who][0] === 'GUS') { const q = T % 100, f = (T >> 3) % 2; spr('GUS' + f, q * 2.4 - 40, 106 - f * 6); }
-  rect(0, 108, 160, 22, 'K'); ctext(ROLES[who][0], 110, 'Y'); ctext(ROLES[who][1], 120, 'W'); ctext((T >> 5) % 2 ? 'PRESS A' : 'MADE FOR ERIK BY DAVENN', 134, 'l');
+  rect(0, 108, 160, 22, 'K'); ctext(ROLES[who][0], 110, 'Y'); ctext(ROLES[who][1], 120, 'W'); ctext((T >> 5) % 2 ? (G.unsaved ? 'A: SAVE SCORE  B: QUIT' : 'PRESS A') : 'MADE FOR ERIK BY DAVENN', 134, 'l');
 }
 const GRID = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ0', '123456789', '_<+']; // _ space, < delete, + save
 const N = { s: store.get('name', ''), r: 0, c: 0, msg: '' };
-function typeName(ch) { dirty = true; if (N.busy) return; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
+// A name left from last time is replaced by the first key, so phones can be passed around
+function typeName(ch) { dirty = true; if (N.busy) return; if (N.fresh && ch !== '+') { N.fresh = false; N.s = ''; } N.msg = ''; if (ch === '<') N.s = N.s.slice(0, -1); else if (ch === '+') return submit(); else if (N.s.length < 10) N.s += ch === '_' ? ' ' : ch; sfx.move(); }
 const cellW = r => r === 4 ? 48 : 16;
-function tapName(x, y) { const r = Math.floor((y - 48) / 16); if (r < 0 || r > 4) return; const c = Math.floor((x - 8) / cellW(r)); if (c < 0 || c >= GRID[r].length) return; N.r = r; N.c = c; typeName(GRID[r][c]); }
+function tapName(x, y) { if (T < 30) return; const r = Math.floor((y - 48) / 16); if (r < 0 || r > 4) return; const c = Math.floor((x - 8) / cellW(r)); if (c < 0 || c >= GRID[r].length) return; N.r = r; N.c = c; typeName(GRID[r][c]); }
 function nameStep() {
+  if (T < 30) return; // a tap meant for the last line of dialogue
   const dy = (hit.D ? 1 : 0) - (hit.U ? 1 : 0), dx = (hit.R ? 1 : 0) - (hit.L ? 1 : 0);
   if (dy) { const o = N.r; N.r = (N.r + dy + 5) % 5; if (N.r === 4 && o !== 4) N.c = Math.floor(N.c / 3); else if (o === 4 && N.r !== 4) N.c = N.c * 3 + 1; sfx.move(); } if (dx) { const l = GRID[N.r].length; N.c = (N.c + dx + l) % l; sfx.move(); }
   if (hit.A) typeName(GRID[N.r][N.c]); if (hit.B) typeName('<'); if (hit.START) submit();
 }
 function nameDraw() {
-  rect(0, 0, W, H, '#234a9c'); ctext('SIGN THE PATROL LOG', 5, 'W'); ctext(fmt(G.ms), 15, 'Y'); rect(38, 26, 84, 14, 'K'); text(N.s, 50, 30, 'W'); if ((T >> 4) % 2 && N.s.length < 10) rect(50 + N.s.length * 6, 37, 5, 1, 'Y');
+  rect(0, 0, W, H, '#234a9c'); ctext('SHIFT COMPLETE! ' + fmt(G.ms), 4, 'Y'); ctext('SIGN THE LEADERBOARD', 15, 'W'); rect(38, 26, 84, 14, 'K'); text(N.s || 'YOUR NAME', 50, 30, N.s ? 'W' : 'd'); if ((T >> 4) % 2 && N.s.length < 10) rect(50 + N.s.length * 6, 37, 5, 1, 'Y');
   GRID.forEach((row, r) => [...row].forEach((ch, c) => { const w = cellW(r), x = 8 + c * w, y = 48 + r * 16, on = r === N.r && c === N.c; rect(x + 1, y + 1, w - 2, 14, on ? 'Y' : ch === '+' ? 'G' : 'l'); const s = r === 4 ? { _: 'SPACE', '<': 'DEL', '+': 'SAVE' }[ch] : ch; ctext(s, y + 4, on ? 'K' : 'W', x + w / 2); }));
-  if (N.msg) ctext(N.msg, 134, 'Y');
+  if (N.msg || N.fresh) ctext(N.msg || 'NOT YOU? JUST TYPE', 134, 'Y');
 }
 // davenn.com's own API, also when the game is served from a domain of its own
 const API = (/(^|\.)davenn\.com$|^localhost$|^127\./.test(location.hostname) ? '' : 'https://davenn.com') + '/api.php';
@@ -734,20 +743,37 @@ async function submit() {
   const name = N.s.trim(); if (!name) { N.msg = 'EVERY HERO HAS A NAME'; sfx.bad(); return; } if (N.busy) return; N.busy = true; N.msg = 'RADIOING IT IN...'; store.set('name', name);
   try {
     const r = await fetch(API + '?action=sk_save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ms: G.ms }) }), j = await r.json();
-    if (!j.success) throw 0; board.me = { name, rank: j.rank, better: j.improved }; N.msg = ''; N.busy = false; sfx.win(); openBoard();
-  } catch (e) { dirty = true; N.busy = false; N.msg = 'NO SIGNAL. TRY AGAIN'; sfx.bad(); }
+    if (!j.success) throw 0; G.unsaved = false; board.me = { name, rank: j.rank, better: j.improved }; N.msg = ''; N.busy = false; sfx.win(); openBoard();
+  } catch (e) { dirty = true; N.busy = false; N.msg = 'NO SIGNAL. TRY AGAIN'; sfx.bad(); if (++N.tries > 1) go('finish'); } // no signal at all: the credits offer another try
 }
 async function openBoard() { board.rows = null; board.err = false; go('board'); if (TV) return; try { const r = await fetch(API + '?action=sk_board'), j = await r.json(); if (!Array.isArray(j.scores)) throw 0; board.rows = j.scores; } catch (e) { board.err = true; } dirty = true; }
 function boardDraw() {
-  rect(0, 0, W, H, '#16203f'); snowfall(20); rect(0, 0, 160, 14, 'R'); ctext('FASTEST PATROLLERS', 4, 'W');
+  rect(0, 0, W, H, '#16203f'); snowfall(20); rect(0, 0, 160, 14, 'R'); ctext(G.over && board.me ? 'YOU ARE #' + board.me.rank + '!' : 'FASTEST PATROLLERS', 4, 'W');
   if (board.err) { ctext('NO SIGNAL ON THE', 56, 'W'); ctext('MOUNTAIN', 66, 'W'); } else if (!board.rows) ctext('LOADING...', 60, 'w'); else if (!board.rows.length) { ctext('NOBODY YET.', 56, 'W'); ctext('GO SAVE SOMEBODY!', 68, 'Y'); }
   else board.rows.forEach((s, i) => { const y = 19 + i * 10, me = board.me && board.me.name.toUpperCase() === s.name.toUpperCase(), c = me ? 'P' : i === 0 ? 'Y' : 'W'; if (me) rect(3, y - 1, 154, 9, '#2c4a3a'); text(String(i + 1).padStart(2), 6, y, c); text(s.name, 26, y, c); const t = fmt(s.ms); text(t, 154 - t.length * 6, y, c); });
-  if (board.me && board.me.rank > 10) ctext('YOU ARE #' + board.me.rank, 122, 'P'); else if (G.best) ctext('YOUR BEST ' + fmt(G.best), 122, 'w'); if ((T >> 5) % 2) ctext('PRESS A', 133, 'Y');
+  if (G.over) shareDraw(); else if (G.best) ctext('YOUR BEST ' + fmt(G.best), 122, 'w'); if ((T >> 5) % 2) ctext('PRESS A', 135, 'Y');
 }
+// ── SHARING ──
+// Like a Wordle grid: a row of snow per hill, with every crash where it happened.
+// The button is drawn here, under a real but invisible one, because a phone only
+// opens its share sheet from a genuine tap.
+let shareNote = '';
+const shareY = () => mode === 'finish' ? 36 : 118, canShare = () => !TV && G.over && !paused && (mode === 'finish' || mode === 'board');
+function shareDraw() { if (!canShare()) return; const y = shareY(); rect(40, y, 80, 15, 'K'); rect(41, y + 1, 78, 13, 'G'); ctext(shareNote || 'SHARE SCORE', y + 4, 'W'); }
+function shareText() {
+  const me = !G.unsaved && board.me && board.me.better ? ' · #' + board.me.rank : '';
+  return 'Erik: Ski Patrol ⛷️\n⏱️ ' + fmt(G.ms) + me + '\n\n' + G.log.map((l, i) => l.map(v => ['⬜', '💥', '🐶'][v]).join('') + ['🦴', '🏐', '🍬', '🦶'][i]).join('\n') + '\n\nhttps://davenn.com/merrychristmaserik.html';
+}
+$('share').addEventListener('click', async () => {
+  const text = shareText(); sfx.ok();
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); shareNote = 'COPIED!'; } catch (e) { shareNote = "CAN'T COPY"; }
+  setTimeout(() => { shareNote = ''; }, 2000);
+});
 
 // ── TITLE, HOW TO, BOOT ───────────────────────────────────────────────────
 const TITLE = ['START', 'LEADERBOARD', 'HOW TO PLAY', 'SOUND'];
-function toTitle() { play({ per: 9, up: 0 }); G.sel = 0; board.me = null; go('title'); }
+function toTitle() { play({ per: 9, up: 0 }); G.sel = 0; G.over = false; board.me = null; go('title'); }
 function titleDraw() {
   hills(false); rect(0, 86, 160, 58, 'W'); spr('TREE', 14, 80); spr('TREE', 148, 74); spr('TREE', 130, 84);
   for (const [a, b, c] of [[2, 2, 'K'], [1, 1, 'K'], [0, 0, 'R']]) bigText('ERIK', 12 + a, 8 + b, c, 3); for (const [a, c] of [[1, 'K'], [0, 'W']]) { text('SKI', 90 + a, 10 + a, c); text('PATROL', 90 + a, 20 + a, c); }
@@ -789,13 +815,13 @@ function step() {
     else if (mode === 'title') titleStep(); else if (mode === 'how') { if (hit.A || hit.B || hit.START) toTitle(); }
     else if (mode === 'talk') talkStep(); else if (mode === 'card') { if (T === 50 || T === 70) tone(440, .1); if (T === 90) tone(880, .3); if (T > 105) { play(R.c.song); go('ski'); } }
     else if (mode === 'ski') skiStep(); else if (mode === 'rescue') rescueStep();
-    else if (mode === 'finish') { if (T > 60 && (hit.A || hit.START)) { N.msg = ''; N.r = 0; N.c = 0; go('name'); } } else if (mode === 'name') nameStep();
-    else if (mode === 'board') { if (T > 20 && (hit.A || hit.B || hit.START)) toTitle(); }
+    else if (mode === 'finish') { if (T > 60 && (hit.A || hit.B || hit.START)) { if (G.unsaved && !hit.B) signUp(); else toTitle(); } } else if (mode === 'name') nameStep();
+    else if (mode === 'board') { if (T > 20 && (hit.A || hit.B || hit.START)) { if (G.over) go('finish'); else toTitle(); } }
   }
   for (const k in hit) delete hit[k];
 }
 const DRAW = { off() {}, boot: bootDraw, title: titleDraw, how: howDraw, talk: talkDraw, card: cardDraw, ski: skiDraw, rescue: rescueDraw, finish: finishDraw, name: nameDraw, board: boardDraw };
-function draw() { DRAW[mode](); if (paused) pauseDraw(); }
+function draw() { const sh = $('share'); if (sh.hidden === canShare()) sh.hidden = !sh.hidden; if (!sh.hidden) sh.style.top = shareY() / H * 100 + '%'; DRAW[mode](); if (paused) pauseDraw(); }
 
 // ── CASTING ───────────────────────────────────────────────────────────────
 // The TV runs its own copy of the game (this page with ?tv, in a frame inside
