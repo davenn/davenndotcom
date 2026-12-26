@@ -1,0 +1,17 @@
+{
+  "name": "Work Approver",
+  "short_name": "Work Approver",
+  "description": "Take a photo of your work. Find out if it's any good.",
+  "id": "/workapprover.html",
+  "scope": "/workapprover.html",
+  "start_url": "/workapprover.html",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0f0f0f",
+  "background_color": "#0f0f0f",
+  "icons": [
+    { "src": "/icons/workapprover.svg",     "sizes": "any",     "type": "image/svg+xml" },
+    { "src": "/icons/workapprover-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/workapprover-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
