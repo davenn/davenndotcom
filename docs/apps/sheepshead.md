@@ -134,12 +134,15 @@ TV** shows the TV page's address, to open on a laptop or tablet and mirror.
 
 - Every screen fits one phone screen without scrolling, down to about
   300×570 (a small phone at a large display size). `main` is exactly the
-  viewport's height; on the game screen the felt takes whatever height is
-  left and sizes its cards from it (`cqh`), the hand's cards are capped at
-  about a sixth of the screen's height, and the seat chips are two short
-  rows with one line of tags. `main` still scrolls as a last resort, for
+  viewport's height; on the game screen the table takes whatever height is
+  left and sizes its cards from it (`cqw`, `cqh`), and the hand's cards are
+  capped at about a sixth of the screen's height. `main` still scrolls as a last resort, for
   example with the keyboard open.
-- The table: seat chips (money, dealer, picker, partner once known, bot,
+- The table is an oval with the seats on its rim, as on the TV, but turned
+  so this phone's seat is at the bottom (`seatAngle`); play goes clockwise,
+  to the left. Each played card sits in front of the seat that played it.
+  The middle holds the messages, the blind, the dice and the hand's result.
+- The seats: seat chips (money, dealer, picker, partner once known, bot,
   buy-ins), the felt with the current or last trick, the action buttons for
   this seat's move, and the hand. Playing a card takes two taps, so a stray
   tap never plays one. Trump cards carry a thin gold mark.

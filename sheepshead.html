@@ -32,6 +32,7 @@
 [data-theme="dark"] {
   --page:           #0f0f0f;
   --surface:        rgba(255,255,255,0.04);
+  --seat:           #1c1c1b;
   --surface-2:      rgba(255,255,255,0.08);
   --border:         rgba(255,255,255,0.10);
   --text-primary:   #ffffff;
@@ -50,6 +51,7 @@
 [data-theme="light"] {
   --page:           #f5f4f0;
   --surface:        #ffffff;
+  --seat:           #ffffff;
   --surface-2:      rgba(0,0,0,0.05);
   --border:         rgba(0,0,0,0.11);
   --text-primary:   #111110;
@@ -159,9 +161,38 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .tag.hi { color: var(--accent); border-color: var(--accent); }
 
 /* ── SEATS ── */
-.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+/* The table: an oval felt with the seats on its rim, turned so this phone's
+   seat is at the bottom, and play going clockwise (to the left) as at a real
+   table. Each seat sits on an ellipse that keeps its chip inside the box:
+   --cx and --cy are the cosine and sine of its angle. Played cards go 56% of
+   the way from the centre to their seat. Sizes come from the box (cqw, cqh),
+   which takes whatever height the rest of the screen leaves. */
+.table { flex: 1 1 0; min-height: 210px; position: relative; container-type: size; margin-bottom: 2px; }
+.table > * { --sw: min(90px, 27cqw); --rx: calc(50cqw - var(--sw) / 2); --ry: min(50cqh - 25px, 40cqw); }
+.oval { position: absolute; left: calc(50cqw - var(--rx)); width: calc(2 * var(--rx)); top: calc(50cqh - var(--ry)); height: calc(2 * var(--ry)); border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, var(--felt-edge), var(--felt) 72%); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 4px 18px rgba(0,0,0,0.25); }
+.seat { position: absolute; z-index: 3; width: var(--sw); transform: translate(-50%, -50%); background: var(--seat);
+  left: calc(50cqw + var(--cx) * var(--rx)); top: calc(50cqh + var(--cy) * var(--ry)); }
+.seat.me { background: linear-gradient(var(--surface-2), var(--surface-2)), var(--seat); }
+.played { position: absolute; z-index: 2; width: min(50px, 15cqw, 18cqh); transform: translate(-50%, -50%);
+  left: calc(50cqw + var(--cx) * var(--rx) * 0.56); top: calc(50cqh + var(--cy) * var(--ry) * 0.56); }
+.played.old { opacity: 0.6; }
+.played.win { opacity: 1; }
+.played.win .card { box-shadow: 0 0 0 2px #ffd34d, 0 2px 6px rgba(0,0,0,0.4); }
+/* The middle keeps to the clear column between the side seats. */
+.center { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(96px, calc(100cqw - 2 * var(--sw) - 10px)); max-height: calc(2 * var(--ry) - 58px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.center .trick { gap: 5px; }
+.center .tcard { width: min(40px, 10cqw, 14cqh); }
+.center .ticker { background: rgba(0,0,0,0.35); border-radius: 8px; padding: 2px 8px; min-height: 0; }
+.center .ticker:empty { display: none; }
+.center.res { overflow-y: auto; background: rgba(0,0,0,0.28); border-radius: 14px; padding: 8px 10px; align-items: stretch; text-align: left; gap: 2px; }
+.center.res .felt-msg { text-align: left; font-size: 12px; }
+.center.res .felt-msg > b { font-size: 15px; line-height: 1.2; }
+.center.res .buried { font-size: 11px; color: rgba(255,255,255,0.75); margin-top: 4px; }
+.center.res .buried .card { width: 26px; }
 .chip {
-  position: relative; padding: 5px 7px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+  padding: 5px 7px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
   min-width: 0; font-size: 12px; transition: border-color 0.2s, box-shadow 0.2s;
 }
 .chip.due { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -185,8 +216,6 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .game { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* The felt is the stretchy part: it gets the height the rest leaves, and
    the cards on it are sized from that height (cqh) as well as the width. */
-.game .felt { flex: 1 1 0; min-height: 84px; container-type: size; overflow: hidden; }
-.game .felt.res { overflow-y: auto; }
 .felt {
   background: radial-gradient(ellipse at 50% 30%, var(--felt-edge), var(--felt) 70%); border-radius: 18px;
   padding: 12px 10px 10px; display: flex; flex-direction: column; justify-content: safe center; gap: 10px;
@@ -211,7 +240,7 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 46px; }
 .actions .btn { flex: 1; max-width: 220px; }
 .choose { display: flex; justify-content: center; gap: 8px; }
-.choose > div { width: min(64px, 18vw, calc((100cqh - 64px) / 1.4)); }
+.choose > div { width: min(56px, 16cqw, 21cqh); }
 
 /* ── CARDS ── */
 .card {
@@ -542,10 +571,16 @@ function lobbyHTML() {
     <button class="btn wide" onclick="leaveGame()">Leave</button>`;
 }
 
-// The seat chips across the top, in seat order (play goes left to right).
+// Where seat i sits around the table: this phone's seat at the bottom, the
+// rest clockwise from it, so the next player is on your left.
+function seatAngle(i) {
+  const n = view.n, k = (i - view.me + n) % n, a = Math.PI / 2 + k * 2 * Math.PI / n;
+  return [Math.cos(a).toFixed(3), Math.sin(a).toFixed(3)];
+}
+// The seat chips around the table.
 function chipsHTML() {
   const v = view, res = v.phase === 'done' ? v.res : null;
-  return `<div class="chips">${v.seats.map((s, i) => {
+  return v.seats.map((s, i) => {
     const due = v.due[i] !== undefined && v.phase !== 'done';
     const b = [];
     if (i === v.dealer) b.push('<span class="b">Dealer</span>');
@@ -554,12 +589,13 @@ function chipsHTML() {
     if (v.n === 4 && teams4().includes(i)) b.push('<span class="b pt">Jacks</span>');
     if (s.buy) b.push(`<span class="b">${s.buy} buy-in${s.buy > 1 ? 's' : ''}</span>`);
     const d = res ? res.delta[i] : 0;
-    return `<div class="chip${due ? ' due' : ''}${i === v.me ? ' me' : ''}">
+    const [cx, cy] = seatAngle(i);
+    return `<div class="chip seat${due ? ' due' : ''}${i === v.me ? ' me' : ''}" style="--cx:${cx};--cy:${cy}">
       <div class="nm">${dotHTML(i)}<span>${esc(s.name)}${i === v.me ? ' (you)' : ''}</span>${s.bot ? '<span class="bt">bot</span>' : ''}</div>
       <div class="row2"><span class="money${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</span></div>
       <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}</div>
     </div>`;
-  }).join('')}</div>`;
+  }).join('');
 }
 // 4-handed: the players of the first two jacks, once both are down.
 function teams4() { return view.jacks && view.jacks.length >= 2 ? [...new Set(view.jacks.slice(0, 2))] : []; }
@@ -579,40 +615,43 @@ function partnerLine() {
   return '';
 }
 
-function feltHTML(old) {
+function tableHTML(old) {
   const v = view;
-  if (v.phase === 'done') return resultHTML();
-  let inner = '';
-  if (v.phase === 'play' && (v.trick.length || !v.last)) {
-    const fresh = old && old.trick ? old.trick.length : 0;
-    inner = v.trick.length
-      ? `<div class="trick">${v.trick.map(([s, c], k) => `<div class="tcard"><div class="card-wrap" style="width:100%">${cardHTML(c, { cls: k >= fresh && old && old.hn === v.hn ? 'in' : '' })}</div><div class="who">${dotHTML(s)}${nm(s)}</div></div>`).join('')}</div>`
-      : `<div class="felt-msg"><b>${v.turn === v.me ? 'Your lead' : `${nm(v.turn)} leads`}</b></div>`;
-  } else if (v.phase === 'play') {
+  // Cards on the table, each in front of the seat that played it.
+  const at = (seat, c, cls) => { const [cx, cy] = seatAngle(seat); return `<div class="played${cls}" style="--cx:${cx};--cy:${cy}">${cardHTML(c)}</div>`; };
+  let cards = '', center = '';
+  if (v.phase === 'done') center = resultHTML();
+  else if (v.phase === 'play' && v.trick.length) {
+    const fresh = old && old.trick && old.hn === v.hn ? old.trick.length : 0;
+    cards = v.trick.map(([s, c], k) => at(s, c, k >= fresh && old ? ' in' : '')).join('');
+  } else if (v.phase === 'play' && v.last) {
     const L = v.last;
-    inner = `<div class="trick old">${L.cards.map(([s, c]) => `<div class="tcard${s === L.win ? ' win' : ''}">${cardHTML(c)}<div class="who">${dotHTML(s)}${nm(s)}</div></div>`).join('')}</div>`;
+    cards = L.cards.map(([s, c]) => at(s, c, ' old' + (s === L.win ? ' win' : ''))).join('');
+    center = `<div class="ticker">${ticker}</div>`;
+  } else if (v.phase === 'play') {
+    center = `<div class="felt-msg"><b>${v.turn === v.me ? 'Your lead' : `${nm(v.turn)} leads`}</b></div>`;
   } else if (v.phase === 'roll' || (v.n === 6 && v.dice && v.phase === 'bury')) {
-    inner = v.dice
+    center = v.dice
       ? `${diceHTML(v.dice, rolled ? 'roll' : '')}<div class="felt-msg">${nm(v.partner)} ${v.partner === v.me ? 'are' : 'is'} the partner</div>`
       : `<div class="felt-msg"><b>${v.picker === v.me ? 'Roll for your partner' : `${nm(v.picker)} is rolling`}</b>1–5 count left from the dealer; 6 counts as 1</div>`;
     rolled = false;
   } else if (v.need === 'take') {
-    inner = `<div class="choose">${(v.blind || []).map(c => `<div>${cardHTML(c, { tap: `pickBlind('${c}')`, cls: sel.includes(c) ? 'sel' : '', trump: true })}</div>`).join('')}</div>
+    center = `<div class="choose">${(v.blind || []).map(c => `<div>${cardHTML(c, { tap: `pickBlind('${c}')`, cls: sel.includes(c) ? 'sel' : '', trump: true })}</div>`).join('')}</div>
       <div class="felt-msg">The third goes to ${nm((v.me + 1) % v.n)}.</div>`;
   } else {
     const blind = v.blindCount ? `<div class="trick">${Array.from({ length: v.blindCount }, () => '<div class="tcard"><span class="card back"></span></div>').join('')}</div>` : '';
-    inner = `${blind}<div class="felt-msg">${phaseFelt()}</div>`;
+    center = `${blind}<div class="felt-msg">${phaseFelt()}</div>`;
   }
-  return `<div class="felt">${inner}<div class="ticker">${ticker}</div></div>`;
+  return `<div class="table"><div class="oval"></div>${chipsHTML()}${cards}<div class="center${v.phase === 'done' ? ' res' : ''}">${center}</div></div>`;
 }
 function phaseFelt() {
   const v = view;
-  if (v.phase === 'pick') return `${v.blindCount} in the blind · ${nm(v.pickTurn)} ${v.pickTurn === v.me ? 'decide' : 'deciding'}`;
+  if (v.phase === 'pick') return v.blindCount ? `${v.blindCount} in the blind` : '';
   if (v.phase === 'call') return `${nm(v.picker)} had to pick and holds the J♦`;
-  if (v.phase === 'take') return `${nm(v.picker)} ${v.picker === v.me ? 'are' : 'is'} choosing from the blind`;
+  if (v.phase === 'take') return `${nm(v.picker)} ${v.picker === v.me ? 'are' : 'is'} choosing`;
   if (v.phase === 'bury') {
     const who = Object.keys(v.due).map(Number);
-    return `${partnerLine()}<br>Waiting for ${names(who).replace(/^You/, 'you')} to bury`;
+    return `Burying: ${names(who)}`;
   }
   return '';
 }
@@ -627,15 +666,12 @@ function resultHTML() {
   else head = `${nm(r.picker)}${r.alone ? ' alone' : r.partner !== null ? ` and ${nm(r.partner)}` : ''} ${r.win ? 'won' : 'lost'} with ${r.pts}`;
   const mult = r.mult === 2 ? '<span class="mult">Schneider ×2</span>' : r.mult === 3 ? '<span class="mult">Reinert ×3</span>' : '';
   const buried = (r.buried || []).map((b, i) => b && b.length ? `<div class="buried">${nm(i)} buried ${b.map(c => cardHTML(c)).join('')}</div>` : '').join('');
-  const waiting = Object.keys(v.due).map(Number);
-  return `<div class="felt res" style="justify-content:flex-start"><div class="felt-msg" style="text-align:left">
+  return `<div class="felt-msg">
       <b>${head}${mult}</b>
       ${r.push ? 'No money moves.' : `${120 - r.pts} for the other side.`}
       ${r.forced ? ` ${nm(r.picker)} was forced to pick.` : ''}
       ${buried}
-    </div>
-    ${waiting.length ? `<div class="ticker">Waiting for ${names(waiting).replace(/^You/, 'you')}</div>` : ''}
-  </div>`;
+    </div>`;
 }
 
 function statusHTML() {
@@ -691,8 +727,7 @@ function gameHTML(old) {
   const v = view;
   return `<div class="game"><div class="gamebar"><div class="meta"><div class="code">GAME ${esc(v.code)} · HAND ${v.hn}</div><div class="pl">${partnerLine() || '&nbsp;'}</div></div>
       <button class="iconbtn" onclick="openMenu()" aria-label="Menu" title="Menu"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg></button></div>
-    ${chipsHTML()}
-    ${feltHTML(old)}
+    ${tableHTML(old)}
     ${statusHTML()}
     ${actionsHTML()}
     ${handHTML()}</div>`;
