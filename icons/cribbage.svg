@@ -1,4 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#111110"/>
-  <text x="256" y="340" font-size="260" text-anchor="middle" font-family="system-ui">🃏</text>
+  <rect x="88" y="172" width="336" height="168" rx="30" fill="#7a4f2a"/>
+  <rect x="88" y="166" width="336" height="166" rx="30" fill="#b9824c"/>
+  <g fill="#3b2412">
+    <circle cx="148" cy="209" r="7"/><circle cx="170" cy="209" r="7"/><circle cx="192" cy="209" r="7"/><circle cx="214" cy="209" r="7"/><circle cx="236" cy="209" r="7"/>
+    <circle cx="276" cy="209" r="7"/><circle cx="320" cy="209" r="7"/><circle cx="342" cy="209" r="7"/><circle cx="364" cy="209" r="7"/>
+    <circle cx="148" cy="249" r="7"/><circle cx="170" cy="249" r="7"/><circle cx="192" cy="249" r="7"/><circle cx="214" cy="249" r="7"/><circle cx="236" cy="249" r="7"/>
+    <circle cx="276" cy="249" r="7"/><circle cx="298" cy="249" r="7"/><circle cx="320" cy="249" r="7"/><circle cx="342" cy="249" r="7"/><circle cx="364" cy="249" r="7"/>
+    <circle cx="148" cy="289" r="7"/><circle cx="170" cy="289" r="7"/><circle cx="214" cy="289" r="7"/><circle cx="236" cy="289" r="7"/>
+    <circle cx="276" cy="289" r="7"/><circle cx="298" cy="289" r="7"/><circle cx="320" cy="289" r="7"/><circle cx="342" cy="289" r="7"/><circle cx="364" cy="289" r="7"/>
+  </g>
+  <circle cx="298" cy="211" r="15" fill="#9e2a2f"/>
+  <circle cx="298" cy="207" r="15" fill="#e5484d"/>
+  <circle cx="293" cy="202" r="4" fill="#ffffff" fill-opacity="0.45"/>
+  <circle cx="192" cy="291" r="15" fill="#1d4f91"/>
+  <circle cx="192" cy="287" r="15" fill="#3e8ef7"/>
+  <circle cx="187" cy="282" r="4" fill="#ffffff" fill-opacity="0.45"/>
 </svg>

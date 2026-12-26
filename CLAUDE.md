@@ -27,18 +27,21 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 
 | Path | What it is |
 |---|---|
-| `index.html` | Home page — the app grid. "Get updates" links to `notify.html` |
+| `index.html` | Home page — the app grid, in four categories (Games, Friends & Family, Sports, Everyday Tools) with buttons that jump to each. A new app's card goes in one of them. "Get updates" links to `notify.html` |
 | `notify.html` | The **only** update-notification signup. It is the opt-in page filed with the A2P campaign (`docs/a2p-campaign.md`), so do not add a second signup form anywhere |
 | `<app>.html` | One file per app; see the inventory below |
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
 | `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
 | `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
+| `merrychristmaserik.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. On the home grid but `noindex`; no sign-in. `skipatrol.html`, its first address, redirects to it |
 | `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
+| `buildbuddy.html` | Build Buddy, the owner's training log. On the home grid but `noindex`; 6-digit PIN. It holds health notes, so nothing personal goes in this public repo. `training.html`, its first address, redirects to it |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
 | `icons/` | Per-app SVG icons, plus 192/512 PNGs for older installers |
+| `.well-known/assetlinks.json` | Links the site to its Android apps (repo `davenndotcomAndroid`). One entry per package ID, listing the upload key's and the Play signing key's SHA-256 fingerprints. Without a match, the Android app shows a browser address bar |
 | `brand/` | RCS/SMS sender branding assets |
 | `docs/` | `api.md` (generated reference) and public styled HTML doc pages |
 | `tools/` | Repo tooling. Not deployed |
@@ -64,6 +67,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Daily Tasks | `dailytasks.html` | `dt_scores` `dt_tasks` | none for the leaderboard; `X-Auth-Token` (Toolshare accounts) for cross-device sync |
 | DIY Projects | `diyprojects.html` | `diy_projects` `diy_photos` | `X-Auth-Token` (Toolshare accounts) on every endpoint; private per user, photos served only through `diy_photo` |
 | Face Breaker | `facebreaker.html` | `fb_scores` | — |
+| Ski Patrol | `merrychristmaserik.html` | `sk_scores` | — |
 | Crumple | `crumple.html` | — | local only |
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
@@ -74,6 +78,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
 | Secret Santa | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
+| Build Buddy | `buildbuddy.html` | `tc_docs` `tc_auth` `tc_sessions` `tc_tries` | `X-TC-Token`, from a 6-digit PIN set on the page with the admin secret; `X-TC-Sync-Token` for the daily Claude update |
 | Legal | `privacy.html`, `terms.html` | — | static |
 | Finance | `finance.html` | `fn_vault` | `X-Admin-Secret` (the Stats secret; the vault is also encrypted in the browser with a key derived from it) |
 | Stats | `stats.html`, plus the beacon on every page | `an_hits` `an_daily` `an_salt` `an_api` `an_ai` `an_fixed_costs` `an_cache` | `X-Admin-Secret` to read; beacon open |
@@ -91,13 +96,13 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Bonk Arena, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Bonk Arena, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
   no migration files, so column *changes* to an existing table need a manual
   `ALTER` against the live DB — `CREATE TABLE IF NOT EXISTS` will not apply them.
-- **Auth** is seven unrelated schemes, by design:
+- **Auth** is eight unrelated schemes, by design:
   - `X-Auth-Token` → two separate implementations that share the header name:
     `authUser()` / `requireAuth()` resolves it against `tb_sessions` (Toolshare
     supports multiple sessions per user), while `ftAuthUser()` /
@@ -122,6 +127,9 @@ before deploying for exactly this reason. Never push PHP you have not linted.
     `sh_watch` is open to anyone with the game code, which is also the join
     code, and shows no cards. Bots move only when a phone or the TV polls
     (`shTick`), since nothing runs between requests
+  - `X-TC-Token` → `tcRequire()`, a device signed in to Build Buddy with its
+    PIN; `X-TC-Sync-Token` → `tcRequireSync()`, the daily scheduled Claude
+    task that writes its activities and coach replies. Both kept as hashes
   - `X-Admin-Secret` → operator-only endpoints (ingest, notify, roster, purge),
     plus Stats and Finance, the owner's two unlisted apps
   - none → the leaderboard and timer apps write unauthenticated, and so do
@@ -354,6 +362,7 @@ against a local env file.
   launching a Cast app registered in the owner's Cast developer console,
   app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
   game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
+  Ski Patrol's cast button uses the same app and receiver page.
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
 - **WebRTC, with no servers** — Bonk Arena's phones talk to the host's phone

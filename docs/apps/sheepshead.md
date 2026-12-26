@@ -126,6 +126,8 @@ Android only casts registered Cast apps, never an arbitrary page.
   logo or the TV, which the Cast platform handles without `ctx.stop`.
 - If the app ID ever changes, or the receiver URL moves, both the constant
   and the registration in the Cast console have to change together.
+- Ski Patrol shares this Cast app: a message with `{ ski }` puts that game over
+  the table (`skiShow`), and the next `{ code }` takes it away.
 
 **Roku** and other TVs cannot run a Cast app: the menu's **Put the table on a
 TV** shows the TV page's address, to open on a laptop or tablet and mirror.

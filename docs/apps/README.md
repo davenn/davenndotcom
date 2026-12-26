@@ -20,6 +20,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Track Timer | [tracktimer.md](tracktimer.md) | saved sessions |
 | Reaction Test | [reactiontest.md](reactiontest.md) | weekly top ten |
 | Face Breaker | [facebreaker.md](facebreaker.md) | weekly top ten |
+| Ski Patrol | [skipatrol.md](skipatrol.md) | all-time leaderboard |
 | Crumple | [crumple.md](crumple.md) | none |
 | Pomodoro | [pomodoro.md](pomodoro.md) | none |
 | Cribbage | [cribbage.md](cribbage.md) | none |
@@ -29,6 +30,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |
 | Secret Santa | [secretsanta.md](secretsanta.md) | sign up, the draw, anonymous chats, notices |
+| Build Buddy | [buildbuddy.md](buildbuddy.md) | private documents behind a PIN, a daily Claude update |
 | Stats (unlisted) | [stats.md](stats.md) | page views, API usage, city lookup |
 | Finance (unlisted) | [finance.md](finance.md) | one encrypted vault |
 

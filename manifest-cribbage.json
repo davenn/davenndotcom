@@ -10,6 +10,9 @@
   "theme_color": "#0f0f0f",
   "background_color": "#0f0f0f",
   "icons": [
-    { "src": "/icons/cribbage.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "/icons/cribbage.svg",              "sizes": "any",     "type": "image/svg+xml" },
+    { "src": "/icons/cribbage-192.png",          "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/cribbage-512.png",          "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/cribbage-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

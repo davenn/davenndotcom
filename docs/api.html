@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">123 endpoints · 62 tables</p>
+    <p class="counts">129 endpoints · 66 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -867,7 +867,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current.</p>
+                <p class="op-desc">minutes_ago is what a display should use to decide it has gone stale: show the age, and never present an old number as though it were current. When the newest stored reading is over 10 minutes old, it first pulls what the poller holds (bgPullFromPoller), so an open page heals a failed push.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
                 <h4>Takes</h4>
@@ -1484,6 +1484,39 @@
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { name, score } — no auth required</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
+        <h2 class="tag">Ski Patrol</h2>
+        <div class="op get" id="get-sk_board" data-search="sk_board get ski patrol one row per name, holding that name's best time.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=sk_board</span>
+                <span class="op-sum">One row per name, holding that name's best time.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One row per name, holding that name's best time.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">the ten fastest patrollers of all time (no auth).</p>
+            </div>
+        </div>
+        <div class="op post" id="post-sk_save" data-search="sk_save post ski patrol a name keeps only its fastest time, so a slower run answers success with">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=sk_save</span>
+                <span class="op-sum">A name keeps only its fastest time, so a slower run answers success with</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">A name keeps only its fastest time, so a slower run answers success with improved:false and the rank of the time already on the board. Times under 45 seconds are refused: the four hills alone take longer than that flat out.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, ms } — no auth required.</p>
             </div>
         </div>
     </section>
@@ -2144,6 +2177,69 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Build Buddy</h2>
+        <div class="op get" id="get-tc_home" data-search="tc_home get build buddy everything the page shows, as { docs: { id: document } }.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=tc_home</span>
+                <span class="op-sum">Everything the page shows, as { docs: { id: document } }.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Everything the page shows, as { docs: { id: document } }.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_login" data-search="tc_login post build buddy signs a device in for a year. wrong pins are limited to 10 an hour from one">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_login</span>
+                <span class="op-sum">Signs a device in for a year. Wrong PINs are limited to 10 an hour from one</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs a device in for a year. Wrong PINs are limited to 10 an hour from one address and 60 an hour from everywhere together, so a guesser with many addresses still needs about a year for the million PINs. Devices already signed in are not affected by the limit.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { pin }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_logout" data-search="tc_logout post build buddy signs this device out.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_logout</span>
+                <span class="op-sum">Signs this device out.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs this device out.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_save" data-search="tc_save post build buddy saves one document, or deletes it when data is null. the sync-* and note">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_save</span>
+                <span class="op-sum">Saves one document, or deletes it when data is null. The sync-* and note</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Saves one document, or deletes it when data is null. The sync-* and note documents belong to the daily update and cannot be written here.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token  body: { id, data }</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Update Notifications</h2>
         <div class="op get" id="get-resetTestPhone" data-search="resettestphone get update notifications removes the operator's own test phone from the list so sign-up can be tested">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2486,6 +2582,13 @@ score      INT          NOT NULL
 week_start DATE         NOT NULL
 created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 INDEX idx_week_score (week_start, score)</code></pre>
+        <p class="group">Ski Patrol</p>
+        <h3>sk_scores</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+name       VARCHAR(10)  NOT NULL UNIQUE
+ms         INT          NOT NULL
+created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+INDEX idx_ms (ms)</code></pre>
         <p class="group">Reaction Test</p>
         <h3>reaction_scores</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
@@ -2672,6 +2775,26 @@ created_at DATETIME      DEFAULT CURRENT_TIMESTAMP</code></pre>
 ip         VARCHAR(45) NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip_time (ip, created_at)</code></pre>
+        <p class="group">Build Buddy</p>
+        <h3>tc_docs</h3>
+        <pre><code>id         VARCHAR(40) NOT NULL PRIMARY KEY
+body       LONGTEXT    NOT NULL
+updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) CHARACTER SET utf8mb4&quot;);
+// The Build Buddy PIN (a password hash) and the daily update's key (a
+// SHA-256). One row, made by tc_setup.
+$pdo-&gt;exec(&quot;CREATE TABLE IF NOT EXISTS tc_auth (
+id        TINYINT      NOT NULL PRIMARY KEY
+pin_hash  VARCHAR(255) NOT NULL
+sync_hash CHAR(64)     NOT NULL</code></pre>
+        <h3>tc_sessions</h3>
+        <pre><code>token_hash CHAR(64) NOT NULL PRIMARY KEY
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>tc_tries</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_time (created_at)</code></pre>
         <p class="group">Update Notifications</p>
         <h3>subscribers</h3>
         <pre><code>id            INT AUTO_INCREMENT PRIMARY KEY
@@ -2750,7 +2873,7 @@ KEY idx_contact (contact_value, created_at)</code></pre>
     </section>
 
     <section class="todo">
-        <p class="note">20 operator endpoints are not listed here.</p>
+        <p class="note">23 operator endpoints are not listed here.</p>
     </section>
 
     <footer>

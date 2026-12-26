@@ -20,6 +20,27 @@ overlapping window, and replaying it refreshes rows that already exist rather
 than duplicating them. That makes a missed run self-healing instead of
 something to reconcile by hand.
 
+### When the push is blocked, the store pulls
+
+On Dec 8 and again on Dec 20, 2026, the hosting answered the poller's pushes
+with a bot-check web page instead of running `api.php`, for most of a day each
+time. Nothing was saved, though the poller kept reading Dexcom fine. Calls in
+the other direction, from `api.php` out to the poller, kept working.
+
+So the poller also keeps everything it read from Dexcom in the last 24 hours in
+memory, whether or not the push landed, and serves it at
+`GET <poller>/readings?since=<newest stored>` (admin secret). `bg_latest` and
+`bg_embed` pull from it when the newest stored reading is over 10 minutes old,
+at most once a minute, and `bg_refresh` always pulls after its poll. A pull is
+answered from memory, so it never adds a request to Dexcom. While pushes work,
+nothing is pulled at all.
+
+The limit is that something has to ask: with the push blocked, the gap closes
+when a page or display next loads. The poller holds 24 hours, but a restart
+empties that, and Share itself reaches back only about 14 hours, so a blocked
+push nobody looks at for longer than that still loses the oldest readings. The
+pull URL is derived from `BG_POLL_URL` by swapping its `/poll` for `/readings`.
+
 ## Reading the data
 
 | Endpoint | For |

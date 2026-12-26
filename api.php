@@ -140,6 +140,14 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS fb_scores (
     INDEX idx_week_score (week_start, score)
 )");
 
+$pdo->exec("CREATE TABLE IF NOT EXISTS sk_scores (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(10)  NOT NULL UNIQUE,
+    ms         INT          NOT NULL,
+    created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ms (ms)
+)");
+
 $pdo->exec("CREATE TABLE IF NOT EXISTS dt_scores (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     name          VARCHAR(60)  NOT NULL,
@@ -651,6 +659,38 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ss_tries (
     ip         VARCHAR(45) NOT NULL,
     created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
     KEY idx_ip_time (ip, created_at)
+)");
+
+// Build Buddy: everything in it is one JSON document per row, named by what
+// it is (profile, goal-<ms>, checkin-<ms>, plan-<Monday>, msg-<ms> and so on),
+// plus the sync-* rows the daily update writes. One person's data, so no owner
+// column.
+$pdo->exec("CREATE TABLE IF NOT EXISTS tc_docs (
+    id         VARCHAR(40) NOT NULL PRIMARY KEY,
+    body       LONGTEXT    NOT NULL,
+    updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) CHARACTER SET utf8mb4");
+
+// The Build Buddy PIN (a password hash) and the daily update's key (a
+// SHA-256). One row, made by tc_setup.
+$pdo->exec("CREATE TABLE IF NOT EXISTS tc_auth (
+    id        TINYINT      NOT NULL PRIMARY KEY,
+    pin_hash  VARCHAR(255) NOT NULL,
+    sync_hash CHAR(64)     NOT NULL
+)");
+
+// One row per signed-in device; only the token's SHA-256 is kept.
+$pdo->exec("CREATE TABLE IF NOT EXISTS tc_sessions (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
+// Wrong Build Buddy PINs, for tcLogin limits. Pruned after a day.
+$pdo->exec("CREATE TABLE IF NOT EXISTS tc_tries (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_time (created_at)
 )");
 
 // Analytics: one row per page view, sent by the beacon at the bottom of every
@@ -1630,6 +1670,44 @@ if ($method === 'POST' && $action === 'fb_save_score') {
 }
 
 // ══════════════════════════════════════════════════════════════
+// SKI PATROL — LEADERBOARD
+// ══════════════════════════════════════════════════════════════
+
+// GET ?action=sk_board — the ten fastest patrollers of all time (no auth).
+// One row per name, holding that name's best time.
+if ($method === 'GET' && $action === 'sk_board') {
+    $rows = $pdo->query("SELECT name, ms FROM sk_scores ORDER BY ms ASC, id ASC LIMIT 10")->fetchAll();
+    foreach ($rows as &$r) $r['ms'] = (int)$r['ms'];
+    unset($r);
+    echo json_encode(['success' => true, 'scores' => $rows]); exit;
+}
+
+// POST ?action=sk_save  body: { name, ms } — no auth required.
+// A name keeps only its fastest time, so a slower run answers success with
+// improved:false and the rank of the time already on the board. Times under
+// 45 seconds are refused: the four hills alone take longer than that flat out.
+if ($method === 'POST' && $action === 'sk_save') {
+    $body = json_decode(file_get_contents('php://input'), true);
+    // The game's own keyboard only has these characters
+    $name = preg_replace('/[^A-Z0-9 ]/', '', strtoupper((string)($body['name'] ?? '')));
+    $name = trim(substr(trim($name), 0, 10));
+    $ms   = intval($body['ms'] ?? 0);
+    if ($name === '' || $ms < 45000 || $ms > 3600000) {
+        http_response_code(400); echo json_encode(['error' => 'Invalid input.']); exit;
+    }
+    $stmt = $pdo->prepare("SELECT ms FROM sk_scores WHERE name = ?");
+    $stmt->execute([$name]);
+    $old = $stmt->fetchColumn();
+    $improved = $old === false || $ms < (int)$old;
+    $pdo->prepare("INSERT INTO sk_scores (name, ms) VALUES (?, ?) ON DUPLICATE KEY UPDATE ms = LEAST(ms, VALUES(ms))")
+        ->execute([$name, $ms]);
+    $best = $improved ? $ms : (int)$old;
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM sk_scores WHERE ms < ?");
+    $stmt->execute([$best]);
+    echo json_encode(['success' => true, 'improved' => $improved, 'best' => $best, 'rank' => (int)$stmt->fetchColumn() + 1]); exit;
+}
+
+// ══════════════════════════════════════════════════════════════
 // REACTION TEST — LEADERBOARD
 // ══════════════════════════════════════════════════════════════
 
@@ -2512,6 +2590,98 @@ function bgTzOffsetMinutes(): int {
     }
 }
 
+// Stores readings in the shape the poller sends them, { at, mgdl, trend }, for
+// both bg_ingest (the poller pushing) and bgPullFromPoller (this side pulling).
+// Throws on a database failure; callers decide how to report it.
+function bgStoreReadings(PDO $pdo, array $readings): array {
+    $stored = 0; $skipped = 0;
+    $stmt = $pdo->prepare(
+        "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
+    );
+
+    foreach ($readings as $r) {
+        if (!is_array($r)) { $skipped++; continue; }
+        $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
+        $mgdl = intval($r['mgdl'] ?? 0);
+        // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
+        // anything outside this window is not a plausible reading.
+        if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
+        // Share can deliver one reading twice, seconds apart. Snapping to the
+        // 5-minute grid the sensor samples on lets the unique key collapse them,
+        // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
+        // The unsnapped time is kept too — flooring it made fresh readings look
+        // up to 5 minutes old, so a refresh appeared to do nothing.
+        $observed = gmdate('Y-m-d H:i:s', $ts);
+        $ts = intdiv($ts, 300) * 300;
+        $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
+        $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
+        $stored++;
+    }
+    return ['stored' => $stored, 'skipped' => $skipped];
+}
+
+// The poller pushes readings to bg_ingest, but twice (Dec 8 and Dec 20, 2026)
+// this host answered those pushes with a bot-check page instead of running
+// api.php, so nothing was saved for most of a day. Calls from here out to the
+// poller kept working throughout, so the store also fetches what it is
+// missing: GET <poller>/readings?since=<newest stored> returns what the poller
+// has read from Dexcom since. The poller answers from memory, so a pull never
+// adds a request to Dexcom. Best-effort — any failure leaves the store as it
+// was — and at most once a minute unless $force.
+function bgPullFromPoller(PDO $pdo, int $timeout, bool $force = false): ?array {
+    $poll_url = $_ENV['BG_POLL_URL']  ?? '';
+    $secret   = $_ENV['ADMIN_SECRET'] ?? '';
+    $base     = strtok($poll_url, '?');
+    if (!$secret || !is_string($base) || !preg_match('#^https?://.+/poll/?$#', $base)) return null;
+    $url = preg_replace('#/poll/?$#', '/readings', $base);
+
+    $stamp = sys_get_temp_dir() . '/bg_pull_last';
+    $last  = is_readable($stamp) ? (int)file_get_contents($stamp) : 0;
+    if (!$force && time() - $last < 60) return null;
+    @file_put_contents($stamp, (string)time());
+
+    try {
+        $latest = $pdo->query('SELECT MAX(reading_at) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return null;
+    }
+    if ($latest) $url .= '?since=' . rawurlencode(gmdate('c', strtotime($latest . ' UTC')));
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['X-Admin-Secret: ' . $secret],
+        CURLOPT_CONNECTTIMEOUT => min($timeout, 5),
+        CURLOPT_TIMEOUT        => $timeout,
+    ]);
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $data = is_string($body) ? json_decode($body, true) : null;
+    if ($code !== 200 || !is_array($data['readings'] ?? null)) {
+        return ['pulled' => false, 'status' => $code];
+    }
+    try {
+        return ['pulled' => true] + bgStoreReadings($pdo, $data['readings']);
+    } catch (Throwable $e) {
+        return ['pulled' => false, 'error' => 'Could not store readings.'];
+    }
+}
+
+// A reading lands every 5 minutes and the poller pushes it within half a
+// minute, so the newest stored row (snapped to the 5-minute grid) is never more
+// than about 8 minutes old while pushes work. Past 10, pull; otherwise don't.
+function bgPullIfStale(PDO $pdo): void {
+    try {
+        $age = $pdo->query('SELECT TIMESTAMPDIFF(SECOND, MAX(reading_at), UTC_TIMESTAMP()) FROM bg_readings')->fetchColumn();
+    } catch (Throwable $e) {
+        return;
+    }
+    if ($age === null || (int)$age > 600) bgPullFromPoller($pdo, 6);
+}
+
 // POST ?action=bg_ingest  header: X-Admin-Secret
 // body: { readings: [ { at: ISO8601, mgdl: int, trend: string|null } ] }
 // Idempotent — the poller deliberately re-sends an overlapping window, and
@@ -2533,31 +2703,8 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         http_response_code(400); echo json_encode(['error' => 'Missing readings array.']); exit;
     }
 
-    $stored = 0; $skipped = 0;
     try {
-        $stmt = $pdo->prepare(
-            "INSERT INTO bg_readings (reading_at, observed_at, mgdl, trend) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE observed_at = VALUES(observed_at), mgdl = VALUES(mgdl), trend = VALUES(trend)"
-        );
-
-        foreach ($readings as $r) {
-            if (!is_array($r)) { $skipped++; continue; }
-            $ts   = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-            $mgdl = intval($r['mgdl'] ?? 0);
-            // Dexcom pins readings to 40 and 400 at the sensor's floor and ceiling;
-            // anything outside this window is not a plausible reading.
-            if ($ts === false || $mgdl < 20 || $mgdl > 600) { $skipped++; continue; }
-            // Share can deliver one reading twice, seconds apart. Snapping to the
-            // 5-minute grid the sensor samples on lets the unique key collapse them,
-            // and keeps a complete day at exactly 288 rows, which coverage_pct assumes.
-            // The unsnapped time is kept too — flooring it made fresh readings look
-            // up to 5 minutes old, so a refresh appeared to do nothing.
-            $observed = gmdate('Y-m-d H:i:s', $ts);
-            $ts = intdiv($ts, 300) * 300;
-            $trend = isset($r['trend']) && is_string($r['trend']) ? substr($r['trend'], 0, 20) : null;
-            $stmt->execute([gmdate('Y-m-d H:i:s', $ts), $observed, $mgdl, $trend]);
-            $stored++;
-        }
+        $result = bgStoreReadings($pdo, $readings);
 
         // The poller sizes its next window from this, so a restart or an outage
         // asks Dexcom for exactly the gap rather than a fixed guess.
@@ -2566,14 +2713,14 @@ if ($method === 'POST' && $action === 'bg_ingest') {
         http_response_code(500);
         echo json_encode([
             'error'  => 'Could not store readings: ' . $e->getMessage(),
-            'stored' => $stored,
+            'stored' => 0,
         ]); exit;
     }
 
     echo json_encode([
         'success'       => true,
-        'stored'        => $stored,
-        'skipped'       => $skipped,
+        'stored'        => $result['stored'],
+        'skipped'       => $result['skipped'],
         'latest_stored' => $latest ? gmdate('c', strtotime($latest . ' UTC')) : null,
     ]); exit;
 }
@@ -2623,20 +2770,28 @@ if ($method === 'POST' && $action === 'bg_refresh') {
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    // The poll above has just read Dexcom, so whatever its push failed to
+    // deliver is waiting on the poller now; fetch it rather than lose it.
+    $pull = bgPullFromPoller($pdo, 10, true);
+
     // A timeout is not proof of failure — the poll may well have run on the
     // other end. The caller re-reads regardless, so report what we saw.
     echo json_encode([
         'triggered' => $code >= 200 && $code < 300,
         'status'    => $code,
         'poller'    => $body ? json_decode($body, true) : null,
+        'pull'      => $pull,
     ]); exit;
 }
 
 // GET ?action=bg_latest&token=…  → the newest stored reading.
 // minutes_ago is what a display should use to decide it has gone stale: show
 // the age, and never present an old number as though it were current.
+// When the newest stored reading is over 10 minutes old, it first pulls what
+// the poller holds (bgPullFromPoller), so an open page heals a failed push.
 if ($method === 'GET' && $action === 'bg_latest') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     $row = $pdo->query("SELECT reading_at, observed_at, mgdl, trend FROM bg_readings ORDER BY reading_at DESC LIMIT 1")->fetch();
     if (!$row) { echo json_encode(['reading' => null]); exit; }
     $ts = strtotime(($row['observed_at'] ?: $row['reading_at']) . ' UTC');
@@ -2662,6 +2817,7 @@ if ($method === 'GET' && $action === 'bg_latest') {
 //   0 unknown · 1 up-up · 2 up · 3 up-45 · 4 flat · 5 down-45 · 6 down · 7 down-down
 if ($method === 'GET' && $action === 'bg_embed') {
     bgRequireRead();
+    bgPullIfStale($pdo);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
 
@@ -8246,6 +8402,261 @@ if ($method === 'POST' && $action === 'bk_leave') {
         $pdo->prepare("DELETE FROM bk_players WHERE room_id = ? AND pid = ?")->execute([$me['room_id'], $me['pid']]);
     }
     echo json_encode(['ok' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// TRAINING COACH (one person's training log, behind a 6-digit PIN)
+// ══════════════════════════════════════════════════════════════
+// It holds health notes, so nothing is readable without signing in, and
+// nothing personal belongs in this file or the page: this repo is public.
+// The PIN is chosen on the page (tc_setup) and kept only as a hash. A daily
+// scheduled Claude task reads tc_sync, then posts new activities and the
+// coach's reply back to it with its own key.
+
+// The signed-in device (X-TC-Token), or 401.
+function tcRequire(PDO $pdo): void {
+    $t = (string)($_SERVER['HTTP_X_TC_TOKEN'] ?? '');
+    if (strlen($t) === 64) {
+        $st = $pdo->prepare("SELECT 1 FROM tc_sessions WHERE token_hash = ? AND created_at > NOW() - INTERVAL 1 YEAR");
+        $st->execute([hash('sha256', $t)]);
+        if ($st->fetchColumn()) return;
+    }
+    http_response_code(401); echo json_encode(['error' => 'Enter your PIN.']); exit;
+}
+
+// The daily update (X-TC-Sync-Token), or 401.
+function tcRequireSync(PDO $pdo): void {
+    $h = (string)$pdo->query("SELECT sync_hash FROM tc_auth WHERE id = 1")->fetchColumn();
+    if ($h === '' || !hash_equals($h, hash('sha256', (string)($_SERVER['HTTP_X_TC_SYNC_TOKEN'] ?? '')))) {
+        http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
+    }
+}
+
+function tcSession(PDO $pdo): string {
+    $t = bin2hex(random_bytes(32));
+    $pdo->prepare("INSERT INTO tc_sessions (token_hash) VALUES (?)")->execute([hash('sha256', $t)]);
+    return $t;
+}
+
+// Every document by id, decoded as objects so an empty {} stays {}.
+function tcDocs(PDO $pdo): array {
+    $o = [];
+    foreach ($pdo->query("SELECT id, body FROM tc_docs ORDER BY id") as $r) $o[$r['id']] = json_decode($r['body']);
+    return $o;
+}
+
+function tcPut(PDO $pdo, string $id, $data): void {
+    $pdo->prepare("INSERT INTO tc_docs (id, body) VALUES (?, ?) ON DUPLICATE KEY UPDATE body = VALUES(body)")
+        ->execute([$id, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)]);
+}
+
+function tcIdOk(string $id): bool {
+    return (bool)preg_match('/^(profile|tags|draft|(goal|checkin|bench|msg)-\d{1,16}|plan-\d{4}-\d\d-\d\d)$/', $id);
+}
+
+// What the latest check-in allows, by the same rules as gate() in
+// buildbuddy.html: change both together. Kept here too so the daily update
+// cannot draft a session the pain scores rule out. [name, banned types]
+function tcGate(array $docs): array {
+    $c = null;
+    foreach ($docs as $id => $d) if (strpos($id, 'checkin-') === 0 && (!$c || $d->at > $c->at)) $c = $d;
+    if (!$c) return ['new', []];
+    if (!empty($c->flags)) return ['stop', ['run', 'jump', 'play']];
+    if (microtime(true) * 1000 - $c->at > 10 * 864e5) return ['old', []];
+    $p = max((int)$c->during, (int)$c->after);
+    if ($p >= 5) return ['back', ['jump', 'play']];
+    if ($p >= 3 || ($docs['profile']->exam ?? '') !== 'clear') return ['hold', []];
+    return ['go', []];
+}
+
+// POST ?action=tc_setup  header: X-Admin-Secret  body: { pin, new_key? }
+// Sets or changes the PIN (6 digits), signs every other device out and signs
+// this one in. The daily update's key is made the first time, or again when
+// new_key is true, and is returned only then: it is stored as a hash.
+if ($method === 'POST' && $action === 'tc_setup') {
+    $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
+    if (!$admin_secret || !hash_equals($admin_secret, $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '')) {
+        http_response_code(401); echo json_encode(['error' => 'That is not the admin secret.']); exit;
+    }
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $pin = (string)($b['pin'] ?? '');
+    if (!preg_match('/^\d{6}$/', $pin)) { http_response_code(400); echo json_encode(['error' => 'Your PIN needs to be 6 numbers.']); exit; }
+    $old = $pdo->query("SELECT sync_hash FROM tc_auth WHERE id = 1")->fetchColumn();
+    $key = !$old || !empty($b['new_key']) ? bin2hex(random_bytes(32)) : null;
+    $pdo->prepare("REPLACE INTO tc_auth (id, pin_hash, sync_hash) VALUES (1, ?, ?)")
+        ->execute([password_hash($pin, PASSWORD_DEFAULT), $key ? hash('sha256', $key) : $old]);
+    $pdo->exec("DELETE FROM tc_sessions");
+    $pdo->exec("DELETE FROM tc_tries");
+    echo json_encode(['token' => tcSession($pdo), 'sync_key' => $key]);
+    exit;
+}
+
+// POST ?action=tc_login  body: { pin }
+// Signs a device in for a year. Wrong PINs are limited to 10 an hour from one
+// address and 60 an hour from everywhere together, so a guesser with many
+// addresses still needs about a year for the million PINs. Devices already
+// signed in are not affected by the limit.
+if ($method === 'POST' && $action === 'tc_login') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $hash = $pdo->query("SELECT pin_hash FROM tc_auth WHERE id = 1")->fetchColumn();
+    if (!$hash) { http_response_code(503); echo json_encode(['error' => 'No PIN has been set yet.', 'setup' => true]); exit; }
+    $pdo->exec("DELETE FROM tc_tries WHERE created_at < NOW() - INTERVAL 1 DAY");
+    // Counted before the PIN is checked, so parallel guesses cannot slip past.
+    $pdo->prepare("INSERT INTO tc_tries (ip) VALUES (?)")->execute([$ip]);
+    $try = (int)$pdo->lastInsertId();
+    $st = $pdo->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(ip = ?), 0) AS mine FROM tc_tries WHERE created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip]);
+    $n = $st->fetch();
+    if ($n['mine'] > 10 || $n['n'] > 60) {
+        $pdo->prepare("DELETE FROM tc_tries WHERE id = ?")->execute([$try]);
+        http_response_code(429); echo json_encode(['error' => 'Too many wrong PINs. Try again in an hour.']); exit;
+    }
+    if (!password_verify((string)($b['pin'] ?? ''), $hash)) { http_response_code(401); echo json_encode(['error' => 'Wrong PIN.']); exit; }
+    $pdo->prepare("DELETE FROM tc_tries WHERE id = ?")->execute([$try]);
+    echo json_encode(['token' => tcSession($pdo)]);
+    exit;
+}
+
+// POST ?action=tc_logout  header: X-TC-Token
+// Signs this device out.
+if ($method === 'POST' && $action === 'tc_logout') {
+    tcRequire($pdo);
+    $pdo->prepare("DELETE FROM tc_sessions WHERE token_hash = ?")->execute([hash('sha256', (string)$_SERVER['HTTP_X_TC_TOKEN'])]);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// GET ?action=tc_home  header: X-TC-Token
+// Everything the page shows, as { docs: { id: document } }.
+if ($method === 'GET' && $action === 'tc_home') {
+    tcRequire($pdo);
+    header('Cache-Control: no-store');
+    echo json_encode(['docs' => (object)tcDocs($pdo)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// POST ?action=tc_save  header: X-TC-Token  body: { id, data }
+// Saves one document, or deletes it when data is null. The sync-* and note
+// documents belong to the daily update and cannot be written here.
+if ($method === 'POST' && $action === 'tc_save') {
+    tcRequire($pdo);
+    $raw = file_get_contents('php://input');
+    $b = json_decode($raw);
+    $id = (string)($b->id ?? '');
+    if (!tcIdOk($id) || strlen($raw) > 100000 || !property_exists($b, 'data') || !($b->data === null || is_object($b->data))) {
+        http_response_code(400); echo json_encode(['error' => 'That could not be saved.']); exit;
+    }
+    if ($b->data === null) $pdo->prepare("DELETE FROM tc_docs WHERE id = ?")->execute([$id]);
+    else tcPut($pdo, $id, $b->data);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// GET ?action=tc_sync  header: X-TC-Sync-Token
+// What the daily update needs before it writes: the gate and the session
+// types it bans, when the last update ran, messages and check-ins waiting for
+// a reply, the last 60 days of activities, recent lifts, and every document
+// the person wrote.
+if ($method === 'GET' && $action === 'tc_sync') {
+    tcRequireSync($pdo);
+    header('Cache-Control: no-store');
+    $docs = tcDocs($pdo);
+    $gate = tcGate($docs);
+    $msgs = array_values(array_filter($docs, fn($k) => strpos($k, 'msg-') === 0, ARRAY_FILTER_USE_KEY));
+    usort($msgs, fn($a, $b) => $a->at <=> $b->at);
+    $wait = [];
+    foreach ($msgs as $m) { if ($m->role === 'assistant') $wait = []; else $wait[] = $m; }
+    $cut = gmdate('Y-m-d', time() - 60 * 86400);
+    $acts = array_values(array_filter((array)($docs['sync-strava']->activities ?? []), fn($a) => $a->d >= $cut));
+    usort($acts, fn($a, $b) => strcmp($b->at, $a->at));
+    $lifts = array_values((array)($docs['sync-hevy']->workouts ?? []));
+    usort($lifts, fn($a, $b) => strcmp($b->start_time, $a->start_time));
+    $mine = array_filter($docs, fn($k) => !preg_match('/^(sync-|msg-)/', $k), ARRAY_FILTER_USE_KEY);
+    echo json_encode([
+        'gate' => $gate[0], 'banned_types' => $gate[1], 'last_run' => $docs['sync-run'] ?? null,
+        'unanswered' => $wait, 'recent_messages' => array_slice($msgs, -12),
+        'activities' => $acts, 'workouts' => array_slice($lifts, 0, 10), 'docs' => (object)$mine,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// POST ?action=tc_sync  header: X-TC-Sync-Token
+//   body: { activities?, workouts?, miles?, note?, reply?, reply_to?, draft?, import? }
+// The daily update's write. activities and workouts are merged by id, so
+// sending an overlapping window is safe; anything older than 400 days is
+// dropped. note replaces the note on the Week tab, reply is added to the chat
+// (reply_to is the "at" of the last message it answers), draft is a week for the person to accept (refused if it holds a session type
+// the gate bans), miles is { Monday: miles } for weeks before the activities
+// start, and import adds documents that do not exist yet, never replacing one.
+// All of it is saved, or none.
+if ($method === 'POST' && $action === 'tc_sync') {
+    tcRequireSync($pdo);
+    $b = json_decode(file_get_contents('php://input'));
+    $bad = function (string $m) { http_response_code(400); echo json_encode(['error' => $m]); exit; };
+    if (!is_object($b)) $bad('Send a JSON object.');
+    $docs = tcDocs($pdo);
+    $put = [];
+    $cut = gmdate('Y-m-d', time() - 400 * 86400);
+    if (isset($b->activities)) {
+        $all = (array)($docs['sync-strava']->activities ?? []);
+        foreach ((array)$b->activities as $a) {
+            if (!preg_match('/^\d+$/', (string)($a->id ?? '')) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d/', (string)($a->at ?? ''))) $bad('Each activity needs a numeric id and a local start time in "at".');
+            $all[(string)$a->id] = ['id' => (string)$a->id, 'at' => substr($a->at, 0, 19), 'd' => substr($a->at, 0, 10), 't' => mb_substr((string)($a->t ?? ''), 0, 40),
+                'n' => mb_substr((string)($a->n ?? ''), 0, 200), 'desc' => mb_substr((string)($a->desc ?? ''), 0, 1000), 'mi' => (float)($a->mi ?? 0), 'min' => (float)($a->min ?? 0),
+                're' => isset($a->re) ? (float)$a->re : null];
+        }
+        $put['sync-strava'] = ['activities' => (object)array_filter($all, fn($a) => ((array)$a)['d'] >= $cut)];
+    }
+    if (isset($b->workouts)) {
+        $all = (array)($docs['sync-hevy']->workouts ?? []);
+        foreach ((array)$b->workouts as $w) {
+            $id = (string)($w->id ?? '');
+            if (!preg_match('/^[\w-]{1,64}$/', $id) || !strtotime((string)($w->start_time ?? '')) || !strtotime((string)($w->end_time ?? '')) || !is_array($w->exercises ?? null)) $bad('Each workout needs id, start_time, end_time and exercises.');
+            $all['w' . $id] = ['id' => $id, 'title' => mb_substr((string)($w->title ?? ''), 0, 200), 'description' => mb_substr((string)($w->description ?? ''), 0, 1000),
+                'start_time' => $w->start_time, 'end_time' => $w->end_time,
+                'exercises' => array_map(fn($x) => ['title' => mb_substr((string)($x->title ?? ''), 0, 120), 'sets' => array_map(fn($q) => ['type' => (string)($q->type ?? 'normal'),
+                    'weight_kg' => isset($q->weight_kg) ? (float)$q->weight_kg : null, 'reps' => isset($q->reps) ? (int)$q->reps : null], (array)($x->sets ?? []))], $w->exercises)];
+        }
+        $put['sync-hevy'] = ['workouts' => (object)array_filter($all, fn($w) => ((array)$w)['start_time'] >= $cut)];
+    }
+    if (isset($b->miles)) {
+        $m = [];
+        foreach ((array)$b->miles as $k => $v) { if (!preg_match('/^\d{4}-\d\d-\d\d$/', (string)$k)) $bad('miles is keyed by Monday, YYYY-MM-DD.'); $m[$k] = (float)$v; }
+        $put['sync-miles'] = ['weeks' => (object)$m];
+    }
+    $now = (int)(microtime(true) * 1000);
+    if (isset($b->note)) $put['note'] = ['text' => mb_substr((string)$b->note, 0, 2000), 'at' => $now];
+    // Dated just after the last message it answers, so one sent while the
+    // update was running still counts as unanswered.
+    $said = isset($b->reply_to) && $b->reply_to > 0 ? min($now, (int)$b->reply_to + 1) : $now;
+    if (isset($b->reply) && trim((string)$b->reply) !== '') $put['msg-' . $said] = ['kind' => 'msg', 'role' => 'assistant', 'text' => mb_substr((string)$b->reply, 0, 8000), 'at' => $said];
+    if (isset($b->draft)) {
+        $d = $b->draft;
+        $types = ['run', 'lift', 'jump', 'rehab', 'cross', 'play', 'rest'];
+        $banned = tcGate($docs)[1];
+        $wk = DateTime::createFromFormat('!Y-m-d', (string)($d->week ?? ''));
+        if (!$wk || $wk->format('Y-m-d') !== $d->week || $wk->format('N') !== '1') $bad('draft.week must be a Monday, YYYY-MM-DD.');
+        if (!is_array($d->sessions ?? null) || !$d->sessions || count($d->sessions) > 24) $bad('A draft needs 1 to 24 sessions.');
+        $S = [];
+        foreach ($d->sessions as $x) {
+            if (!in_array($x->type ?? '', $types, true) || !is_int($x->day ?? null) || $x->day < 0 || $x->day > 6 || trim((string)($x->title ?? '')) === '') $bad('Each session needs day 0 (Monday) to 6, a type and a title.');
+            if (in_array($x->type, $banned, true)) $bad('The pain gate does not allow ' . $x->type . ' sessions.');
+            $S[] = ['day' => $x->day, 'type' => $x->type, 'title' => mb_substr($x->title, 0, 80), 'detail' => mb_substr((string)($x->detail ?? ''), 0, 400), 'done' => false];
+        }
+        usort($S, fn($a, $c) => $a['day'] <=> $c['day']);
+        $put['draft'] = ['kind' => 'draft', 'week' => $d->week, 'focus' => mb_substr((string)($d->focus ?? ''), 0, 300), 'sessions' => $S];
+    }
+    foreach ((array)($b->import ?? []) as $id => $d) {
+        if (!tcIdOk((string)$id) || !is_object($d)) $bad('import has a bad document id.');
+        if (!isset($docs[$id]) && !isset($put[$id])) $put[$id] = $d;
+    }
+    $put['sync-run'] = ['at' => $now];
+    $pdo->beginTransaction();
+    foreach ($put as $id => $d) tcPut($pdo, $id, $d);
+    $pdo->commit();
+    echo json_encode(['success' => true, 'saved' => array_keys($put)]);
     exit;
 }
 

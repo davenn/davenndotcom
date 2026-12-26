@@ -266,10 +266,33 @@ async function poll() {
   } catch (e) { wait = 4000; }
   if (asked === code) pollT = setTimeout(poll, wait);
 }
+// Ski Patrol borrows this Cast app, the only one registered: its messages carry
+// { ski } instead of { code } and go to the game's own TV mode in a frame over
+// the table, held back until that page says it is ready.
+let ski = null;
+function skiShow(m) {
+  if (!ski) {
+    const el = document.createElement('iframe');
+    el.src = '/merrychristmaserik.html?tv'; el.allow = 'autoplay';
+    el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99';
+    ski = { el, ready: false, held: [] };
+    document.body.appendChild(el);
+  }
+  if (ski.ready) ski.el.contentWindow.postMessage({ ski: m }, location.origin);
+  else ski.held.push(m);
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !ski || e.source !== ski.el.contentWindow) return;
+  if (e.data === 'ski-ready') { ski.ready = true; ski.held.splice(0).forEach(skiShow); }
+  // The game's answers to the phone: { skiBack } goes to it over Cast
+  else if (e.data && e.data.skiBack && window.castCtx) { try { castCtx.sendCustomMessage(CAST_NS, undefined, e.data); } catch (err) {} }
+});
 // Show another game: from the Cast sender's message, or the first code.
 function watch(c) {
   c = cleanCode(c);
-  if (!c || c === code && pollT) return;
+  if (!c) return;
+  if (ski) { ski.el.remove(); ski = null; }
+  if (c === code && pollT) return;
   code = c; view = null; qr = ''; ticker = '';
   clearTimeout(pollT); poll();
 }
@@ -437,8 +460,8 @@ if (!code || /CrKey/.test(navigator.userAgent)) {
   sc.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
   sc.onload = () => {
     try {
-      const ctx = cast.framework.CastReceiverContext.getInstance();
-      ctx.addCustomMessageListener(CAST_NS, e => watch(e.data && e.data.code));
+      const ctx = window.castCtx = cast.framework.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener(CAST_NS, e => e.data && e.data.ski ? skiShow(e.data.ski) : watch(e.data && e.data.code));
       ctx.stop = () => {};
       const opts = new cast.framework.CastReceiverOptions();
       opts.disableIdleTimeout = true;

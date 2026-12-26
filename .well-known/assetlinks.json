@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.davenn.cribbage",
+      "sha256_cert_fingerprints": [
+        "8E:55:DD:F0:93:ED:26:CE:54:3D:6F:28:77:62:75:DB:F1:12:62:8F:7F:F1:E9:1E:40:CF:C9:22:85:C7:D2:2C"
+      ]
+    }
+  }
+]
