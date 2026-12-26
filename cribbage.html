@@ -443,6 +443,20 @@ html.fs { --nav-h: 0px; }
 .btn-bell.on { color: var(--text); }
 .btn-bell.on svg path:first-child { fill: currentColor; }
 .btn-fs svg { width: 14px; height: 14px; }
+.btn-cast {
+  display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: none;
+  color: var(--text2); cursor: pointer; transition: color 0.15s;
+}
+.btn-cast:hover, .btn-cast.on { color: var(--text); }
+.btn-cast svg { width: 16px; height: 16px; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 64px); transform: translateX(-50%);
+  z-index: 60; max-width: min(340px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 10px;
+  background: var(--modal-bg); border: 1px solid var(--surface-border); box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: var(--text); text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
 .btn-fs .ic-exit { display: none; }
 html.fs .btn-fs .ic-enter { display: none; }
 html.fs .btn-fs .ic-exit { display: block; }
@@ -545,6 +559,7 @@ html.fs .btn-fs .ic-exit { display: block; }
 </div>
 
 <!-- Win overlay -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal-overlay" id="win-modal">
   <div class="modal">
     <div class="modal-header">
@@ -808,7 +823,11 @@ function render() {
   document.getElementById('btn-undo').disabled = state.history.length === 0;
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
-  if (tab === 'score') board.show(state.players.map(p => p.score), state.winner ? -1 : state.active);
+  if (tab === 'score') {
+    board.show(state.players.map(p => p.score), state.winner ? -1 : state.active);
+    castUpdate({ kind: 'score', names: ['Player 1', 'Player 2'], scores: state.players.map(p => p.score), turn: state.winner ? -1 : state.active,
+      msg: state.winner ? `Player ${state.winner.index + 1} wins ${state.players[state.winner.index].score} to ${state.winner.loserScore}.` : '' });
+  }
 
   saveState();
 }
@@ -1302,6 +1321,10 @@ function countHTML(k, starter) {
       <div class="cp-items">${k.items.length ? k.items.map(i => `${i.label} <b>${i.pts}</b>`).join(' &middot; ') : 'No points'}</div>`;
 }
 
+// The same, keeping the plain description for the TV (see CAST).
+const tableOf = t => ({ cls: 'table', html: tableHTML(t), tv: { table: t } });
+const countOf = (k, starter) => ({ cls: 'count-panel', html: countHTML(k, starter), tv: { count: k, starter } });
+
 // Only touch the DOM where something changed, so typing in the lobby's boxes
 // is not interrupted by a redraw.
 function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
@@ -1337,7 +1360,10 @@ function paint(M) {
 
   setHTML(document.getElementById('pl-foot'), M.foot);
 
-  if (tab === 'play') board.show(M.scores, M.turn);
+  if (tab === 'play') {
+    board.show(M.scores, M.turn);
+    castUpdate({ kind: 'play', names: M.names, scores: M.scores, turn: M.turn, msg: plainText(M.msg), ...(M.table.tv || {}) });
+  }
 }
 
 function renderPlay() { paint(mode === 'online' ? onlineModel() : cpuModel()); }
@@ -1361,16 +1387,16 @@ function cpuModel() {
   if (counting) {
     const k = play.count;
     const title = k.step === 2 ? (k.p === 0 ? 'Your crib' : "The computer's crib") : (k.p === 0 ? 'Your hand' : "The computer's hand");
-    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, play.starter) };
+    M.table = countOf({ title, total: k.total, cards: k.cards, items: k.items }, play.starter);
   } else {
-    M.table = { cls: 'table', html: tableHTML({
+    M.table = tableOf({
       crib: ph === 'idle' ? 'slot' : 'back',
       cribOwner: ph === 'idle' ? null : play.dealer,
       cribTitle: play.dealer === 0 ? 'Your crib' : 'The computer’s crib',
       cut: play.starter != null ? play.starter : (ph === 'idle' ? 'slot' : 'back'),
       pile: P && (ph === 'peg' || ph === 'over') ? P.seq : [],
       count: P && ph !== 'pegged' ? P.count : 0,
-    }) };
+    });
   }
 
   let msg = play.msg;
@@ -1404,7 +1430,7 @@ function cpuModel() {
   else if (ph === 'count') label = play.count.step < 2 ? 'Next' : 'Next hand';
   M.act = { label, enabled };
 
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>${fsBtnHTML()}</span>`
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="playNew()">New game</button>${castBtnHTML()}${fsBtnHTML()}</span>`
     + `<span>${record.w || record.l ? `Won ${record.w} · Lost ${record.l}` : ''}</span>`;
   return M;
 }
@@ -1682,14 +1708,14 @@ function onlineModel() {
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
     M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
-    M.foot = `<span class="ft-btns">${fsBtnHTML()}</span><span></span>`;
+    M.foot = `<span class="ft-btns">${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
   if (!ov) {
     M.table = { cls: 'lobby', html: '' };
     M.msg = esc(oNote) || 'Loading the game…';
     M.act = null;
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1698,7 +1724,7 @@ function onlineModel() {
   M.names = ['You', opp];
   M.scores = [v.scores[me], v.scores[op]];
   const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
-  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${fsBtnHTML()}</span><span>${wins}</span>`;
+  M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span>${wins}</span>`;
 
   if (ph === 'waiting') {
     M.table = { cls: 'lobby', html: `
@@ -1707,7 +1733,7 @@ function onlineModel() {
     M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.'
       + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
     M.act = { label: 'Waiting…', enabled: false };
-    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${fsBtnHTML()}</span><span></span>`;
+    M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
@@ -1734,17 +1760,17 @@ function onlineModel() {
   if (counted && step >= 0) {
     const k = v.counts[step];
     const title = k.crib ? (k.p === me ? 'Your crib' : `${opp}’s crib`) : (k.p === me ? 'Your hand' : `${opp}’s hand`);
-    M.table = { cls: 'count-panel', html: countHTML({ title, total: k.total, cards: k.cards, items: k.items }, v.starter) };
+    M.table = countOf({ title, total: k.total, cards: k.cards, items: k.items }, v.starter);
     msg = '';
   } else {
     M.hideHands = false;
-    M.table = { cls: 'table', html: tableHTML({
+    M.table = tableOf({
       crib: 'back', cribOwner, cribTitle,
       cut: v.starter != null ? v.starter : 'back',
       pile: P && !counted ? (P.seq.length ? P.seq : P.pile) : [],
       pileDim: P && !counted && !P.seq.length,
       count: P && !counted ? P.count : 0,
-    }) };
+    });
     if (counted) {                                   // pegging is over: hands face up
       M.opp = v.oppHand;
       M.hand = v.mine.map(c => ({ c }));
@@ -1825,6 +1851,103 @@ function setTab(t) {
   else { renderPlay(); if (mode === 'cpu') drive(); else poll(); }
 }
 
+// ── CAST ────────────────────────────────────────────────────────────────────
+// Puts the board on a TV through Chromecast. Chrome on Android only casts
+// registered Cast apps, so this borrows Sheepshead's (CAST_APP, receiver
+// sheepshead-cast.html), as Ski Patrol does: messages carrying { cr } make that
+// page show cribbage-cast.html in a frame. The phone sends a plain picture of
+// the screen (names, scores, whose turn, the table or the hand being counted,
+// the message) whenever it changes. Never the hands: the TV is for the room.
+// Google's Cast script loads on the first tap of the button, so nobody who
+// does not cast talks to Google, and at page load once this phone has cast
+// before, so the first tap can open Chrome's list of TVs at once.
+var CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead', CAST_KEY = 'cribbage_cast';
+var castCtx = null, castReady = null, casting = null, castView = null, castLast = '', toastTimer = null;
+function castCan() { return !!window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent); }
+
+function toast(text, ms = 5000) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function plainText(html) { return new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent.trim(); }
+
+function castBtnHTML() {
+  if (!castCan()) return '';
+  const t = casting ? 'Stop casting to the TV' : 'Cast the board to a TV';
+  return `<button type="button" class="btn-cast${casting ? ' on' : ''}" onclick="castClick()" title="${t}" aria-label="${t}" aria-pressed="${!!casting}">`
+    + '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button>';
+}
+
+function loadCast() {
+  return castReady = castReady || new Promise((ok, no) => {
+    const fail = () => { castReady = null; no(new Error('no cast')); }, t = setTimeout(fail, 8000);
+    window.__onGCastApiAvailable = yes => {
+      clearTimeout(t);
+      if (!yes) return fail();
+      const F = cast.framework, ctx = F.CastContext.getInstance();
+      ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+      ctx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, e => {
+        const S = F.SessionState;
+        // A resumed session can be somebody's Sheepshead table on the same Cast
+        // app: leave it alone unless this page was already casting.
+        if (e.sessionState === S.SESSION_STARTED || (e.sessionState === S.SESSION_RESUMED && casting)) castTo(ctx.getCurrentSession());
+        else if (e.sessionState === S.SESSION_ENDED && casting) castTo(null);
+      });
+      castCtx = ctx;
+      ok(ctx);
+    };
+    const sc = document.createElement('script');
+    sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+    sc.onerror = () => { clearTimeout(t); fail(); };
+    document.head.appendChild(sc);
+  });
+}
+
+function castTo(ses) {
+  const was = !!casting;
+  casting = ses;
+  castLast = '';
+  if (ses) castSend();
+  if (was !== !!ses) toast(ses ? 'The board is on the TV.' : 'Stopped casting.', 3000);
+  document.querySelector('#view-score .fs-slot').innerHTML = castBtnHTML() + fsBtnHTML();
+  renderPlay();
+}
+
+function castUpdate(v) { castView = v; castSend(); }
+function castSend() {
+  if (!casting || !castView) return;
+  const s = JSON.stringify(castView);
+  if (s === castLast) return;
+  castLast = s;
+  try { casting.sendMessage(CAST_NS, { cr: castView }).catch(() => { castLast = ''; }); } catch (e) { castLast = ''; }
+}
+
+async function castClick() {
+  if (casting) { castCtx.endCurrentSession(true); return; }
+  const first = !castCtx;
+  if (first) toast('Getting ready to cast…', 8000);
+  try { await loadCast(); } catch (e) { return toast('Couldn’t load Google’s Cast software. Check the connection and try again.'); }
+  try { localStorage.setItem(CAST_KEY, '1'); } catch (e) {}
+  if (castCtx.getCurrentSession()) return castTo(castCtx.getCurrentSession());
+  try {
+    await castCtx.requestSession();
+    document.getElementById('toast').classList.remove('show');
+  } catch (e) {
+    const code = String(e && e.code || e);
+    // Chrome opens its list of TVs only straight from a tap, which the first
+    // tap may have used up while the script loaded.
+    if (first && code !== 'cancel') toast('Ready. Tap the Cast button again to pick a TV.');
+    else if (code === 'cancel') document.getElementById('toast').classList.remove('show');
+    else if (code === 'receiver_unavailable') toast('No Chromecast found. Check the phone is on the same Wi-Fi as the TV.', 8000);
+    else toast(`Casting didn’t start (${code}).`, 8000);
+  }
+}
+if (castCan()) { try { if (localStorage.getItem(CAST_KEY) === '1') loadCast().catch(() => {}); } catch (e) {} }
+
 // ── FULL SCREEN ─────────────────────────────────────────────────────────────
 // The fs class hides the nav, which works everywhere. Where the browser has
 // the Fullscreen API it also goes properly full screen; leaving that by the
@@ -1847,7 +1970,7 @@ function setFsMode(on) {
   const tabsEl = document.querySelector('.tabs');
   if (on) document.querySelector('.container').prepend(tabsEl);
   else document.querySelector('nav').insertBefore(tabsEl, document.querySelector('.nav-right'));
-  document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
+  document.querySelector('#view-score .fs-slot').innerHTML = castBtnHTML() + fsBtnHTML();
   renderPlay();
   board.rebuild();
   fitLogo();
@@ -1916,7 +2039,7 @@ window.addEventListener('resize', fitLogo);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLogo);
 
 // ── INIT ──────────────────────────────────────────────────────────────────
-document.querySelector('#view-score .fs-slot').innerHTML = fsBtnHTML();
+document.querySelector('#view-score .fs-slot').innerHTML = castBtnHTML() + fsBtnHTML();
 // A link a friend sent (cribbage.html?join=CODE) opens the online lobby with
 // the code filled in.
 (() => {

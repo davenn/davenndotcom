@@ -278,6 +278,39 @@ tapping the bell on a phone.
 database, and `php -S` serving a copy of the site, two Playwright browser
 contexts can play each other through the real page and API.
 
+## On the TV
+
+The Cast button in the footer, beside full screen, puts the board on a TV
+through Chromecast, from any tab: the two scores and the peg board for the
+scorekeeper, plus the crib, the cut, the pegging pile and count, the message,
+and each hand as it is counted for a game. Never the cards in anyone's hand:
+the TV is for the whole room to see, so a hand stays on its own phone.
+
+- **Whose Cast app.** Chrome on Android only casts registered Cast apps, so
+  this borrows Sheepshead's (`CAST_APP` `6FFA7BCC`, receiver
+  `sheepshead-cast.html`), as Ski Patrol does. Messages carry `{ cr }`, and
+  the receiver shows `cribbage-cast.html` in a frame over its table
+  (`crShow`), passing each picture on once the frame says `cr-ready`. See
+  [Sheepshead](sheepshead.md) for the receiver itself.
+- **What goes.** `paint()` (play tab) and `render()` (score tab) call
+  `castUpdate()` with a plain picture: names, scores, whose turn, the message
+  as text, and the table (`tableOf`) or the hand being counted (`countOf`),
+  which keep the plain description beside the HTML they draw. It is sent only
+  when it differs from the last one. The TV page draws it with its own copy of
+  the peg board, sized from the screen, and checks every field, so the page
+  draws only cards and numbers whatever arrives.
+- **Google's script** (`cast_sender.js`) loads on the first tap of the
+  button, so nobody who never casts talks to Google, and at page load once
+  this phone has cast before (`localStorage['cribbage_cast']`). Chrome opens
+  its list of TVs only straight from a tap, which the first tap can use up
+  while the script loads; the page then says to tap again.
+- A session resumed after a reload is taken over only when the button is
+  tapped, since it may be somebody's Sheepshead table. Tapping the button
+  while casting ends the session.
+- Only Chrome can cast from a page, so the button is hidden elsewhere and on
+  iPhone (use Screen Mirroring there). Online games send updates only while
+  the page is open, as the page itself polls only then.
+
 ## Layout (Score tab)
 
 In portrait the cards sit side by side above the keypad, and each score is

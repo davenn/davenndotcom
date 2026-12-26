@@ -128,6 +128,8 @@ Android only casts registered Cast apps, never an arbitrary page.
   and the registration in the Cast console have to change together.
 - Ski Patrol shares this Cast app: a message with `{ ski }` puts that game over
   the table (`skiShow`), and the next `{ code }` takes it away.
+- So does Cribbage: `{ cr }` frames `cribbage-cast.html` (`crShow`). A `{ ski }`
+  or `{ code }` takes it away, and `{ cr }` takes Ski Patrol away.
 
 **Roku** and other TVs cannot run a Cast app: the menu's **Put the table on a
 TV** shows the TV page's address, to open on a laptop or tablet and mirror.

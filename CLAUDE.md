@@ -72,7 +72,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
-| Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
+| Cribbage | `cribbage.html` (scorekeeper, a game against the computer, and online games against a friend, as three icon tabs), `cribbage-cast.html` (the board on a TV, framed by Sheepshead's Cast receiver) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Bonk Arena | `bonk.html` (real-time battle for up to eight phones; the game runs on the host's phone and travels over WebRTC) | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
 | Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
@@ -362,7 +362,9 @@ against a local env file.
   launching a Cast app registered in the owner's Cast developer console,
   app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
   game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
-  Ski Patrol's cast button uses the same app and receiver page.
+  Ski Patrol's cast button uses the same app and receiver page, and so does
+  Cribbage's (`{ cr }` messages, drawn by `cribbage-cast.html` in a frame;
+  `cast_sender.js` loads on the first tap, or at load once that phone has cast).
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
 - **WebRTC, with no servers** — Bonk Arena's phones talk to the host's phone
