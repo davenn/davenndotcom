@@ -30,6 +30,7 @@
   --ctrl-hover:  rgba(255,255,255,0.14);
   --p0: #e2483d;
   --p1: #3b82f6;
+  --p2: #e0a526;
   --font-disp: 'Syne', sans-serif;
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
@@ -53,6 +54,7 @@
   --ctrl-hover:  rgba(0,0,0,0.12);
   --p0: #d93025;
   --p1: #2f6fe0;
+  --p2: #b7800c;
   --font-disp: 'Syne', sans-serif;
   --font-mono: 'DM Mono', monospace;
   --nav-h: 52px;
@@ -127,10 +129,12 @@ nav {
 .peg { transition: r 0.15s; }
 .peg--0 { fill: var(--p0); }
 .peg--1 { fill: var(--p1); }
+.peg--2 { fill: var(--p2); }
 .peg-body { stroke: var(--peg-ring); stroke-width: 1.5; }
 .peg-halo { fill: none; stroke-width: 2; opacity: 0; transition: opacity 0.2s; }
 .peg--0 .peg-halo { stroke: var(--p0); }
 .peg--1 .peg-halo { stroke: var(--p1); }
+.peg--2 .peg-halo { stroke: var(--p2); }
 .peg.active .peg-halo { opacity: 0.4; }
 .peg-shadow { fill: rgba(0,0,0,0.35); }
 
@@ -175,6 +179,10 @@ nav {
   .score-row[data-digits="3"] .player-score { font-size: min(72px, 30cqi); }
 }
 .player-togo { font-family: var(--font-mono); font-size: 10.5px; color: var(--text2); }
+/* Three players: narrower cards in the same row, so the tab stays as tall. */
+.score-row.three { gap: 8px; }
+.score-row.three .player-card { padding-left: 4px; padding-right: 4px; }
+.score-row.three .player-num { left: 10px; }
 
 /* ── KEYPAD ── */
 .keypad-wrap { display: flex; flex-direction: column; gap: 8px; }
@@ -210,6 +218,13 @@ nav {
 }
 .btn-newgame { background: none; border: none; cursor: pointer; color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s; }
 .btn-newgame:hover { color: var(--text); }
+/* Two or three players, on the Score tab. */
+.pcount { display: flex; border: 1px solid var(--surface-border); border-radius: 7px; overflow: hidden; flex: none; }
+.pcount button {
+  border: none; background: none; cursor: pointer; padding: 4px 9px; color: var(--text2);
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.2; transition: background 0.15s, color 0.15s;
+}
+.pcount button[aria-pressed="true"] { background: var(--ctrl-bg); color: var(--text); }
 
 /* ── TABS ── */
 [hidden] { display: none !important; }
@@ -537,7 +552,7 @@ html.fs .btn-fs .ic-exit { display: block; }
 
   <div class="foot-row">
     <span class="ft-btns"><button class="btn-newgame" onclick="newGame()">New game</button><span class="fs-slot"></span></span>
-    <span>Skunk line at 91</span>
+    <span class="pcount" role="group" aria-label="Players"><button type="button" data-n="2" onclick="setPlayers(2)" title="Two players">2P</button><button type="button" data-n="3" onclick="setPlayers(3)" title="Three players">3P</button></span>
   </div>
 
   </div>
@@ -783,6 +798,12 @@ const DEFAULTS = {
   history: [],
   winner: null,
 };
+// The scorekeeper plays two or three; the third player is gold.
+function freshState(three) {
+  const st = structuredClone(DEFAULTS);
+  if (three) st.players.push({ score: 0, color: 'var(--p2)' });
+  return st;
+}
 
 let state = loadState();
 let tab = (() => { try { return localStorage.getItem('cribbage_tab') === 'play' ? 'play' : 'score'; } catch { return 'score'; } })();
@@ -792,7 +813,7 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return structuredClone(DEFAULTS);
     const parsed = JSON.parse(raw);
-    if (!parsed.players || parsed.players.length !== 2) return structuredClone(DEFAULTS);
+    if (!parsed.players || (parsed.players.length !== 2 && parsed.players.length !== 3)) return structuredClone(DEFAULTS);
     return parsed;
   } catch { return structuredClone(DEFAULTS); }
 }
@@ -820,13 +841,15 @@ function render() {
     </div>
   `).join('');
 
+  scoreRow.classList.toggle('three', state.players.length === 3);
+  document.querySelectorAll('.pcount button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === state.players.length)));
   document.getElementById('btn-undo').disabled = state.history.length === 0;
   document.querySelectorAll('.key[data-add]').forEach(b => { b.disabled = !!state.winner; });
   updatePending();
   if (tab === 'score') {
     board.show(state.players.map(p => p.score), state.winner ? -1 : state.active);
-    castUpdate({ kind: 'score', names: ['Player 1', 'Player 2'], scores: state.players.map(p => p.score), turn: state.winner ? -1 : state.active,
-      msg: state.winner ? `Player ${state.winner.index + 1} wins ${state.players[state.winner.index].score} to ${state.winner.loserScore}.` : '' });
+    castUpdate({ kind: 'score', names: state.players.map((p, i) => `Player ${i + 1}`), scores: state.players.map(p => p.score), turn: state.winner ? -1 : state.active,
+      msg: state.winner ? `Player ${state.winner.index + 1} wins.` : '' });
   }
 
   saveState();
@@ -845,8 +868,8 @@ function addPoints(amount) {
   const p = state.players[state.active];
   p.score += amount;
   if (p.score >= WIN_SCORE) {
-    const loser = state.players[1 - state.active];
-    state.winner = { index: state.active, loserScore: loser.score };
+    // With three, skunks are counted against each of the other two.
+    state.winner = { index: state.active, loserScore: Math.min(...state.players.filter((q, i) => i !== state.active).map(q => q.score)) };
     render();
     openWinModal();
     return;
@@ -896,7 +919,8 @@ document.getElementById('btn-clear').addEventListener('click', () => {
 
 // ── PEG BOARD ──────────────────────────────────────────────────────────────
 // Two lanes run clockwise around the viewport edge, starting at the bottom
-// centre: outer lane is player 1, inner lane player 2. Holes come in fives with
+// centre: outer lane is player 1, inner lane player 2. A three-player score
+// adds a middle lane for player 2 (player 3 goes inside), with smaller pegs. Holes come in fives with
 // a wider gap between groups, like a real board, and the finish hole (121)
 // sits just short of the start. Each peg hops hole by hole when it scores.
 const board = (() => {
@@ -904,7 +928,7 @@ const board = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const BAND = [4, 29];            // inset of the band's outer and inner edge
   const CORNER = 28;               // corner radius at the band's outer edge
-  const LANE_OFFSET = 5.5;         // each lane's distance from the band's centre line
+  const LANES = { 2: [-5.5, 5.5], 3: [-7, 0, 7] };   // each lane's offset from the band's centre line
   const GROUP_GAP = 0.7;           // extra spacing between groups of five
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -918,8 +942,10 @@ const board = (() => {
 
   let centre = null, w = 0, h = 0;
   const pegs = [];                      // { el, shadow, u (current unit) }
-  const shown = [0, 0];                 // score each peg currently shows
-  const anims = [null, null];
+  const shown = [0, 0, 0];              // score each peg currently shows
+  const anims = [null, null, null];
+  let lanes = 2;                        // 2, or 3 for a three-player score
+  const pegR = () => lanes === 3 ? 5 : 6;
 
   function el(tag, attrs, parent) {
     const e = document.createElementNS(NS, tag);
@@ -945,7 +971,7 @@ const board = (() => {
     const b = centre.getPointAtLength((l + 0.5) % len);
     const p = centre.getPointAtLength(l);
     const tx = b.x - a.x, ty = b.y - a.y, d = Math.hypot(tx, ty) || 1;
-    const off = (lane === 0 ? -1 : 1) * LANE_OFFSET;   // outer lane is player 1
+    const off = LANES[lanes][lane];   // outer lane is player 1
     return { x: p.x - ty / d * off, y: p.y + tx / d * off };
   }
 
@@ -964,7 +990,7 @@ const board = (() => {
 
     centre = el('path', { d: loopPath(bandMid), fill: 'none', stroke: 'none' });
 
-    [0, 1].forEach(lane => {
+    LANES[lanes].forEach((_, lane) => {
       for (let i = 0; i <= WIN_SCORE; i++) {
         const pt = pointAt(lane, units[i]);
         if (i === 0 || i === WIN_SCORE) {
@@ -978,7 +1004,7 @@ const board = (() => {
     // Skunk lines: across the band, in the gap after hole 60 and hole 90.
     [DBL_SKUNK - 1, SKUNK - 1].forEach(hole => {
       const u = (units[hole] + units[hole + 1]) / 2;
-      const a = pointAt(0, u), b = pointAt(1, u);
+      const a = pointAt(0, u), b = pointAt(lanes - 1, u);
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
       const ext = 5;
       el('line', {
@@ -988,11 +1014,11 @@ const board = (() => {
       });
     });
 
-    [0, 1].forEach(i => {
+    LANES[lanes].forEach((_, i) => {
       const g = el('g', { class: `peg peg--${i}` });
-      const shadow = el('circle', { r: 6, class: 'peg-shadow' }, g);
-      const halo = el('circle', { r: 9.5, class: 'peg-halo' }, g);
-      const body = el('circle', { r: 6, class: 'peg-body' }, g);
+      const shadow = el('circle', { r: pegR(), class: 'peg-shadow' }, g);
+      const halo = el('circle', { r: pegR() + 3.5, class: 'peg-halo' }, g);
+      const body = el('circle', { r: pegR(), class: 'peg-body' }, g);
       pegs.push({ g, shadow, halo, body, u: units[shown[i]] });
       place(i, units[shown[i]], 0);
     });
@@ -1010,7 +1036,7 @@ const board = (() => {
     pg.shadow.style.opacity = 0.9 - lift * 0.5;
     const ry = pt.y - lift * 2.5;
     [pg.halo, pg.body].forEach(c => { c.setAttribute('cx', pt.x); c.setAttribute('cy', ry); });
-    pg.body.setAttribute('r', 6 + lift * 1.2);
+    pg.body.setAttribute('r', pegR() + lift * 1.2);
   }
 
   function animateTo(i, score) {
@@ -1055,13 +1081,20 @@ const board = (() => {
     pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a));
   }
 
-  // The board serves both tabs, so the caller passes the scores to show.
+  // The board serves both tabs, so the caller passes the scores to show:
+  // two, or three for a three-player score, which redraws it with three lanes.
   function show(scores, a) {
+    if (scores.length !== lanes) {
+      lanes = scores.length === 3 ? 3 : 2;
+      active = a;
+      rebuild();
+    }
     scores.forEach((sc, i) => animateTo(i, sc));
     setActive(a);
   }
 
   function init(scores, a) {
+    lanes = scores.length === 3 ? 3 : 2;
     scores.forEach((sc, i) => { shown[i] = Math.max(0, Math.min(WIN_SCORE, sc)); });
     active = a;
     build();
@@ -1074,7 +1107,7 @@ const board = (() => {
   });
 
   function rebuild() {
-    [0, 1].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
+    [0, 1, 2].forEach(i => { if (anims[i]) { cancelAnimationFrame(anims[i]); anims[i] = null; } });
     build();
   }
 
@@ -1087,7 +1120,14 @@ function openWinModal() {
   if (!state.winner) return;
   const loserScore = state.winner.loserScore;
   let emoji = '🏆', sub = 'Reached 121 first.';
-  if (loserScore < DBL_SKUNK) { emoji = '💀'; sub = `Double skunk — opponent stuck at ${loserScore}.`; }
+  if (state.players.length === 3) {
+    // Name whoever is behind a skunk line, each with their score.
+    const behind = state.players.map((p, i) => ({ i, score: p.score })).filter(o => o.i !== state.winner.index && o.score < SKUNK);
+    if (behind.length) {
+      emoji = loserScore < DBL_SKUNK ? '💀' : '🦨';
+      sub = behind.map(o => `Player ${o.i + 1} ${o.score < DBL_SKUNK ? 'double skunked' : 'skunked'} at ${o.score}.`).join(' ');
+    }
+  } else if (loserScore < DBL_SKUNK) { emoji = '💀'; sub = `Double skunk — opponent stuck at ${loserScore}.`; }
   else if (loserScore < SKUNK) { emoji = '🦨'; sub = `Skunk — opponent stuck at ${loserScore}.`; }
   document.getElementById('win-emoji').textContent = emoji;
   document.getElementById('win-title').textContent = `Player ${state.winner.index + 1} wins!`;
@@ -1102,7 +1142,17 @@ function newGame() {
   if (state.players.some(p => p.score > 0)) {
     if (!confirm('Start a new game? Current scores will be reset.')) return;
   }
-  state = structuredClone(DEFAULTS);
+  state = freshState(state.players.length === 3);
+  pending = 0;
+  closeWinModal();
+  render();
+}
+
+// Switching between two and three players starts a new game.
+function setPlayers(n) {
+  if (n === state.players.length) return;
+  if (state.players.some(p => p.score > 0) && !confirm(`Switch to ${n === 3 ? 'three' : 'two'} players? Current scores will be reset.`)) return;
+  state = freshState(n === 3);
   pending = 0;
   closeWinModal();
   render();

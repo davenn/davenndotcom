@@ -58,9 +58,23 @@ This matters because the common cribbage error is not "wrong number" but
 tab mid-game does not lose it. `newGame` clears it, and a win triggers
 `openWinModal` at 121.
 
-Players are just 1 and 2, shown in each card's top-left corner in their peg
+Players are just numbers, shown in each card's top-left corner in their peg
 colour; there are no names to set. Tapping a card makes that player active,
 which its border and its peg's halo show.
+
+### Two or three players
+
+The **2P / 3P** switch in the footer sets how many play; switching starts a
+new game (`setPlayers`, with a confirm if anyone has scored), and New game
+keeps the count (`freshState`). Only two or three, never more: the saved state
+is thrown away if it holds any other number. The third player is gold
+(`--p2`).
+
+Three cards share the one row, so the tab is no taller than with two; the
+numbers are smaller in portrait (about 20 to 30px at three digits) and keep
+their size in landscape, where the cards stack. A win names each other player
+behind a skunk line (`openWinModal`), since with three both can be skunked.
+Three players is the scorekeeper only: the computer and online games are two.
 
 ## Peg board
 
@@ -75,6 +89,12 @@ move of up to 30 holes hops one hole at a time, while anything longer (an undo
 or a new game) slides there. With reduced motion turned on, pegs jump straight
 to their hole. The active player's peg gets a halo. The board rebuilds on
 resize, and `.container` has extra padding so content clears the band.
+
+A three-player score gives the board three lanes in the same band
+(`LANES`: offsets -7, 0, 7 instead of ±5.5) and pegs of radius 5 instead of 6,
+so the band is no wider. `show` redraws the board whenever the number of
+scores it is given changes, as it does moving between a three-player Score tab
+and a game. The TV page (`cribbage-cast.html`) does the same.
 
 ## Play tab
 

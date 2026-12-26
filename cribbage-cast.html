@@ -18,7 +18,7 @@
   --page: #0f0f0f; --surface: rgba(255,255,255,0.04); --surface-2: rgba(255,255,255,0.07);
   --border: rgba(255,255,255,0.09);
   --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.55); --text-muted: rgba(255,255,255,0.3);
-  --p0: #e2483d; --p1: #3b82f6;
+  --p0: #e2483d; --p1: #3b82f6; --p2: #e0a526;
   --board: rgba(255,255,255,0.035); --board-edge: rgba(255,255,255,0.08); --hole: rgba(255,255,255,0.22);
   --font-disp: 'Syne', sans-serif; --font-mono: 'DM Mono', monospace;
   --u: min(1vw, 1.78vh);
@@ -33,10 +33,12 @@ html, body { height: 100%; overflow: hidden; background: var(--page); color: var
 .board-mark { stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; }
 .peg--0 { fill: var(--p0); }
 .peg--1 { fill: var(--p1); }
+.peg--2 { fill: var(--p2); }
 .peg-body { stroke: var(--page); stroke-width: 1.5; }
 .peg-halo { fill: none; stroke-width: 2; opacity: 0; transition: opacity 0.2s; }
 .peg--0 .peg-halo { stroke: var(--p0); }
 .peg--1 .peg-halo { stroke: var(--p1); }
+.peg--2 .peg-halo { stroke: var(--p2); }
 .peg.active .peg-halo { opacity: 0.45; }
 .peg-shadow { fill: rgba(0,0,0,0.35); }
 
@@ -108,7 +110,13 @@ main.big .strip { width: min(100%, calc(var(--u) * 96)); gap: calc(var(--u) * 4)
 main.big .chip { padding: calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 2.4); }
 main.big .who { font-size: calc(var(--u) * 2.8); }
 main.big .who .dot { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); }
-main.big .chip b { font-size: calc(var(--u) * 17); }
+/* The number is sized to its card (Syne is about 1em a digit), a step down
+   once any score has three digits, and "to go" moves under it. */
+main.big .chip { container-type: inline-size; }
+main.big .chip .row { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.6); }
+main.big .chip b { font-size: min(calc(var(--u) * 17), 44cqi); }
+main.big .strip[data-digits="3"] .chip b { font-size: min(calc(var(--u) * 17), 29cqi); }
+main.big .strip.three { width: min(100%, calc(var(--u) * 110)); gap: calc(var(--u) * 3); }
 main.big .togo { font-size: calc(var(--u) * 2.4); }
 main.big .msg { font-size: calc(var(--u) * 3); color: var(--text-primary); }
 @media (prefers-reduced-motion: reduce) { .new { animation: none; } .peg-halo { transition: none; } }
@@ -137,13 +145,15 @@ const back = () => '<span class="card back"></span>';
 // 1/360 of the screen's short side, so it reads from across the room.
 const board = (() => {
   const svg = document.getElementById('board'), NS = 'http://www.w3.org/2000/svg';
-  const BAND = [4, 29], CORNER = 28, LANE_OFFSET = 5.5, GROUP_GAP = 0.7;
+  const BAND = [4, 29], CORNER = 28, GROUP_GAP = 0.7;
+  const LANES = { 2: [-5.5, 5.5], 3: [-7, 0, 7] };   // three for a three-player score
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const units = [0];
   for (let h = 1; h <= WIN; h++) units.push(units[h - 1] + 1 + (h === 1 || (h - 1) % 5 === 0 ? GROUP_GAP : 0));
   const TOTAL = units[WIN] + 3;
-  let centre = null, w = 0, h = 0, active = -1;
-  const pegs = [], shown = [0, 0], anims = [null, null];
+  let centre = null, w = 0, h = 0, active = -1, lanes = 2;
+  const pegs = [], shown = [0, 0, 0], anims = [null, null, null];
+  const pegR = () => lanes === 3 ? 5 : 6;
   const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; };
   function loopPath(inset) {
     const r = Math.max(2, CORNER - (inset - BAND[0])), L = inset, T = inset, R = w - inset, B = h - inset, cx = w / 2;
@@ -153,7 +163,7 @@ const board = (() => {
   function pointAt(lane, u) {
     const len = centre.getTotalLength(), l = ((u / TOTAL) * len) % len;
     const a = centre.getPointAtLength((l - 0.5 + len) % len), b = centre.getPointAtLength((l + 0.5) % len), p = centre.getPointAtLength(l);
-    const tx = b.x - a.x, ty = b.y - a.y, d = Math.hypot(tx, ty) || 1, off = (lane === 0 ? -1 : 1) * LANE_OFFSET;
+    const tx = b.x - a.x, ty = b.y - a.y, d = Math.hypot(tx, ty) || 1, off = LANES[lanes][lane];
     return { x: p.x - ty / d * off, y: p.y + tx / d * off };
   }
   function build() {
@@ -167,20 +177,20 @@ const board = (() => {
     el('path', { d: loopPath(BAND[0]), class: 'board-edge' });
     el('path', { d: loopPath(BAND[1]), class: 'board-edge' });
     centre = el('path', { d: loopPath(mid), fill: 'none', stroke: 'none' });
-    [0, 1].forEach(lane => {
+    LANES[lanes].forEach((_, lane) => {
       for (let i = 0; i <= WIN; i++) {
         const pt = pointAt(lane, units[i]);
         el('circle', i === 0 || i === WIN ? { cx: pt.x, cy: pt.y, r: 3.6, class: 'board-hole--end' } : { cx: pt.x, cy: pt.y, r: 1.9, class: 'board-hole' });
       }
     });
     [DBL_SKUNK - 1, SKUNK - 1].forEach(hole => {
-      const u = (units[hole] + units[hole + 1]) / 2, a = pointAt(0, u), b = pointAt(1, u);
+      const u = (units[hole] + units[hole + 1]) / 2, a = pointAt(0, u), b = pointAt(lanes - 1, u);
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
       el('line', { x1: a.x - dx / d * 5, y1: a.y - dy / d * 5, x2: b.x + dx / d * 5, y2: b.y + dy / d * 5, class: 'board-mark' });
     });
-    [0, 1].forEach(i => {
+    LANES[lanes].forEach((_, i) => {
       const g = el('g', { class: `peg peg--${i}` });
-      const shadow = el('circle', { r: 6, class: 'peg-shadow' }, g), halo = el('circle', { r: 9.5, class: 'peg-halo' }, g), body = el('circle', { r: 6, class: 'peg-body' }, g);
+      const shadow = el('circle', { r: pegR(), class: 'peg-shadow' }, g), halo = el('circle', { r: pegR() + 3.5, class: 'peg-halo' }, g), body = el('circle', { r: pegR(), class: 'peg-body' }, g);
       pegs.push({ g, shadow, halo, body, u: units[shown[i]] });
       place(i, units[shown[i]], 0);
     });
@@ -192,7 +202,7 @@ const board = (() => {
     const pt = pointAt(i, u), off = 1 + lift * 3;
     pg.shadow.setAttribute('cx', pt.x + off * 0.6); pg.shadow.setAttribute('cy', pt.y + off); pg.shadow.style.opacity = 0.9 - lift * 0.5;
     [pg.halo, pg.body].forEach(c => { c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y - lift * 2.5); });
-    pg.body.setAttribute('r', 6 + lift * 1.2);
+    pg.body.setAttribute('r', pegR() + lift * 1.2);
   }
   function animateTo(i, score) {
     score = Math.max(0, Math.min(WIN, score | 0));
@@ -216,10 +226,14 @@ const board = (() => {
     anims[i] = requestAnimationFrame(tick);
   }
   function setActive(a) { active = a; pegs.forEach((pg, i) => pg.g.classList.toggle('active', i === a)); }
+  const rebuild = () => { anims.forEach((a, i) => { if (a) { cancelAnimationFrame(a); anims[i] = null; } }); build(); };
   let rt;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { anims.forEach((a, i) => { if (a) { cancelAnimationFrame(a); anims[i] = null; } }); build(); }, 80); });
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(rebuild, 80); });
   build();
-  return { show(scores, a) { scores.forEach((s, i) => animateTo(i, s)); setActive(a); } };
+  return { show(scores, a) {
+    if (scores.length !== lanes) { lanes = scores.length === 3 ? 3 : 2; active = a; rebuild(); }
+    scores.forEach((s, i) => animateTo(i, s)); setActive(a);
+  } };
 })();
 
 // ── DRAWING ──
@@ -228,13 +242,16 @@ let lastPile = [];
 
 function show(v) {
   if (!v || typeof v !== 'object' || !Array.isArray(v.scores)) return;
-  const scores = [0, 1].map(i => Math.max(0, Math.min(999, Number(v.scores[i]) | 0)));
-  const names = [0, 1].map(i => String((v.names || [])[i] || (i ? 'Player 2' : 'Player 1')).slice(0, 40));
-  const turn = v.turn === 0 || v.turn === 1 ? v.turn : -1;
+  const seats = v.scores.length === 3 ? [0, 1, 2] : [0, 1];   // two players, or three on the scorekeeper
+  const scores = seats.map(i => Math.max(0, Math.min(999, Number(v.scores[i]) | 0)));
+  const names = seats.map(i => String((v.names || [])[i] || `Player ${i + 1}`).slice(0, 40));
+  const turn = seats.includes(v.turn) ? v.turn : -1;
   board.show(scores, turn);
   document.getElementById('app').classList.toggle('big', v.kind === 'score');
+  document.getElementById('strip').classList.toggle('three', seats.length === 3);
+  document.getElementById('strip').dataset.digits = Math.max(...scores.map(n => String(n).length));
 
-  setHTML(document.getElementById('strip'), [0, 1].map(i => `
+  setHTML(document.getElementById('strip'), seats.map(i => `
     <div class="chip${turn === i ? ' turn' : ''}" style="--c:var(--p${i})">
       <span class="who"><span class="dot"></span><span class="nm">${esc(names[i])}</span></span>
       <span class="row"><b>${scores[i]}</b><span class="togo">${scores[i] >= WIN ? 'Winner' : (WIN - scores[i]) + ' to go'}</span></span>
