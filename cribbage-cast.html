@@ -60,6 +60,11 @@ main {
 .chip .row { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--u) * 2); }
 .chip b { font-family: var(--font-disp); font-weight: 800; font-size: calc(var(--u) * 8); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .togo { font-size: calc(var(--u) * 1.6); color: var(--text-muted); white-space: nowrap; }
+/* Three chips in a game: the number sized to its chip, "to go" under it. */
+main:not(.big) .strip.three .chip { container-type: inline-size; }
+main:not(.big) .strip.three .chip .row { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.4); }
+main:not(.big) .strip.three .chip b { font-size: min(calc(var(--u) * 8), 44cqi); }
+main:not(.big) .strip.three[data-digits="3"] .chip b { font-size: min(calc(var(--u) * 8), 29cqi); }
 
 .mid { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; --tw: calc(var(--u) * 8.5); }
 .table { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 4); }
