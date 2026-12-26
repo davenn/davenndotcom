@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v140';
+const CACHE = 'davenn-v141';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -25,6 +25,7 @@ const SHELL = [
   '/finance.html',
   '/gifts.html',
   '/secretsanta.html',
+  '/training.html',
   '/merrychristmaserik.html',
   '/notify.html',
   // Real file paths only. addAll() rejects as a whole if any single entry

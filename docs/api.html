@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">125 endpoints · 63 tables</p>
+    <p class="counts">129 endpoints · 66 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -2177,6 +2177,69 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Training Coach</h2>
+        <div class="op get" id="get-tc_home" data-search="tc_home get training coach everything the page shows, as { docs: { id: document } }.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=tc_home</span>
+                <span class="op-sum">Everything the page shows, as { docs: { id: document } }.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Everything the page shows, as { docs: { id: document } }.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_login" data-search="tc_login post training coach signs a device in for a year. wrong pins are limited to 10 an hour from one">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_login</span>
+                <span class="op-sum">Signs a device in for a year. Wrong PINs are limited to 10 an hour from one</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs a device in for a year. Wrong PINs are limited to 10 an hour from one address and 60 an hour from everywhere together, so a guesser with many addresses still needs about a year for the million PINs. Devices already signed in are not affected by the limit.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { pin }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_logout" data-search="tc_logout post training coach signs this device out.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_logout</span>
+                <span class="op-sum">Signs this device out.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Signs this device out.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-tc_save" data-search="tc_save post training coach saves one document, or deletes it when data is null. the sync-* and note">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=tc_save</span>
+                <span class="op-sum">Saves one document, or deletes it when data is null. The sync-* and note</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Saves one document, or deletes it when data is null. The sync-* and note documents belong to the daily update and cannot be written here.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-TC-Token  body: { id, data }</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Update Notifications</h2>
         <div class="op get" id="get-resetTestPhone" data-search="resettestphone get update notifications removes the operator's own test phone from the list so sign-up can be tested">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2712,6 +2775,26 @@ created_at DATETIME      DEFAULT CURRENT_TIMESTAMP</code></pre>
 ip         VARCHAR(45) NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip_time (ip, created_at)</code></pre>
+        <p class="group">Training Coach</p>
+        <h3>tc_docs</h3>
+        <pre><code>id         VARCHAR(40) NOT NULL PRIMARY KEY
+body       LONGTEXT    NOT NULL
+updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) CHARACTER SET utf8mb4&quot;);
+// The Training Coach PIN (a password hash) and the daily update's key (a
+// SHA-256). One row, made by tc_setup.
+$pdo-&gt;exec(&quot;CREATE TABLE IF NOT EXISTS tc_auth (
+id        TINYINT      NOT NULL PRIMARY KEY
+pin_hash  VARCHAR(255) NOT NULL
+sync_hash CHAR(64)     NOT NULL</code></pre>
+        <h3>tc_sessions</h3>
+        <pre><code>token_hash CHAR(64) NOT NULL PRIMARY KEY
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP</code></pre>
+        <h3>tc_tries</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_time (created_at)</code></pre>
         <p class="group">Update Notifications</p>
         <h3>subscribers</h3>
         <pre><code>id            INT AUTO_INCREMENT PRIMARY KEY
@@ -2790,7 +2873,7 @@ KEY idx_contact (contact_value, created_at)</code></pre>
     </section>
 
     <section class="todo">
-        <p class="note">20 operator endpoints are not listed here.</p>
+        <p class="note">23 operator endpoints are not listed here.</p>
     </section>
 
     <footer>

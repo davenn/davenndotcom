@@ -1,0 +1,29 @@
+{
+  "name": "Training Coach",
+  "short_name": "Training",
+  "description": "A private training log and weekly coach",
+  "id": "/training.html",
+  "scope": "/training.html",
+  "start_url": "/training.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#c23a2b",
+  "background_color": "#c23a2b",
+  "icons": [
+    {
+      "src": "/icons/training.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/training-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/training-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
