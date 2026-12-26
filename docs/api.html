@@ -2177,8 +2177,8 @@
         </div>
     </section>
     <section class="grp">
-        <h2 class="tag">Training Coach</h2>
-        <div class="op get" id="get-tc_home" data-search="tc_home get training coach everything the page shows, as { docs: { id: document } }.">
+        <h2 class="tag">Build Buddy</h2>
+        <div class="op get" id="get-tc_home" data-search="tc_home get build buddy everything the page shows, as { docs: { id: document } }.">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">GET</span>
                 <span class="op-path">?action=tc_home</span>
@@ -2188,12 +2188,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Everything the page shows, as { docs: { id: document } }.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">header: X-TC-Token</p>
             </div>
         </div>
-        <div class="op post" id="post-tc_login" data-search="tc_login post training coach signs a device in for a year. wrong pins are limited to 10 an hour from one">
+        <div class="op post" id="post-tc_login" data-search="tc_login post build buddy signs a device in for a year. wrong pins are limited to 10 an hour from one">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=tc_login</span>
@@ -2208,7 +2208,7 @@
                 <p class="op-desc">body: { pin }</p>
             </div>
         </div>
-        <div class="op post" id="post-tc_logout" data-search="tc_logout post training coach signs this device out.">
+        <div class="op post" id="post-tc_logout" data-search="tc_logout post build buddy signs this device out.">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=tc_logout</span>
@@ -2218,12 +2218,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Signs this device out.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">header: X-TC-Token</p>
             </div>
         </div>
-        <div class="op post" id="post-tc_save" data-search="tc_save post training coach saves one document, or deletes it when data is null. the sync-* and note">
+        <div class="op post" id="post-tc_save" data-search="tc_save post build buddy saves one document, or deletes it when data is null. the sync-* and note">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=tc_save</span>
@@ -2233,7 +2233,7 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Saves one document, or deletes it when data is null. The sync-* and note documents belong to the daily update and cannot be written here.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Training Coach sign-in — <code class="inline">X-TC-Token</code></p>
+                <p class="op-desc">Build Buddy sign-in — <code class="inline">X-TC-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">header: X-TC-Token  body: { id, data }</p>
             </div>
@@ -2775,13 +2775,13 @@ created_at DATETIME      DEFAULT CURRENT_TIMESTAMP</code></pre>
 ip         VARCHAR(45) NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip_time (ip, created_at)</code></pre>
-        <p class="group">Training Coach</p>
+        <p class="group">Build Buddy</p>
         <h3>tc_docs</h3>
         <pre><code>id         VARCHAR(40) NOT NULL PRIMARY KEY
 body       LONGTEXT    NOT NULL
 updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) CHARACTER SET utf8mb4&quot;);
-// The Training Coach PIN (a password hash) and the daily update's key (a
+// The Build Buddy PIN (a password hash) and the daily update's key (a
 // SHA-256). One row, made by tc_setup.
 $pdo-&gt;exec(&quot;CREATE TABLE IF NOT EXISTS tc_auth (
 id        TINYINT      NOT NULL PRIMARY KEY

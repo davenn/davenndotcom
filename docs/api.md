@@ -151,13 +151,13 @@ GET|POST|DELETE  /api.php?action=<action>
 | [`ss_send`](#post-actionss_send) | POST | Secret Santa | Secret Santa sign-in — `X-SS-Token` |
 | [`ss_signup`](#post-actionss_signup) | POST | Secret Santa | None |
 | [`ss_undraw`](#post-actionss_undraw) | POST | Secret Santa | Admin — Secret Santa organizer, `X-SS-Token` |
-| [`tc_home`](#get-actiontc_home) | GET | Training Coach | Training Coach sign-in — `X-TC-Token` |
-| [`tc_login`](#post-actiontc_login) | POST | Training Coach | None |
-| [`tc_logout`](#post-actiontc_logout) | POST | Training Coach | Training Coach sign-in — `X-TC-Token` |
-| [`tc_save`](#post-actiontc_save) | POST | Training Coach | Training Coach sign-in — `X-TC-Token` |
-| [`tc_setup`](#post-actiontc_setup) | POST | Training Coach | Admin — `X-Admin-Secret` |
-| [`tc_sync`](#get-actiontc_sync) | GET | Training Coach | Admin — Training Coach daily update, `X-TC-Sync-Token` |
-| [`tc_sync`](#post-actiontc_sync) | POST | Training Coach | Admin — Training Coach daily update, `X-TC-Sync-Token` |
+| [`tc_home`](#get-actiontc_home) | GET | Build Buddy | Build Buddy sign-in — `X-TC-Token` |
+| [`tc_login`](#post-actiontc_login) | POST | Build Buddy | None |
+| [`tc_logout`](#post-actiontc_logout) | POST | Build Buddy | Build Buddy sign-in — `X-TC-Token` |
+| [`tc_save`](#post-actiontc_save) | POST | Build Buddy | Build Buddy sign-in — `X-TC-Token` |
+| [`tc_setup`](#post-actiontc_setup) | POST | Build Buddy | Admin — `X-Admin-Secret` |
+| [`tc_sync`](#get-actiontc_sync) | GET | Build Buddy | Admin — Build Buddy daily update, `X-TC-Sync-Token` |
+| [`tc_sync`](#post-actiontc_sync) | POST | Build Buddy | Admin — Build Buddy daily update, `X-TC-Sync-Token` |
 | [`delete_subscriber`](#post-actiondelete_subscriber) | POST | Update Notifications | Admin — `X-Admin-Secret` |
 | [`notify_subscribers`](#post-actionnotify_subscribers) | POST | Update Notifications | Admin — `X-Admin-Secret` |
 | [`resetTestPhone`](#get-actionresettestphone) | GET | Update Notifications | None |
@@ -1464,13 +1464,13 @@ person and every chat message, and reopens sign up. Interests are kept.
 - **Takes:** header: X-SS-Token (the organizer's)
 - **Source:** [`api.php:8174`](../api.php#L8174)
 
-## Training Coach
+## Build Buddy
 
 ### GET `?action=tc_home`
 
 Everything the page shows, as { docs: { id: document } }.
 
-- **Auth:** Training Coach sign-in — `X-TC-Token`
+- **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
 - **Source:** [`api.php:8533`](../api.php#L8533)
 
@@ -1489,7 +1489,7 @@ signed in are not affected by the limit.
 
 Signs this device out.
 
-- **Auth:** Training Coach sign-in — `X-TC-Token`
+- **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
 - **Source:** [`api.php:8524`](../api.php#L8524)
 
@@ -1498,7 +1498,7 @@ Signs this device out.
 Saves one document, or deletes it when data is null. The sync-* and note
 documents belong to the daily update and cannot be written here.
 
-- **Auth:** Training Coach sign-in — `X-TC-Token`
+- **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token  body: { id, data }
 - **Source:** [`api.php:8543`](../api.php#L8543)
 
@@ -1519,7 +1519,7 @@ types it bans, when the last update ran, messages and check-ins waiting for
 a reply, the last 60 days of activities, recent lifts, and every document
 the person wrote.
 
-- **Auth:** Admin — Training Coach daily update, `X-TC-Sync-Token`
+- **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
 - **Source:** [`api.php:8562`](../api.php#L8562)
 
@@ -1534,7 +1534,7 @@ the gate bans), miles is { Monday: miles } for weeks before the activities
 start, and import adds documents that do not exist yet, never replacing one.
 All of it is saved, or none.
 
-- **Auth:** Admin — Training Coach daily update, `X-TC-Sync-Token`
+- **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
 - **Source:** [`api.php:8594`](../api.php#L8594)
 
@@ -2360,7 +2360,7 @@ created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip_time (ip, created_at)
 ```
 
-### Training Coach
+### Build Buddy
 
 #### `tc_docs`
 
@@ -2369,7 +2369,7 @@ id         VARCHAR(40) NOT NULL PRIMARY KEY
 body       LONGTEXT    NOT NULL
 updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) CHARACTER SET utf8mb4");
-// The Training Coach PIN (a password hash) and the daily update's key (a
+// The Build Buddy PIN (a password hash) and the daily update's key (a
 // SHA-256). One row, made by tc_setup.
 $pdo->exec("CREATE TABLE IF NOT EXISTS tc_auth (
 id        TINYINT      NOT NULL PRIMARY KEY

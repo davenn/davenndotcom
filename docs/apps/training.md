@@ -1,4 +1,4 @@
-# Training Coach
+# Build Buddy
 
 `training.html` · tables `tc_docs` `tc_auth` `tc_sessions` `tc_tries` · endpoints `tc_*`
 

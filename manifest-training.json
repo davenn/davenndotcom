@@ -1,6 +1,6 @@
 {
-  "name": "Training Coach",
-  "short_name": "Training",
+  "name": "Build Buddy",
+  "short_name": "Build Buddy",
   "description": "A private training log and weekly coach",
   "id": "/training.html",
   "scope": "/training.html",

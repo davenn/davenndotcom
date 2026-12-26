@@ -661,7 +661,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ss_tries (
     KEY idx_ip_time (ip, created_at)
 )");
 
-// Training Coach: everything in it is one JSON document per row, named by what
+// Build Buddy: everything in it is one JSON document per row, named by what
 // it is (profile, goal-<ms>, checkin-<ms>, plan-<Monday>, msg-<ms> and so on),
 // plus the sync-* rows the daily update writes. One person's data, so no owner
 // column.
@@ -671,7 +671,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS tc_docs (
     updated_at DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) CHARACTER SET utf8mb4");
 
-// The Training Coach PIN (a password hash) and the daily update's key (a
+// The Build Buddy PIN (a password hash) and the daily update's key (a
 // SHA-256). One row, made by tc_setup.
 $pdo->exec("CREATE TABLE IF NOT EXISTS tc_auth (
     id        TINYINT      NOT NULL PRIMARY KEY,
@@ -685,7 +685,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS tc_sessions (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
-// Wrong Training Coach PINs, for tcLogin limits. Pruned after a day.
+// Wrong Build Buddy PINs, for tcLogin limits. Pruned after a day.
 $pdo->exec("CREATE TABLE IF NOT EXISTS tc_tries (
     id         INT AUTO_INCREMENT PRIMARY KEY,
     ip         VARCHAR(45) NOT NULL,
