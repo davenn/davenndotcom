@@ -69,9 +69,10 @@ eq('peg run of four', peg('2S 4H 3D AC'), 4);
 eq('peg nothing', peg('KS 2H'), 0);
 
 // ── Pegging turns ──
+// h1 may be an array of hands, for three players: playOut([h0, h1, h2], null, pone, pick).
 function playOut(h0, h1, pone, pick) {
-  const P = E.pegStart([h0, h1], pone);
-  const pts = [0, 0];
+  const P = E.pegStart(h1 == null ? h0 : [h0, h1], pone);
+  const pts = P.left.map(() => 0);
   const log = [];
   for (let guard = 0; guard < 100; guard++) {
     const need = E.pegNeeds(P);
@@ -121,6 +122,47 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
     if (r.P.played.length !== 8) ok = false;
   }
   eq('2000 random play-outs finish cleanly', ok, true);
+}
+
+// ── Pegging turns with three players ──
+{
+  // K 9 8 makes 27. You cannot add a queen and the 5 does not fit, so both
+  // say go and the 8's owner plays the ace (28) and takes the go. The next
+  // count starts with the player after them: Q, then 5 for fifteen and last card.
+  const r = playOut([cards('KS QH'), cards('9S 5H'), cards('8D AC')], null, 0, firstPlayable);
+  eq('three: go point to the last player', r.log, ['Go', 'Last card']);
+  eq('three: points', r.pts, [0, 3, 1]);
+  eq('three: every card is played', r.P.played.length, 6);
+}
+{
+  let ok = true;
+  for (let g = 0; g < 2000 && ok; g++) {
+    const d = E.newDeck();
+    const r = playOut([d.slice(0, 4), d.slice(4, 8), d.slice(8, 12)], null, g % 3, (P, p) => {
+      const opts = P.left[p].filter(c => E.valOf(c) + P.count <= 31);
+      return opts[Math.floor(Math.random() * opts.length)];
+    });
+    if (r.P.played.length !== 12) ok = false;
+  }
+  eq('three: 2000 random play-outs finish cleanly', ok, true);
+}
+{
+  const best = E.cpuDiscard(cards('5S 5H JD KC 9H'), false);
+  eq('three: discards one of five', [best.toss.length, best.keep.length], [1, 4]);
+  eq('three: keeps both fives', best.keep.filter(c => E.rankOf(c) === 5).length, 2);
+  // Two computers peg against random play without breaking the rules.
+  let ok = true;
+  for (let g = 0; g < 300 && ok; g++) {
+    const d = E.newDeck(), starter = d[15];
+    const hs = [d.slice(0, 4), E.cpuDiscard(d.slice(4, 9), g % 3 === 1).keep, E.cpuDiscard(d.slice(9, 14), g % 3 === 2).keep];
+    const r = playOut(hs, null, g % 3, (P, p) => {
+      if (p) return E.cpuPeg(P, [starter], p);
+      const opts = P.left[p].filter(c => E.valOf(c) + P.count <= 31);
+      return opts[Math.floor(Math.random() * opts.length)];
+    });
+    if (r.P.played.length !== 12) ok = false;
+  }
+  eq('three: computers peg 300 hands cleanly', ok, true);
 }
 
 // ── The computer ──

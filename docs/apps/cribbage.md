@@ -5,8 +5,8 @@ with a `title` and `aria-label`, since there is no text):
 
 - **Score** (tally marks): a scoreboard for a real game. Two players, buttons
   for the common point values, and an undo that actually works.
-- **Computer** (a screen): a game to 121 against the computer, dealt, pegged
-  and counted for you.
+- **Computer** (a screen): a game to 121 against the computer or against
+  two of them, dealt, pegged and counted for you.
 - **Multiplayer** (two people): an online game against a friend (see
   [Online](#online)).
 
@@ -74,7 +74,8 @@ Three cards share the one row, so the tab is no taller than with two; the
 numbers are smaller in portrait (about 20 to 30px at three digits) and keep
 their size in landscape, where the cards stack. A win names each other player
 behind a skunk line (`openWinModal`), since with three both can be skunked.
-Three players is the scorekeeper only: the computer and online games are two.
+The computer game has its own 2P / 3P switch (see [Two computers](#two-computers));
+online games are two.
 
 ## Peg board
 
@@ -113,25 +114,32 @@ A card is a number 0–51 (rank `c % 13 + 1`, suit `floor(c / 13)`).
   counts) and nobs. It returns labelled items for the count panel.
 - `pegScore(seq)` scores the card just played: 15, 31, pairs and runs, even
   played out of order.
-- Pegging turns are a small state machine. `pegNeeds` says what must happen
-  next (play, say go, pass silently, score the go and reset the count, or end),
-  and `pegPlay`, `pegGo`, `pegResetAward` / `pegClear` and `pegEndAward` do it.
-  After a go or 31, the player who did not play last starts the next count.
+- Pegging turns are a small state machine, for two players or three.
+  `pegNeeds` says what must happen next (play, say go, pass silently, score
+  the go and reset the count, or end), and `pegPlay`, `pegGo`,
+  `pegResetAward` / `pegClear` and `pegEndAward` do it. Turns pass to
+  `(p + 1) % players`. With three, whoever cannot play says go and the others
+  play on while any of them can; the count resets only when nobody can, the go
+  point goes to whoever played last, and the player after them starts the
+  next count. With two this is exactly the old rule, which matters because
+  api.php's two-player copy must agree with it (the test checks).
 
 `node tools/test-cribbage.mjs` reads that block out of `cribbage.html` and
 tests it: known hands (including the 29 hand), pegging points, go and 31
-handling, 2,000 random play-outs, and the computer beating random play. Run
-it after touching the engine.
+handling, 2,000 random play-outs for two players and for three, the computer
+beating random play, and two computers pegging cleanly. Run it after touching
+the engine.
 
 ### The computer
 
-- **Discarding** (`cpuDiscard`): tries all 15 ways to keep four of its six,
-  averages each over all 46 possible starters, and adds or subtracts a rough
-  value of the two cards it would put in the crib (`cribGuess`), depending on
-  whose crib it is.
-- **Pegging** (`cpuPeg`): takes the points available now, minus the average
-  the reply could score, over the cards it has not seen, weighted by how many
-  you still hold. So it avoids leading a five or leaving the count at 21. Ties
+- **Discarding** (`cpuDiscard`): tries all 15 ways to keep four of its six
+  (or, with three players, all 5 ways to keep four of five), averages each
+  over every possible starter, and adds or subtracts a rough value of what it
+  would put in the crib (`cribGuess`, or `cribGuess1` for one card),
+  depending on whose crib it is.
+- **Pegging** (`cpuPeg(P, known, me)`): takes the points available now, minus
+  the average the reply could score, over the cards it has not seen, weighted
+  by how many the next player still holds. So it avoids leading a five or leaving the count at 21. Ties
   go to the higher card, keeping low ones for a go.
 
 ### Running a hand
@@ -145,7 +153,26 @@ moves, until it needs a tap from you or the cards run out. It works only from
 the saved state, so a game reopened mid-hand carries on. `countStep` counts
 the pone's hand, then the dealer's, then the crib, scoring each as it is shown
 so a win can come mid-count, as it should. Wins and losses are kept in
-`localStorage['cribbage_record']`.
+`localStorage['cribbage_record']`, and against two computers apart from those,
+in `cribbage_record3`.
+
+### Two computers
+
+`play.n` is 2 or 3; the **2P / 3P** switch on the right of the footer
+(`setCpuPlayers`) starts a fresh game of that size, with a confirm mid-game,
+and New game keeps it. Saved games from before have no `n` and load as two.
+
+With three, the computers are Left (seat 1, blue) and Right (seat 2, gold),
+and play passes to the left: 0, 1, 2. Each player is dealt five, one card
+from the deck starts the crib, and each player puts in one. The player left
+of the dealer leads, the deal passes to the left, and `countStep` counts the
+hands from the dealer's left round to the dealer, then the crib (`count.crib`
+says which). `play.orig` keeps each hand as dealt, which a computer remembers
+when it pegs. A win names both other scores and everyone behind a skunk line.
+
+The two computers' hands share the one row above the table (`M.opps`, drawn
+as two fanned groups, each with its player's dot), so the screen is no taller
+than with one; the score strip holds three chips (`.strip.three`).
 
 ### Drawing
 
