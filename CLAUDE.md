@@ -36,7 +36,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
 | `merrychristmaserik.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. On the home grid but `noindex`; no sign-in. `skipatrol.html`, its first address, redirects to it |
 | `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
-| `training.html` | Build Buddy, the owner's training log. On the home grid but `noindex`; 6-digit PIN. It holds health notes, so nothing personal goes in this public repo |
+| `buildbuddy.html` | Build Buddy, the owner's training log. On the home grid but `noindex`; 6-digit PIN. It holds health notes, so nothing personal goes in this public repo. `training.html`, its first address, redirects to it |
 | `api.php` | The entire backend. Every app, every endpoint |
 | `manifest-<app>.json` | PWA manifest, one per installable app |
 | `sw.js` | Single service worker shared by all apps |
@@ -78,7 +78,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
 | Secret Santa | `secretsanta.html` | `ss_people` `ss_state` `ss_msgs` `ss_push` `ss_tries` | `X-SS-Token`, from name + 4-digit PIN; the organizer's account is made from `SS_ADMIN_PIN` |
-| Build Buddy | `training.html` | `tc_docs` `tc_auth` `tc_sessions` `tc_tries` | `X-TC-Token`, from a 6-digit PIN set on the page with the admin secret; `X-TC-Sync-Token` for the daily Claude update |
+| Build Buddy | `buildbuddy.html` | `tc_docs` `tc_auth` `tc_sessions` `tc_tries` | `X-TC-Token`, from a 6-digit PIN set on the page with the admin secret; `X-TC-Sync-Token` for the daily Claude update |
 | Legal | `privacy.html`, `terms.html` | — | static |
 | Finance | `finance.html` | `fn_vault` | `X-Admin-Secret` (the Stats secret; the vault is also encrypted in the browser with a key derived from it) |
 | Stats | `stats.html`, plus the beacon on every page | `an_hits` `an_daily` `an_salt` `an_api` `an_ai` `an_fixed_costs` `an_cache` | `X-Admin-Secret` to read; beacon open |

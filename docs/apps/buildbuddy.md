@@ -1,6 +1,6 @@
 # Build Buddy
 
-`training.html` · tables `tc_docs` `tc_auth` `tc_sessions` `tc_tries` · endpoints `tc_*`
+`buildbuddy.html` · tables `tc_docs` `tc_auth` `tc_sessions` `tc_tries` · endpoints `tc_*`
 
 One person's training log and coach: goals, a weekly check-in with pain scores,
 a weekly plan, a momentum timeline, a body map, lifts and benchmarks. On the

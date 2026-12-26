@@ -30,7 +30,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |
 | Secret Santa | [secretsanta.md](secretsanta.md) | sign up, the draw, anonymous chats, notices |
-| Build Buddy | [training.md](training.md) | private documents behind a PIN, a daily Claude update |
+| Build Buddy | [buildbuddy.md](buildbuddy.md) | private documents behind a PIN, a daily Claude update |
 | Stats (unlisted) | [stats.md](stats.md) | page views, API usage, city lookup |
 | Finance (unlisted) | [finance.md](finance.md) | one encrypted vault |
 

@@ -8456,7 +8456,7 @@ function tcIdOk(string $id): bool {
 }
 
 // What the latest check-in allows, by the same rules as gate() in
-// training.html: change both together. Kept here too so the daily update
+// buildbuddy.html: change both together. Kept here too so the daily update
 // cannot draft a session the pain scores rule out. [name, banned types]
 function tcGate(array $docs): array {
     $c = null;
