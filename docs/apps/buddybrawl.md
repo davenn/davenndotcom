@@ -84,15 +84,28 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   picker and versus screens (`warm`), and the versus screen waits for the rest.
   `frameOf` names the frame a fighter needs. A new pose must be added to `SETS`,
   or its first use stutters (`spriteMiss` counts those).
-- On old browsers every image stamped has a fixed cost, so there are few: the
-  bars and words have their own canvas (`hv`), redrawn only when they change,
-  and a flame is one picture.
+- **Fights are drawn by the graphics chip** (`makeGpu`, WebGL, canvas `gv`). It
+  stands in for the few canvas calls the fight uses, so the drawing code is the
+  same either way: every picture goes once onto one 2048 square sheet, and a
+  frame is a single draw call. It has no gradients, clips or text: make those
+  into a picture first (`disc`, `ball`, `lettering`, `flamePic`) and add it to
+  `warmWords`, or its first use stutters (`gpu.late` counts those). Filled shapes
+  must be visible whole from their middle.
+- Without a real graphics chip, or if it fails mid-fight, `gpu` is null and the
+  same code draws on the plain canvases `cv` and `hv`, as the picker and versus
+  screens always do. `?tv&2d` forces that, `?tv&gl` forces the other.
+- Sounds and tunes are recorded once at the start (`record`) and then played;
+  building them live kept a slow TV busy.
+- The clock moves the fight one step a picture with a little slack (`STEP - 5`).
+  Without it, tiny wobbles in screen timing doubled some steps and dropped others.
 - `STAGES` are drawn in code once, reduced to fewer colours with an ordered
   dither (`dither`), and kept: a slow `far` layer and a `near` one. Fire, rain
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
-- If the TV draws under 50 frames a second, `rough` settles it at an even 30
-  with a one-piece backdrop and no scanlines. The game speed does not change.
-  The last fight's rate shows in the corner of the picker.
+- If the TV draws under 47 frames a second, `rough` first drops the scanlines (and
+  the layered backdrop, without the graphics chip), then settles at an even 30.
+  The game speed does not change. After a fight, the phone's picker shows the TV's
+  rate and how long a press takes to arrive (`#stat`), which tells drawing lag
+  from network lag.
 - **A cast session outlives the page.** Chrome hands a running one back when the
   page opens, even if the TV is showing a dead page, so the phone offers "Stop
   casting", and `onCast` ends a session that does not answer in 20 seconds.
