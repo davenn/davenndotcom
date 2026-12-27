@@ -214,14 +214,14 @@
             background: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: 10px;
-            padding: 12px;
+            padding: 10px;
             transition: border-color 0.15s;
         }
 
         .app-card:hover { border-color: var(--card-hover-border); }
 
         /* Icon in the top left corner, title to its right. */
-        .app-head { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+        .app-head { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 
         .app-icon {
             flex: none;
@@ -240,7 +240,7 @@
 
         .app-name {
             min-width: 0;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 700;
             line-height: 1.2;
             color: var(--text-primary);
@@ -250,10 +250,10 @@
 
         .app-desc {
             font-family: var(--font-mono);
-            font-size: 11px;
+            font-size: 12.5px;
             color: var(--text-secondary);
-            line-height: 1.45;
-            margin-top: 8px;
+            line-height: 1.35;
+            margin-top: 6px;
         }
 
         /* ── FOOTER ── */
@@ -292,21 +292,22 @@
         @media (max-width: 480px) {
             .nav-links { display: none; }
             .nav-hamburger { display: flex; }
-            .hero { padding: calc(var(--nav-height) + 32px) 1rem 20px; }
-            .jump { padding: 0 1rem 28px; }
-            .section-header { padding: 0 1rem 14px; }
-            .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 1rem 28px; gap: 8px; }
-            .app-card { padding: 10px; }
-            .app-head { gap: 8px; }
-            nav, .nav-mobile-menu { padding-left: 1rem; padding-right: 1rem; }
-            footer { padding: 20px 1rem; }
+            .hero { padding: calc(var(--nav-height) + 32px) 12px 20px; }
+            .jump { padding: 0 12px 28px; }
+            .section-header { padding: 0 12px 12px; }
+            .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 12px 28px; gap: 6px; }
+            .app-card { padding: 8px; }
+            .app-head { gap: 7px; }
+            nav, .nav-mobile-menu { padding-left: 12px; padding-right: 12px; }
+            footer { padding: 20px 12px; }
         }
 
         /* Narrow phones: smaller titles, so long words do not break. */
         @media (max-width: 374px) {
             .app-head { gap: 6px; }
             .app-icon { width: 28px; height: 28px; font-size: 14px; }
-            .app-name { font-size: 12px; }
+            .app-name { font-size: 13px; }
+            .app-desc { font-size: 12px; }
         }
     </style>
 </head>
