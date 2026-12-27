@@ -38,8 +38,8 @@
   --text-primary:   #ffffff;
   --text-secondary: rgba(255,255,255,0.55);
   --text-muted:     rgba(255,255,255,0.32);
-  --felt:           #12301f;
-  --felt-edge:      #1d4a31;
+  --felt:           #123a66;
+  --felt-edge:      #1f5a96;
   --accent:         #4cc27a;
   --accent-ink:     #06210f;
   --sheet:          #1a1a1a;
@@ -57,8 +57,8 @@
   --text-primary:   #111110;
   --text-secondary: rgba(0,0,0,0.58);
   --text-muted:     rgba(0,0,0,0.36);
-  --felt:           #2f7a4d;
-  --felt-edge:      #24623d;
+  --felt:           #1a5594;
+  --felt-edge:      #2b72bd;
   --accent:         #1f8a4c;
   --accent-ink:     #ffffff;
   --sheet:          #ffffff;
@@ -161,19 +161,19 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .tag.hi { color: var(--accent); border-color: var(--accent); }
 
 /* ── SEATS ── */
-/* The table: an oval felt with the seats on its rim, turned so this phone's
-   seat is at the bottom, and play going clockwise (to the left) as at a real
-   table. Each seat sits on an ellipse that keeps its chip inside the box:
-   --cx and --cy are the cosine and sine of its angle. Played cards go 56% of
-   the way from the centre to their seat. Sizes come from the box (cqw, cqh),
-   which takes whatever height the rest of the screen leaves. */
+/* The table: a square for 4 players, a pentagon for 5, a hexagon for 6,
+   with a flat side at the bottom for this phone's seat and play going
+   clockwise (to the left). Blue felt inside a black leather rail with a
+   stitched seam, drawn as SVG by fitTable(), which also puts each seat on
+   the middle of its side and works out every size from the box, so the
+   table takes whatever height the rest of the screen leaves. The CSS
+   positions below are only a first guess until fitTable runs. */
 .table { flex: 1 1 0; min-height: 210px; position: relative; container-type: size; margin-bottom: 2px; }
 .table > * { --sw: min(90px, 27cqw); --rx: calc(50cqw - var(--sw) / 2); --ry: min(50cqh - 25px, 40cqw); }
-.oval { position: absolute; left: calc(50cqw - var(--rx)); width: calc(2 * var(--rx)); top: calc(50cqh - var(--ry)); height: calc(2 * var(--ry)); border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 35%, var(--felt-edge), var(--felt) 72%); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 4px 18px rgba(0,0,0,0.25); }
-.seat { position: absolute; z-index: 3; width: var(--sw); transform: translate(-50%, -50%); background: var(--seat);
-  left: calc(50cqw + var(--cx) * var(--rx)); top: calc(50cqh + var(--cy) * var(--ry)); }
-.seat.me { background: linear-gradient(var(--surface-2), var(--surface-2)), var(--seat); }
+.tablebg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35)); }
+.chip.seat { position: absolute; z-index: 3; width: var(--sw); transform: translate(-50%, -50%); background: var(--seat);
+  left: calc(50cqw + var(--cx) * var(--rx)); top: calc(50cqh + var(--cy) * var(--ry)); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+.chip.seat.me { background: linear-gradient(var(--surface-2), var(--surface-2)), var(--seat); }
 .played { position: absolute; z-index: 2; width: min(50px, 15cqw, 18cqh); transform: translate(-50%, -50%);
   left: calc(50cqw + var(--cx) * var(--rx) * 0.56); top: calc(50cqh + var(--cy) * var(--ry) * 0.56); }
 .played.old { opacity: 0.6; }
@@ -206,6 +206,7 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .chip .badges { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 3px; margin-top: 3px; }
 .chip .bt { flex: none; margin-left: auto; font-size: 9.5px; color: var(--text-muted); font-weight: 400; }
 .chip .badges:empty { display: none; }
+.chip .badges { align-items: center; }
 .b { font-size: 8.5px; letter-spacing: 0.02em; text-transform: uppercase; border-radius: 4px; padding: 1px 3px; white-space: nowrap; background: var(--surface-2); color: var(--text-secondary); }
 .b.pk { background: var(--accent); color: var(--accent-ink); }
 .b.pt { border: 1px solid var(--accent); color: var(--accent); background: none; }
@@ -504,6 +505,7 @@ function render(old) {
   else if (view.phase === 'ended') app.innerHTML = endedHTML();
   else app.innerHTML = gameHTML(old);
   fitHand();
+  fitTable();
   castSync();
   fitLogo();
 }
@@ -591,9 +593,9 @@ function chipsHTML() {
     const d = res ? res.delta[i] : 0;
     const [cx, cy] = seatAngle(i);
     return `<div class="chip seat${due ? ' due' : ''}${i === v.me ? ' me' : ''}" style="--cx:${cx};--cy:${cy}">
-      <div class="nm">${dotHTML(i)}<span>${esc(s.name)}${i === v.me ? ' (you)' : ''}</span>${s.bot ? '<span class="bt">bot</span>' : ''}</div>
+      <div class="nm">${dotHTML(i)}<span>${esc(s.name)}${i === v.me ? ' (you)' : ''}</span></div>
       <div class="row2"><span class="money${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</span></div>
-      <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}</div>
+      <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}${s.bot ? '<span class="bt">bot</span>' : ''}</div>
     </div>`;
   }).join('');
 }
@@ -642,7 +644,7 @@ function tableHTML(old) {
     const blind = v.blindCount ? `<div class="trick">${Array.from({ length: v.blindCount }, () => '<div class="tcard"><span class="card back"></span></div>').join('')}</div>` : '';
     center = `${blind}<div class="felt-msg">${phaseFelt()}</div>`;
   }
-  return `<div class="table"><div class="oval"></div>${chipsHTML()}${cards}<div class="center${v.phase === 'done' ? ' res' : ''}">${center}</div></div>`;
+  return `<div class="table" id="table"><svg class="tablebg" id="tablebg" aria-hidden="true"></svg>${chipsHTML()}${cards}<div class="center${v.phase === 'done' ? ' res' : ''}">${center}</div></div>`;
 }
 function phaseFelt() {
   const v = view;
@@ -750,7 +752,60 @@ function fitHand() {
   const cw = Math.max(34, Math.min(86, w / (1 + (n - 1) * 0.66), innerHeight * 0.16 / 1.4));
   h.style.setProperty('--cw', cw + 'px');
 }
-window.addEventListener('resize', fitHand);
+window.addEventListener('resize', () => { fitHand(); fitTable(); });
+
+// Draw the table and seat everyone round it. Seat k (0 = this phone) sits
+// on the middle of side k, at angle 90° + k·360/n, so a regular n-sided
+// table with apothem a puts it at a·(cos, sin) from the centre. a is the
+// largest that keeps every seat chip and every corner of the rail inside
+// the box. Played cards, about a third of a wide, go 48% of the way out, and the
+// middle gets the clear space between the side seats.
+function fitTable() {
+  const t = $('table'), svg = $('tablebg'); if (!t || !svg) return;
+  const W = t.clientWidth, H = t.clientHeight, n = view.n;
+  const seats = [...t.querySelectorAll('.seat')];
+  const sw = seats[0] ? seats[0].offsetWidth : 90;
+  const sh = Math.max(...seats.map(e => e.offsetHeight), 40);
+  const rail = Math.max(9, Math.min(16, Math.min(W, H) * 0.045));
+  const half = Math.PI / n, ang = k => Math.PI / 2 + k * 2 * half;
+  let a = Infinity;
+  for (let k = 0; k < n; k++) {
+    const c = Math.abs(Math.cos(ang(k))), s = Math.abs(Math.sin(ang(k)));
+    if (c > 0.01) a = Math.min(a, (W / 2 - sw / 2 - 2) / c);
+    if (s > 0.01) a = Math.min(a, (H / 2 - sh / 2 - 2) / s);
+    const vc = Math.abs(Math.cos(ang(k) + half)), vs = Math.abs(Math.sin(ang(k) + half));
+    if (vc > 0.01) a = Math.min(a, (W / 2 - rail / 2 - 1) * Math.cos(half) / vc);
+    if (vs > 0.01) a = Math.min(a, (H / 2 - rail / 2 - 1) * Math.cos(half) / vs);
+  }
+  a = Math.max(40, a);
+  const cx = W / 2, cy = H / 2;
+  const poly = r => Array.from({ length: n }, (_, k) => { const p = ang(k) + half; return `${(cx + r * Math.cos(p)).toFixed(1)},${(cy + r * Math.sin(p)).toFixed(1)}`; }).join(' ');
+  const R = a / Math.cos(half);                    // corner distance of the rail's centre line
+  const Rin = (a - rail / 2) / Math.cos(half);     // the felt's edge
+  const Rout = (a + rail / 2) / Math.cos(half);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs>
+      <radialGradient id="tfelt" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="var(--felt-edge)"/><stop offset="1" stop-color="var(--felt)"/></radialGradient>
+      <linearGradient id="tleather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3836"/><stop offset="0.45" stop-color="#151413"/><stop offset="1" stop-color="#232120"/></linearGradient>
+    </defs>
+    <polygon points="${poly(R)}" fill="url(#tfelt)" stroke="url(#tleather)" stroke-width="${rail}" stroke-linejoin="round"/>
+    <polygon points="${poly(Rout - 0.8)}" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1" stroke-linejoin="round"/>
+    <polygon points="${poly(R)}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.8" stroke-dasharray="3 3" stroke-linejoin="round"/>
+    <polygon points="${poly(Rin - 1)}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="2" stroke-linejoin="round"/>`;
+  const place = (e, f) => { const x = +e.style.getPropertyValue('--cx'), y = +e.style.getPropertyValue('--cy'); e.style.left = (cx + x * a * f) + 'px'; e.style.top = (cy + y * a * f) + 'px'; };
+  seats.forEach(e => place(e, 1));
+  const cw = Math.min(50, a * 0.34);
+  t.querySelectorAll('.played').forEach(e => { e.style.width = cw + 'px'; place(e, 0.48); });
+  // The middle: as wide as the gap between the side seats, as tall as the gap
+  // between the top and bottom seats.
+  let gapW = 2 * (a - rail), gapH = 2 * (a - sh / 2) - 8;
+  for (let k = 1; k < n; k++) {
+    const c = Math.abs(Math.cos(ang(k))) * a;
+    if (Math.abs(Math.sin(ang(k))) * a < a * 0.95) gapW = Math.min(gapW, 2 * (c - sw / 2) - 8);
+  }
+  const mid = t.querySelector('.center');
+  if (mid) { mid.style.width = Math.max(96, gapW) + 'px'; mid.style.maxHeight = Math.max(80, gapH) + 'px'; }
+}
 
 // ── Choosing cards ──
 function tapCard(c) {
