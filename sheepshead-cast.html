@@ -311,7 +311,7 @@ addEventListener('message', e => {
   crf.ready = true;
   if (crf.held) { const m = crf.held; crf.held = null; crShow(m); }
 });
-// And Rumpus: { rumpus } opens its big-screen mode in a frame, which runs the
+// And Buddy Brawl: { rumpus } opens its big-screen mode in a frame, which runs the
 // whole game and answers { rumpusBack: { code } } so the casting phone can join.
 let rum = null;
 function rumShow(m) {
@@ -319,7 +319,7 @@ function rumShow(m) {
   crHide();
   if (!rum) {
     const el = document.createElement('iframe');
-    el.src = '/rumpus.html?tv'; el.allow = 'autoplay';
+    el.src = '/buddybrawl.html?tv'; el.allow = 'autoplay';
     el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99;background:#120d20';
     rum = { el, ready: false };
     document.body.appendChild(el);

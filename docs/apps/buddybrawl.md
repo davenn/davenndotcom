@@ -1,10 +1,14 @@
-# Rumpus
+# Buddy Brawl
+
+It was first called Rumpus. `rumpus.html` redirects here, and the name lives on
+inside the code: `g: 'rumpus'`, the `{ rumpus }` Cast message and the
+`rumpus_` storage keys, kept so pages from before and after still agree.
 
 A two-player fighting game for the living room. The fight is on the TV, and
 each phone is a controller. The fighters are Gus (the dog), Mandi, Davenn and
 Cory. Best of three rounds, sixty seconds each.
 
-**File:** [`rumpus.html`](../../rumpus.html)
+**File:** [`buddybrawl.html`](../../buddybrawl.html)
 **Tables:** none of its own; it borrows Bonk Arena's rooms (`bk_*`)
 **Auth:** the per-phone `X-BK-Token`, as in [Bonk Arena](bonk.md)
 
@@ -14,10 +18,10 @@ that way: nothing from any existing fighting game.
 
 ## One page, two lives
 
-- **`rumpus.html?tv` is the big screen.** It runs the whole game
+- **`buddybrawl.html?tv` is the big screen.** It runs the whole game
   (`stepGame`, 60 fixed steps a second), opens a room and shows its code and
   QR code. It can be cast, or just opened on a computer plugged into a TV.
-- **`rumpus.html` is a phone**: fighter picker, then controller. It never sees
+- **`buddybrawl.html` is a phone**: fighter picker, then controller. It never sees
   the fight. It sends the controls held, a running count of presses of each
   button, the fighter and look, and the match it is ready for (`myMsg`). Counts
   repeat in every message, so a lost packet never loses a press.
@@ -38,7 +42,7 @@ it takes over again as soon as it is heard. If the TV page closes, the room is
 deleted and the phones go back to the first screen.
 
 **Casting** uses Sheepshead's Cast app, the only one registered.
-`sheepshead-cast.html` shows `rumpus.html?tv` in a frame when a message says
+`sheepshead-cast.html` shows `buddybrawl.html?tv` in a frame when a message says
 `{ rumpus }`, and passes the room code back as `{ rumpusBack }`, so the casting
 phone joins by itself. Only Chrome can start a cast; iPhones join by the code.
 
@@ -62,21 +66,25 @@ K kick, L special, I super, Shift block, Enter for ready.
 
 ## The look
 
-A 1990s arcade cabinet, in original art: laid out as 384 by 216, drawn at twice
-that, and enlarged with hard edges under a scanline overlay (`#crt`).
+A 1990s arcade cabinet, in original art: 384 by 216 real pixels, the size those
+boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
 
-- Fighters are small sculptures, not drawings. `buildHuman` and `buildGus` press
-  rounded solids (`tube`, `orb`) into a depth map where neighbours melt
-  together, `stain` paints eyes and seams on, and `develop` lights the result:
-  a key light, cast shadows, soft creases and a rim of the stage's own light.
-  There are no image files. Builds and clothes are in `KIT`.
-- `putFighter` keeps each figure and remakes it 20 times a second, or at once
-  when the pose changes, because lighting one costs a few milliseconds.
+- Fighters are 2D sprites made in code; there are no image files. `buildHuman`
+  and `buildGus` pose rounded solids (`tube`, `orb`) in a depth map, which keeps
+  the proportions right in every move, `stain` paints eyes and seams on, and
+  `develop` finishes it like pixel art: five flat tones, a dark line round every
+  shape, and colours snapped to 4,096. Builds and clothes are in `KIT`.
+- `putFighter` keeps each sprite and remakes it 12 times a second, or at once
+  when the pose changes, for the stepped motion of the era.
 - `STAGES` are drawn in code once, reduced to fewer colours with an ordered
   dither (`dither`), and kept: a slow `far` layer and a `near` one. Fire, rain
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
-- If the TV draws under 42 frames a second, `rough` halves the figures' detail
-  and remakes them half as often. The game speed does not change.
+- If the TV draws under 42 frames a second, `rough` remakes the sprites less
+  often. The game speed does not change.
+- **Chromecasts run old browsers**, often around Chrome 90. A canvas method newer
+  than that (`roundRect`, Chrome 99) once threw on every frame and left the TV
+  black. Check anything new against that age. `frame` now shows the join code
+  before drawing, and a drawing error is written in the TV's corner (`oops`).
 
 ## Changing the words or looks
 

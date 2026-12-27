@@ -8226,7 +8226,7 @@ if ($method === 'POST' && $action === 'ss_notice') {
 // which the host writes through bk_host. No STUN or TURN server is used, so
 // no third party learns anyone's address; a direct connection only forms
 // between phones that can reach each other on their own network.
-// Rumpus (rumpus.html) uses the same rooms, with the TV as the host. Its
+// Buddy Brawl (buddybrawl.html) uses the same rooms, with the TV as the host. Its
 // offers and snapshots carry g: 'rumpus' so neither game answers the other's.
 
 function bkName($s): string {

@@ -75,7 +75,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Work Approver | `workapprover.html` (a joke: every photo is approved) | — | local only |
 | Cribbage | `cribbage.html` (scorekeeper for 2 or 3, a game against one or two computers, and online games against a friend, as three icon tabs), `cribbage-cast.html` (the board on a TV, framed by Sheepshead's Cast receiver) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Bonk Arena | `bonk.html` (real-time battle for up to eight phones; the game runs on the host's phone and travels over WebRTC) | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
-| Rumpus | `rumpus.html` (a two-player fighting game: `?tv` is the big screen, which runs the game; without it the page is a phone controller). On the home grid but `noindex`, since its fighters are real people | borrows Bonk Arena's `bk_*` | `X-BK-Token`, as Bonk Arena |
+| Buddy Brawl | `buddybrawl.html` (a two-player fighting game: `?tv` is the big screen, which runs the game; without it the page is a phone controller). On the home grid but `noindex`, since its fighters are real people. `rumpus.html`, its first address, redirects to it | borrows Bonk Arena's `bk_*` | `X-BK-Token`, as Bonk Arena |
 | Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
@@ -364,13 +364,13 @@ against a local env file.
   launching a Cast app registered in the owner's Cast developer console,
   app ID `6FFA7BCC`, receiver `https://davenn.com/sheepshead-cast.html`. The
   game code reaches the TV in a Cast message, since a Cast app's URL is fixed.
-  Rumpus uses the same app and receiver page (`{ rumpus }` messages, its `?tv`
+  Buddy Brawl uses the same app and receiver page (`{ rumpus }` messages, its `?tv`
   page in a frame). Ski Patrol's cast button does too, and so does
   Cribbage's (`{ cr }` messages, drawn by `cribbage-cast.html` in a frame;
   `cast_sender.js` loads on the first tap, or at load once that phone has cast).
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
-- **WebRTC, with no servers** — Bonk Arena's phones (and Rumpus's, to the TV) talk to the host's phone
+- **WebRTC, with no servers** — Bonk Arena's phones (and Buddy Brawl's, to the TV) talk to the host's phone
   directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
   purpose**: no third party sees anyone's address, which `privacy.html`
   promises, at the cost that only phones on one network connect directly.
