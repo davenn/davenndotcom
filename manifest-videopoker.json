@@ -1,0 +1,17 @@
+{
+  "name": "Video Poker",
+  "short_name": "Video Poker",
+  "description": "A classic bartop video poker machine with nine games. Play money only.",
+  "id": "/videopoker.html",
+  "scope": "/videopoker.html",
+  "start_url": "/videopoker.html",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#00004a",
+  "background_color": "#00004a",
+  "icons": [
+    { "src": "/icons/videopoker.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/videopoker-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/videopoker-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
