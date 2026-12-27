@@ -214,7 +214,7 @@
             background: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: 10px;
-            padding: 10px;
+            padding: 7px 8px;
             transition: border-color 0.15s;
         }
 
@@ -240,9 +240,9 @@
 
         .app-name {
             min-width: 0;
-            font-size: 15px;
+            font-size: 16px;
             font-weight: 700;
-            line-height: 1.2;
+            line-height: 1.1;
             color: var(--text-primary);
             letter-spacing: -0.02em;
             overflow-wrap: break-word;
@@ -250,10 +250,11 @@
 
         .app-desc {
             font-family: var(--font-mono);
-            font-size: 12.5px;
+            font-size: 14px;
+            letter-spacing: -0.02em;
             color: var(--text-secondary);
-            line-height: 1.35;
-            margin-top: 6px;
+            line-height: 1.25;
+            margin-top: 4px;
         }
 
         /* ── FOOTER ── */
@@ -292,22 +293,22 @@
         @media (max-width: 480px) {
             .nav-links { display: none; }
             .nav-hamburger { display: flex; }
-            .hero { padding: calc(var(--nav-height) + 32px) 12px 20px; }
-            .jump { padding: 0 12px 28px; }
-            .section-header { padding: 0 12px 12px; }
-            .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 12px 28px; gap: 6px; }
-            .app-card { padding: 8px; }
+            .hero { padding: calc(var(--nav-height) + 28px) 8px 18px; }
+            .jump { padding: 0 8px 24px; }
+            .section-header { padding: 0 8px 10px; }
+            .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 8px 24px; gap: 5px; }
+            .app-card { padding: 5px 6px 6px; }
             .app-head { gap: 7px; }
-            nav, .nav-mobile-menu { padding-left: 12px; padding-right: 12px; }
-            footer { padding: 20px 12px; }
+            nav, .nav-mobile-menu { padding-left: 8px; padding-right: 8px; }
+            footer { padding: 20px 8px; }
         }
 
         /* Narrow phones: smaller titles, so long words do not break. */
         @media (max-width: 374px) {
             .app-head { gap: 6px; }
             .app-icon { width: 28px; height: 28px; font-size: 14px; }
-            .app-name { font-size: 13px; }
-            .app-desc { font-size: 12px; }
+            .app-name { font-size: 14px; }
+            .app-desc { font-size: 13px; }
         }
     </style>
 </head>
@@ -351,7 +352,7 @@
                 <div class="app-icon"><img src="icons/skipatrol.svg" alt=""></div>
                 <h3 class="app-name">Erik: Ski Patrol</h3>
             </div>
-            <p class="app-desc">Pixel skiing, rescues and one giant puppy</p>
+            <p class="app-desc">Pixel skiing with one giant puppy</p>
         </a>
 
         <a class="app-card fade-in" href="buddybrawl.html">
@@ -359,7 +360,7 @@
                 <div class="app-icon">🐩</div>
                 <h3 class="app-name">Buddy Brawl</h3>
             </div>
-            <p class="app-desc">Living-room fights, phones as controllers</p>
+            <p class="app-desc">TV fights, phones as gamepads</p>
         </a>
 
         <a class="app-card fade-in" href="cribbage.html">
@@ -445,7 +446,7 @@
                 <div class="app-icon">🏈</div>
                 <h3 class="app-name">Confidence Pool</h3>
             </div>
-            <p class="app-desc">NFL picks from a photo, live standings</p>
+            <p class="app-desc">NFL picks and live standings</p>
         </a>
 
         <a class="app-card fade-in" href="wildcatsxc.html">
@@ -540,7 +541,7 @@
                 <div class="app-icon">👍</div>
                 <h3 class="app-name">Work Approver</h3>
             </div>
-            <p class="app-desc">A rigorous inspection of your work</p>
+            <p class="app-desc">Rigorous inspection of your work</p>
         </a>
     </div>
 
