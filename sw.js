@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v163';
+const CACHE = 'davenn-v164';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -9,6 +9,7 @@ const SHELL = [
   '/pomodoro-cast.html',
   '/reactiontest.html',
   '/crumple.html',
+  '/videopoker.html',
   '/flighttracker.html',
   '/dailytasks.html',
   '/diyprojects.html',

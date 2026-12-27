@@ -22,6 +22,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Face Breaker | [facebreaker.md](facebreaker.md) | weekly top ten |
 | Ski Patrol | [skipatrol.md](skipatrol.md) | all-time leaderboard |
 | Crumple | [crumple.md](crumple.md) | none |
+| Video Poker (unlisted) | [videopoker.md](videopoker.md) | none |
 | Pomodoro | [pomodoro.md](pomodoro.md) | none |
 | Cribbage | [cribbage.md](cribbage.md) | none |
 | Buddy Brawl | [buddybrawl.md](buddybrawl.md) | 1v1 and Party Brawl; rooms, the phone-to-TV handshake, and playing with no TV |
