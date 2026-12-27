@@ -1,0 +1,17 @@
+{
+  "name": "Rumpus",
+  "short_name": "Rumpus",
+  "description": "A living-room fighting game: the fight is on the TV, and the phones are the controllers",
+  "id": "/rumpus.html",
+  "scope": "/rumpus.html",
+  "start_url": "/rumpus.html",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#231a3a",
+  "background_color": "#231a3a",
+  "icons": [
+    { "src": "/icons/rumpus.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/rumpus-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/rumpus-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
