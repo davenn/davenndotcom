@@ -41,8 +41,9 @@ after buy-ins.
 Defaults the owner did not specify, chosen while building, all easy to
 change in the engine:
 
-- 6-handed: the picker sees all three blind cards and chooses which two to
-  keep.
+- 6-handed: the picker takes two of the three blind cards face down,
+  without seeing them (`take` sends positions, `at`, not cards, and the
+  view never carries the blind); bots choose at random too.
 - 6-handed: the player who gets the third blind card buries one card, which
   counts for their own side under the same took-a-trick rule.
 - 4-handed: 60–60 is a push (no money moves).
@@ -93,7 +94,7 @@ without waiting.
 
 ## The TV
 
-`sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table: seats around an oval,
+`sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table, shaped like the phones' (square, pentagon or hexagon, blue felt, leather rail; `tableGeo`), with name tags for seats,
 the cards played in front of each player, whose turn it is, the dice, the
 result of each hand, the money, and a QR code linking to
 `sheepshead.html?join=CODE`. The QR code is drawn by an encoder in the page
@@ -142,9 +143,15 @@ TV** shows the TV page's address, to open on a laptop or tablet and mirror.
   left and sizes its cards from it (`cqw`, `cqh`), and the hand's cards are
   capped at about a sixth of the screen's height. `main` still scrolls as a last resort, for
   example with the keyboard open.
-- The table is an oval with the seats on its rim, as on the TV, but turned
-  so this phone's seat is at the bottom (`seatAngle`); play goes clockwise,
-  to the left. Each played card sits in front of the seat that played it.
+- The table has one side per player: a square for 4, a pentagon for 5, a
+  hexagon for 6, in blue felt with a black leather rail and a stitched seam.
+  `fitTable()` draws it as SVG and puts each seat on the middle of its side,
+  with this phone's seat on the flat bottom side (`seatAngle`); play goes
+  clockwise, to the left. It sizes the table, the played cards and the
+  middle from the space left on screen. The TV draws the same table.
+- The seats are small name tags with the player's role (dealer, picker,
+  partner). Tapping one opens a bubble with their money, buy-ins and
+  whether a bot plays it, which closes after four seconds (`seatTap`). Each played card sits in front of the seat that played it.
   The middle holds the messages, the blind, the dice and the hand's result.
 - The seats: seat chips (money, dealer, picker, partner once known, bot,
   buy-ins), the felt with the current or last trick, the action buttons for

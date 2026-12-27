@@ -1890,19 +1890,19 @@
                 <p class="op-desc">body: { code, name }</p>
             </div>
         </div>
-        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (two blind">
+        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (at: two of the">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=sh_move</span>
-                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (two blind</span>
+                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (at: two of the</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (two blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
+                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (at: two of the three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token</p>
+                <p class="op-desc">body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token</p>
             </div>
         </div>
         <div class="op post" id="post-sh_new" data-search="sh_new post sheepshead starts a sheepshead game for n players (4-6) and takes the first seat, as">

@@ -6469,9 +6469,12 @@ function shMove(array &$S, int $me, array $b): ?string {
         $S['phase'] = 'bury';
         return null;
     }
+    // The picker takes two of the three face-down blind cards without seeing
+    // them, by position (at: two of 0, 1, 2); the third goes to the next seat.
     if ($kind === 'take') {
-        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
-        if ($m !== 'take' || count($cards) !== 2 || array_diff($cards, $S['blind'])) return 'Take two cards from the blind.';
+        $at = array_values(array_unique(array_map('intval', (array)($b['at'] ?? []))));
+        if ($m !== 'take' || count($at) !== 2 || array_diff($at, array_keys($S['blind']))) return 'Take two cards from the blind.';
+        $cards = [$S['blind'][$at[0]], $S['blind'][$at[1]]];
         $rest = array_values(array_diff($S['blind'], $cards));
         $S['next'] = ($me + 1) % $n;
         $S['hands'][$me] = array_merge($S['hands'][$me], $cards);
@@ -6714,11 +6717,9 @@ function shBotMove(array $S, int $me, string $kind): array {
             return ['move' => $go ? 'pick' : 'pass'];
         case 'call':
             return ['move' => 'call', 'alone' => shStrength($hand)[0] >= 16];
-        case 'take':
-            $b = $S['blind'];
-            usort($b, fn($x, $y) => (shTrump($y) ? 100 + shPower($y) : shPts($y) * 3 + shPower($y))
-                                  <=> (shTrump($x) ? 100 + shPower($x) : shPts($x) * 3 + shPower($x)));
-            return ['move' => 'take', 'cards' => array_slice($b, 0, 2)];
+        case 'take':   // blind, like a person: two positions at random
+            $k = array_keys($S['blind']); shuffle($k);
+            return ['move' => 'take', 'at' => array_slice($k, 0, 2)];
         case 'roll':
             return ['move' => 'roll'];
         case 'bury':
@@ -6780,7 +6781,6 @@ function shView(array $row, array $S, ?int $me): array {
     $v['legal'] = ($due[$me] ?? null) === 'play' ? shLegal($hand, $S['trick']) : [];
     $v['buried'] = $S['buried'][$me];
     $v['buryCount'] = shBuryCount($S, $me);
-    if ($ph === 'take' && $me === $S['picker']) $v['blind'] = shSort($S['blind']);
     if ($ph === 'call' && $me === $S['picker']) $v['callJack'] = shCallJack($hand);
     return $v;
 }
@@ -6848,7 +6848,7 @@ function shTurnText(array $S, string $kind): ?string {
     switch ($kind) {
         case 'pick': return $S['pickTurn'] === $S['dealer'] && $S['n'] > 4 ? 'Everyone passed. You have to pick.' : 'Your call: pick or pass.';
         case 'call': return 'You were forced to pick and hold the J♦. Go alone or call a jack.';
-        case 'take': return 'You picked. Take two cards from the blind.';
+        case 'take': return 'You picked. Take two blind cards, unseen.';
         case 'roll': return 'Roll for your partner.';
         case 'play': return 'Your turn to play.';
     }
@@ -7004,9 +7004,9 @@ if ($method === 'GET' && $action === 'sh_watch') {
     exit;
 }
 
-// POST ?action=sh_move  body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
-// One move: pick, pass, call (alone or the next jack), take (two blind
-// cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+// POST ?action=sh_move  body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token
+// One move: pick, pass, call (alone or the next jack), take (at: two of the
+// three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the
 // next hand), buyin, leave; and for the host: players (n, in the lobby),
 // start, deal (without waiting for everyone), bot (hand a seat to a bot)
 // and end. The server checks it is this seat's move and legal. Answers the
