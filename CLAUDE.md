@@ -34,7 +34,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `finance.html` | Owner's private finance tracker. **Unlisted**, like Stats |
 | `gifts.html` | Gift-idea list. **Unlisted** — not on the home grid, `noindex` — but open to anyone with the link, with no sign-in |
 | `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
-| `videopoker.html` | Video Poker, a bartop machine with nine games. **Unlisted**, `noindex`, play money, no backend |
+| `videopoker.html` | Video Poker, a bartop machine with nine games. On the home grid but `noindex`, play money, no backend |
 | `merrychristmaserik.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. On the home grid but `noindex`; no sign-in. `skipatrol.html`, its first address, redirects to it |
 | `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `buildbuddy.html` | Build Buddy, the owner's training log. On the home grid but `noindex`; 6-digit PIN. It holds health notes, so nothing personal goes in this public repo. `training.html`, its first address, redirects to it |
@@ -70,7 +70,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Face Breaker | `facebreaker.html` | `fb_scores` | — |
 | Ski Patrol | `merrychristmaserik.html` | `sk_scores` | — |
 | Crumple | `crumple.html` | — | local only |
-| Video Poker (unlisted) | `videopoker.html` (after changing a pay table or `evaluate()`, run `node tools/videopoker-check.mjs`) | — | local only |
+| Video Poker | `videopoker.html` (after changing a pay table or `evaluate()`, run `node tools/videopoker-check.mjs`) | — | local only |
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |

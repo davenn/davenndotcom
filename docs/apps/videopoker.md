@@ -1,6 +1,7 @@
 # Video Poker
 
-A bartop video poker machine with nine games. Play money only. Unlisted: no card on the home grid, `noindex`.
+A bartop video poker machine with nine games. Play money only. On the home
+grid, but `noindex`.
 
 **File:** [`videopoker.html`](../../videopoker.html)
 **Tables:** none
