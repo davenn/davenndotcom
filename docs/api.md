@@ -1209,8 +1209,8 @@ address per hour, so codes cannot be guessed at speed.
 
 ### POST `?action=sh_move`
 
-One move: pick, pass, call (alone or the next jack), take (two blind
-cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+One move: pick, pass, call (alone or the next jack), take (at: two of the
+three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the
 next hand), buyin, leave; and for the host: players (n, in the lobby),
 start, deal (without waiting for everyone), bot (hand a seat to a bot)
 and end. The server checks it is this seat's move and legal. Answers the
@@ -1218,7 +1218,7 @@ new state, or 409 with the reason and the current state, so the page can
 catch up. Then tells anyone it hands a move to (shNotify).
 
 - **Auth:** None
-- **Takes:** body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
+- **Takes:** body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token
 - **Source:** [`api.php:7015`](../api.php#L7015)
 
 ### POST `?action=sh_new`

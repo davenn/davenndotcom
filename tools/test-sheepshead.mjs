@@ -209,8 +209,8 @@ function playOut(array &$S, array &$errs): void {
         $picker = $k % 2 ? 2 : 0;                       // sometimes the dealer's left picks
         for ($i = 0; $i < $picker; $i++) shMove($S, $i, ['move' => 'pass']);
         shMove($S, $picker, ['move' => 'pick']);
-        if ($k === 0) $o['take'] = shMove($S, $picker, ['move' => 'take', 'cards' => [$S['blind'][0]]]);
-        shMove($S, $picker, ['move' => 'take', 'cards' => array_slice($S['blind'], 0, 2)]);
+        if ($k === 0) $o['take'] = shMove($S, $picker, ['move' => 'take', 'at' => [0]]);
+        shMove($S, $picker, ['move' => 'take', 'at' => [0, 1]]);
         if ($k === 0) $o['counts'] = [count($S['hands'][$picker]), count($S['hands'][$picker + 1]), $S['next']];
         shMove($S, $picker, ['move' => 'roll']);
         $r = $S['dice']; $p = $S['partner'];

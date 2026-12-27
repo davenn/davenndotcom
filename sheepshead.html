@@ -249,6 +249,8 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .actions .btn { flex: 1; max-width: 220px; }
 .choose { display: flex; justify-content: center; gap: 8px; }
 .choose > div { width: min(56px, 16cqw, 21cqh); }
+.choose .card.back { width: 100%; border: 0; padding: 0; cursor: pointer; transition: transform 0.15s; }
+.choose .card.sel { transform: translateY(-8px); box-shadow: inset 0 0 0 2px #fbfaf7, 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.4); }
 
 /* ── CARDS ── */
 .card {
@@ -656,8 +658,9 @@ function tableHTML(old) {
       : `<div class="felt-msg"><b>${v.picker === v.me ? 'Roll for your partner' : `${nm(v.picker)} is rolling`}</b>1–5 count left from the dealer; 6 counts as 1</div>`;
     rolled = false;
   } else if (v.need === 'take') {
-    center = `<div class="choose">${(v.blind || []).map(c => `<div>${cardHTML(c, { tap: `pickBlind('${c}')`, cls: sel.includes(c) ? 'sel' : '', trump: true })}</div>`).join('')}</div>
-      <div class="felt-msg">The third goes to ${nm((v.me + 1) % v.n)}.</div>`;
+    // Face down: the picker chooses two of the three without seeing them.
+    center = `<div class="choose">${Array.from({ length: v.blindCount }, (_, k) => `<div><button class="card back${sel.includes(k) ? ' sel' : ''}" onclick="pickBlind(${k})" aria-label="Blind card ${k + 1}${sel.includes(k) ? ', chosen' : ''}"></button></div>`).join('')}</div>
+      <div class="felt-msg">Pick two, unseen. The third goes to ${nm((v.me + 1) % v.n)}.</div>`;
   } else {
     const blind = v.blindCount ? `<div class="trick">${Array.from({ length: v.blindCount }, () => '<div class="tcard"><span class="card back"></span></div>').join('')}</div>` : '';
     center = `${blind}<div class="felt-msg">${phaseFelt()}</div>`;
@@ -718,7 +721,7 @@ function actionsHTML() {
   switch (v.need) {
     case 'pick': return `<div class="actions"><button class="btn go" onclick="move({ move: 'pick' })">${v.pickTurn === v.dealer ? 'Pick up' : 'Pick'}</button>${v.pickTurn === v.dealer ? '' : '<button class="btn" onclick="move({ move: \'pass\' })">Pass</button>'}</div>`;
     case 'call': return `<div class="actions"><button class="btn go" onclick="move({ move: 'call', alone: false })">Call the ${cardName(v.callJack)}</button><button class="btn" onclick="move({ move: 'call', alone: true })">Go alone</button></div>`;
-    case 'take': return `<div class="actions"><button class="btn go" ${sel.length === 2 ? '' : 'disabled'} onclick="move({ move: 'take', cards: sel })">Take these two</button></div>`;
+    case 'take': return `<div class="actions"><button class="btn go" ${sel.length === 2 ? '' : 'disabled'} onclick="move({ move: 'take', at: sel })">Take these two</button></div>`;
     case 'roll': return '<div class="actions"><button class="btn go" onclick="move({ move: \'roll\' })">Roll the die</button></div>';
     case 'bury': return `<div class="actions"><button class="btn go" ${sel.length === v.buryCount ? '' : 'disabled'} onclick="move({ move: 'bury', cards: sel })">Bury ${sel.length ? sel.map(cardName).join(' ') : `${v.buryCount} card${v.buryCount > 1 ? 's' : ''}`}</button></div>`;
     case 'play': return `<div class="actions"><button class="btn go" ${lifted ? '' : 'disabled'} onclick="playLifted()">${lifted ? `Play ${cardName(lifted)}` : 'Tap a card'}</button></div>`;
