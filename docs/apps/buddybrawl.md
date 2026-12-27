@@ -74,13 +74,20 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   the proportions right in every move, `stain` paints eyes and seams on, and
   `develop` finishes it like pixel art: five flat tones, a dark line round every
   shape, and colours snapped to 4,096. Builds and clothes are in `KIT`.
-- `putFighter` keeps each sprite and remakes it 12 times a second, or at once
-  when the pose changes, for the stepped motion of the era.
+- **Nothing is drawn from scratch during a fight.** One figure costs a
+  Chromecast 30 to 60 ms, so every frame of animation in `SETS` is made on the
+  picker and versus screens (`warm`), and the versus screen waits for the rest.
+  `frameOf` names the frame a fighter needs. A new pose must be added to `SETS`,
+  or its first use stutters (`spriteMiss` counts those).
+- On old browsers every image stamped has a fixed cost, so there are few: the
+  bars and words have their own canvas (`hv`), redrawn only when they change,
+  and a flame is one picture.
 - `STAGES` are drawn in code once, reduced to fewer colours with an ordered
   dither (`dither`), and kept: a slow `far` layer and a `near` one. Fire, rain
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
-- If the TV draws under 42 frames a second, `rough` remakes the sprites less
-  often. The game speed does not change.
+- If the TV draws under 50 frames a second, `rough` settles it at an even 30
+  with a one-piece backdrop and no scanlines. The game speed does not change.
+  The last fight's rate shows in the corner of the picker.
 - **A cast session outlives the page.** Chrome hands a running one back when the
   page opens, even if the TV is showing a dead page, so the phone offers "Stop
   casting", and `onCast` ends a session that does not answer in 20 seconds.

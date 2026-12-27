@@ -104,9 +104,10 @@ h1, .disp { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; lett
 /* ── The TV ── */
 body.tv { background: #120d20; cursor: none; }
 #tv { position: fixed; inset: 0; display: grid; place-items: center; }
-#cv, #crt { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); display: block; grid-area: 1 / 1; }
+#cv, #hv, #crt { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); display: block; grid-area: 1 / 1; }
+#crt[hidden] { display: none; }
 #oops { position: fixed; left: 1vw; bottom: 1vh; font-size: 12px; color: #8f93a6; }
-#cv, #cast4, .fc canvas { image-rendering: pixelated; }
+#cv, #hv, #cast4, .fc canvas { image-rendering: pixelated; }
 /* The glass of the old monitor: a dark line under each row of pixels, and dim corners. */
 #crt { pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.45)), repeating-linear-gradient(to bottom, transparent 0, transparent calc(min(56.25vw, 100vh) / 216 * 0.68), rgba(0,0,0,0.15) calc(min(56.25vw, 100vh) / 216 * 0.68), rgba(0,0,0,0.15) calc(min(56.25vw, 100vh) / 216)); }
 #join { --u: min(1vw, 1.778vh); position: fixed; left: 50%; top: 50%; transform: translate(-50%, -36%); display: grid; justify-items: center; gap: calc(var(--u) * 0.7); color: #fff8e8; text-align: center; font-size: calc(var(--u) * 1.5); }
@@ -157,7 +158,7 @@ body.tv { background: #120d20; cursor: none; }
   </div>
 </main>
 
-<div id="tv" hidden><canvas id="cv" width="384" height="216"></canvas><div id="crt"></div><div id="oops"></div><div id="join" hidden></div></div>
+<div id="tv" hidden><canvas id="cv" width="384" height="216"></canvas><canvas id="hv" width="384" height="216"></canvas><div id="crt"></div><div id="oops"></div><div id="join" hidden></div></div>
 
 <script>
 'use strict';
@@ -625,7 +626,7 @@ const banner = (txt, sub, n = 90) => { G.ban = { txt, sub, t: 0, n }; };
 function startMatch(a, b) {
   G.f = [newFighter(0, a.pid, a.sel, a.look), newFighter(1, b.pid, b.sel, b.look)];
   G.f[1].alt = a.sel === b.sel; if (G.f[1].alt && a.sel !== 'gus') G.f[1].look[5] = (G.f[1].look[5] + 3) % 8;
-  G.stage = (G.stage + 1) % 3; G.round = 1; resetRound(); phase('vs'); sfx('super');
+  G.stage = (G.stage + 1) % 3; G.round = 1; resetRound(); phase('vs'); sfx('super'); warm(G.f.map(f => [f.ch, f.look, f.alt])); if (G.f.every(f => f.ch !== 'gus')) for (const n of [...many('run|r', 6), ...many('run|g', 4, 'win')]) queue.push(['gus', 0, false, n, SIZE]);
 }
 function startRound() { resetRound(); G.timer = 60 * 60; phase('intro'); banner('ROUND ' + G.round, '', 60); sfx('bell'); }
 function endRound() {
@@ -639,7 +640,7 @@ function stepGame() {
   if (G.shake > 0) G.shake *= 0.86;
   for (const e of G.fx) { e.t++; if (e.vx !== undefined) { e.x += e.vx; e.y += e.vy; if (e.k !== 'puff') e.vy -= 0.25; } } G.fx = G.fx.filter(e => e.t < e.n);
   if (G.ph === 'select') return stepSelect();
-  if (G.ph === 'vs') { if (G.t > 150) startRound(); return; }
+  if (G.ph === 'vs') { if (G.t > 150 && (!queue.length || G.t > 450)) { queue.length = 0; startRound(); } return; }
   if (G.ph === 'mend') { if (G.t % 12 === 0) for (let i = 0; i < 3; i++) G.fx.push({ k: 'conf', x: rnd(0, W), y: 4, vx: rnd(-0.6, 0.6), vy: rnd(4, 9), a: rnd(0, 6), t: 0, n: 90 }); if (G.t > 480) return toSelect(); }
   if (G.cine) { if (++G.cine.t >= G.cine.n) G.cine = null; return G.f.forEach(ease); }
   if (G.stop > 0) { G.stop--; return; }
@@ -959,14 +960,21 @@ function qrSVG(text) {
 // Drawing the big screen: 384 by 216 real pixels, the size arcade boards
 // drew at, blown up five times on a 1080p TV. The stage is wider than the view, and the camera follows the fight.
 // ════════════════════════════════════════════════════════════════════
-const cv = $('cv'), cx = cv.getContext('2d', { alpha: false }), VW = 384, VH = 216, TOP = H - VH;
+// The bars and words sit on a second canvas (hv), redrawn only when they change.
+// cx is whichever of the two is being drawn on.
+const cv = $('cv'), mainCx = cv.getContext('2d', { alpha: false }), hudCx = $('hv').getContext('2d'); let cx = mainCx;
+const VW = 384, VH = 216, TOP = H - VH;
 const BIG = "'Russo One', Impact, sans-serif", PIX = "'Press Start 2P', monospace";
 const rect = (x, c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
 const circ = (x, c, a, b, r, ry = r) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, r, ry, 0, 0, 7); x.fill(); };
 const grad = (x, y0, y1, ...cs) => { const q = x.createLinearGradient(0, y0, 0, y1); cs.forEach((c, i) => q.addColorStop(i / (cs.length - 1), c)); return q; };
 // Rounded box, by hand: many Chromecasts run a browser older than roundRect.
 const rbox = (x, a, b, w, h, r) => { x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
-const glow = (x, c, a, b, r) => { const q = x.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, c); q.addColorStop(1, c.slice(0, 7) + '00'); x.fillStyle = q; x.fillRect(a - r, b - r, r * 2, r * 2); };
+// Old browsers copy a canvas each time it is drawn on another; a bitmap is
+// stamped straight. Everything kept for reuse is frozen into one.
+const freeze = c => { try { const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d').drawImage(c, 0, 0); return o.transferToImageBitmap(); } catch (e) { return c; } };
+const discs = {};
+const glow = (x, c, a, b, r) => { if (x === mainCx) { if (!discs[c]) { const k = mk(64, 64); glow(k.getContext('2d'), c, 32, 32, 32); discs[c] = freeze(k); } return void x.drawImage(discs[c], a - r, b - r, r * 2, r * 2); } const q = x.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, c); q.addColorStop(1, c.slice(0, 7) + '00'); x.fillStyle = q; x.fillRect(a - r, b - r, r * 2, r * 2); };
 // The old trick for more colours than the machine had: a checker of near ones.
 function dither(c) {
   const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), d = im.data, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -1027,14 +1035,21 @@ const STAGES = [
     } },
 ];
 function pickSeed(r, a) { return a[r() * a.length | 0]; }
-const baked = []; const stage = i => { if (!baked[i]) { const s = STAGES[i], fw = Math.ceil(VW + (W - VW) * 0.45); baked[i] = { far: bake(fw, s.far), near: bake(W, s.near) }; } return baked[i]; };
-function flame(x, y, kind) {
-  const s = [0, 1, 2.4, 1.1][kind]; if (!s) return; cx.globalCompositeOperation = 'lighter'; const f = 0.85 + Math.sin(clock * 0.3 + x) * 0.08 + Math.random() * 0.08; glow(cx, '#ff7a1e44', x, y, 46 * f * Math.min(1.5, s)); cx.globalCompositeOperation = 'source-over';
-  for (const [c, w, h] of [['#8a1f0c', 8, 20], ['#e2571a', 6, 16], ['#ffb02e', 4, 11], ['#fff0b4', 2, 6]]) for (let i = kind === 2 ? -1 : 0; i < (kind === 2 ? 2 : 1); i++) { const q = clock * 0.22 + i * 2 + x, hh = h * (kind === 2 ? 1.5 : s) * (0.8 + 0.25 * Math.sin(q * 1.7)), sx = Math.sin(q) * 3, m = x + i * 15; cx.fillStyle = c; cx.beginPath(); cx.moveTo(m - w * s * 0.8, y); cx.quadraticCurveTo(m - w * s, y - hh * 0.5, m + sx, y - hh); cx.quadraticCurveTo(m + w * s, y - hh * 0.4, m + w * s * 0.8, y); cx.fill(); }
+const baked = []; const stage = i => { if (!baked[i]) { const s = STAGES[i], fw = Math.ceil(VW + (W - VW) * 0.45); baked[i] = { far: freeze(bake(fw, s.far)), near: freeze(bake(W, s.near)) }; } return baked[i]; };
+// Fire is eight pictures, glow and all: one stamp each, however big.
+const FLAMES = {};
+function flamePic(kind, n) {
+  const s = [0, 1, 2.4, 1.1][kind], c = mk(150, 130), x2 = c.getContext('2d'), x = 75, y = 85, t = n / 8 * Math.PI * 2; glow(x2, '#ff7a1e55', x, y - 6, 40 * Math.min(1.5, s) + Math.sin(t) * 3);
+  for (const [k, w, h] of [['#8a1f0c', 8, 20], ['#e2571a', 6, 16], ['#ffb02e', 4, 11], ['#fff0b4', 2, 6]]) for (let i = kind === 2 ? -1 : 0; i < (kind === 2 ? 2 : 1); i++) { const q = t + i * 2, hh = h * (kind === 2 ? 1.5 : s) * (0.8 + 0.25 * Math.sin(q * 2)), sx = Math.sin(q) * 3, m = x + i * 15; x2.fillStyle = k; x2.beginPath(); x2.moveTo(m - w * s * 0.8, y); x2.quadraticCurveTo(m - w * s, y - hh * 0.5, m + sx, y - hh); x2.quadraticCurveTo(m + w * s, y - hh * 0.4, m + w * s * 0.8, y); x2.fill(); }
+  return freeze(c);
 }
+function flame(x, y, kind) { if (x < -75 || x > VW + 75) return; const k = kind * 8 + ((clock >> 2) & 7); cx.drawImage(FLAMES[k] || (FLAMES[k] = flamePic(kind, k & 7)), x - 75, y - 85); }
 let bolt = 0;
+let rough = false;       // a slow TV: 30 pictures a second and a plainer stage
 function drawStage(i, cam, flash = 1) {
-  const s = STAGES[i], b = stage(i), l = cam - VW / 2; cx.drawImage(b.far, Math.round(l * 0.45), TOP, VW, VH, 0, 0, VW, VH);
+  const s = STAGES[i], b = stage(i), l = cam - VW / 2;
+  if (rough) { if (!b.flat) { const c = mk(W, H), x = c.getContext('2d'); x.drawImage(b.far, (W - b.far.width) / 2, 0); x.drawImage(b.near, 0, 0); b.flat = freeze(c); } cx.drawImage(b.flat, Math.round(l), TOP, VW, VH, 0, 0, VW, VH); for (const [a, y, k] of s.fire) if (k) flame(Math.round(a - l), y - TOP, k); return; }
+  cx.drawImage(b.far, Math.round(l * 0.45), TOP, VW, 152, 0, 0, VW, 152);
   if (s.storm && flash) { if (Math.random() < 0.004) bolt = 16; if (bolt > 0) { bolt--; if (bolt % 5 < 3) { cx.fillStyle = '#c9dcff'; cx.globalAlpha = 0.5; cx.fillRect(0, 0, VW, VH); cx.globalAlpha = 1; } } }
   if (s.win) { cx.fillStyle = '#8fa6c866'; for (let k = 0; k < 26; k++) { const [a, y, q, h] = s.win[k % 2], y1 = (k * 37 + clock * 5) % h; cx.fillRect(Math.round(a + (k * 53 % q) - l), y + y1 - TOP, 1, 6); } }
   cx.drawImage(b.near, Math.round(l), TOP, VW, VH, 0, 0, VW, VH); for (const [a, y, k] of s.fire) if (k) flame(Math.round(a - l), y - TOP, k);
@@ -1044,35 +1059,80 @@ const rainFx = () => { cx.fillStyle = '#a9c6d466'; for (let k = 0; k < 46; k++) 
 
 // Words: tiny ones in pixels, big ones in hammered metal.
 const METAL = { gold: ['#fff3b8', '#f0b53a', '#8a4310', '#f4c454'], red: ['#ffd0a0', '#e0502a', '#6a0f14', '#c93a22'], ice: ['#f0feff', '#6fc0d4', '#123a56', '#5fa8c4'], steel: ['#ffffff', '#a7adb8', '#3e4250', '#9aa2b0'] };
+// Outlined text is slow to draw, so each piece is drawn once and stamped.
+const TX = new Map();
 function txt(s, x, y, size, c = BONE, al = 'center') {
-  cx.textAlign = al; if (size < 13) { cx.font = `8px ${PIX}`; x = Math.round(x); y = Math.round(y); cx.fillStyle = INK; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 2]]) cx.fillText(s, x + a, y + b); cx.fillStyle = c; return cx.fillText(s, x, y); }
-  cx.font = `${size}px ${BIG}`; cx.lineJoin = 'miter'; cx.miterLimit = 3; cx.save(); cx.transform(1, 0, -0.14, 1, y * 0.14, 0); cx.strokeStyle = INK; cx.lineWidth = Math.max(3, size * 0.2); cx.strokeText(s, x + 1, y + size * 0.05); const m = METAL[c]; if (m) { const q = cx.createLinearGradient(0, y - size * 0.75, 0, y); q.addColorStop(0, m[0]); q.addColorStop(0.45, m[1]); q.addColorStop(0.54, m[2]); q.addColorStop(1, m[3]); cx.fillStyle = q; } else cx.fillStyle = c; cx.fillText(s, x, y); cx.restore();
+  size = size < 13 ? 8 : Math.round(size); const key = s + '|' + size + '|' + c; let t = TX.get(key);
+  if (!t) {
+    const small = size === 8, font = small ? `8px ${PIX}` : `${size}px ${BIG}`, pad = small ? 2 : Math.ceil(size * 0.4), up = small ? 10 : Math.ceil(size * 1.1); cx.save(); cx.font = font; const w = Math.ceil(cx.measureText(s).width); cx.restore();
+    const k = mk(w + pad * 2, up + pad), g2 = k.getContext('2d'); g2.font = font; g2.translate(pad, up);
+    if (small) { g2.fillStyle = INK; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 2]]) g2.fillText(s, a, b); g2.fillStyle = c; g2.fillText(s, 0, 0); }
+    else { g2.lineJoin = 'miter'; g2.miterLimit = 3; g2.transform(1, 0, -0.14, 1, 0, 0); g2.strokeStyle = INK; g2.lineWidth = Math.max(3, size * 0.2); g2.strokeText(s, 1, size * 0.05); const m = METAL[c]; if (m) { const q = g2.createLinearGradient(0, -size * 0.75, 0, 0); q.addColorStop(0, m[0]); q.addColorStop(0.45, m[1]); q.addColorStop(0.54, m[2]); q.addColorStop(1, m[3]); g2.fillStyle = q; } else g2.fillStyle = c; g2.fillText(s, 0, 0); }
+    if (TX.size > 200) TX.clear(); t = { k: freeze(k), w, pad, up }; TX.set(key, t);
+  }
+  cx.drawImage(t.k, Math.round(x - (al === 'center' ? t.w / 2 : al === 'right' ? t.w : 0)) - t.pad, Math.round(y) - t.up);
 }
 
-// Each fighter's sprite is kept and remade twelve times a second, or at once
-// when the pose changes: cheaper, and the stepped motion of the era.
-const FIG = {}, tmp = []; let rough = false;       // rough: fewer remakes, on a slow TV
-function putFighter(f, x, y, o = {}) {
-  const s = o.s || 1.32, big = s > 1.35, key = (o.key || 'f') + f.i + (big ? 'b' : ''), w = (big ? 270 : 210), h = (big ? 230 : 180);
-  let F = FIG[key]; if (!F || F.c.width !== w) F = FIG[key] = { c: mk(w, h), gh: mk(w, h), t: -99 }; const ox = w / 2, oy = (big ? 206 : 150), id = f.ch + f.want + f.face + f.st + f.look + s;
-  if (F.id !== id || clock - F.t >= (rough ? 8 : 5) || clock < F.t) {
-    const T = POSES(f.ch), idle = f.want === 'idle' || f.want === 'block' || f.want === 'crouch', dog = f.ch === 'gus', c = clock; tmp.length = 0; tmp.push(...f.ps); const p = tmp;
-    if (idle) p[1] += Math.sin(c * 0.09 + f.i * 2) * 0.7;
-    if (!dog) {
-      if (idle) { p[9] += Math.sin(c * 0.09 + f.i * 2 + 1) * 1.2; p[11] += Math.sin(c * 0.09 + f.i * 2 + 1.6) * 1.2; }
-      if (f.st === 'walk' || f.stride) { const q = c * (f.stride ? 0.5 : 0.2) * (f.stride ? 1 : Math.sign(f.vx * f.face) || 1), a = f.stride ? 20 : 13; p[4] = Math.cos(q) * a + 1; p[5] = Math.max(0, -Math.sin(q)) * 7; p[6] = -Math.cos(q) * a - 1; p[7] = Math.max(0, Math.sin(q)) * 7; p[1] += Math.abs(Math.sin(q)) * 1.4; }
-      if (f.want === 'dizzy') { p[2] += Math.sin(c * 0.1) * 12; p[3] += Math.cos(c * 0.1) * 14; }
-      if (f.spin) p[12] = f.spin;
-    }
-    const low = f.want === 'down' || f.want === 'fall', face = f.hp <= 0 ? 'ko' : f.st === 'hurt' || low || f.st === 'dizzy' ? 'hurt' : f.st === 'win' ? 'win' : f.st === 'move' ? (dog && f.want !== 'shake' ? 'bite' : f.m && f.m.face || 'mad') : '';
-    figure(F.c, f.ch, p, f.look, { face, alt: f.alt, chair: f.chair, t: c + f.i * 30 }, ox, oy, s, f.face); F.id = id; F.t = clock;
-  }
-  const px = Math.round(x - ox + (f.jit || 0)), py = Math.round(y - oy - (f.lift || 0));
-  // Fast moves leave a trail of where the body was a moment ago.
-  if (o.trail) { const q = F.gh.getContext('2d'); if (F.tr && clock - F.tr.t < 12 && clock >= F.tr.t) { cx.globalAlpha = 0.3; cx.drawImage(F.gh, F.tr.x, F.tr.y, w, h); cx.globalAlpha = 1; } if (!F.tr || clock - F.tr.t > 5 || clock < F.tr.t) { q.globalCompositeOperation = 'copy'; q.drawImage(F.c, 0, 0); F.tr = { t: clock, x: px, y: py }; } }
-  if (f.sink) { cx.save(); cx.beginPath(); cx.rect(px, py, w, y + 1 - py); cx.clip(); cx.drawImage(F.c, px, py + f.sink * s, w, h); cx.restore(); } else cx.drawImage(F.c, px, py, w, h);
+// Sprites. Drawing a figure costs a Chromecast 30 to 60 ms, several frames'
+// worth, so nothing is drawn during a fight: every frame of animation is made
+// ahead, on the picker and versus screens, and then only stamped. A frame's
+// name is pose, cycle, step, face and chair; all face right, and are flipped.
+const SPR = new Map(), queue = []; let spriteMiss = 0;
+// The pose alone decides the face, so the list of sprites is short and complete.
+const CALM = { idle: 1, crouch: 1, block: 1, jump: 1, run: 1 }, GLAD = { win: 1, flop: 1, sit: 1 };
+function frameOf(f) {
+  let w = f.want || 'idle'; const dog = f.ch === 'gus', c = clock, step = (k, n) => ((Math.floor(c * k / (Math.PI * 2) * n) + f.i * 2) % n + n) % n; let kind = '', n = 0;
+  if (f.spin) { w = 'win'; kind = 's'; n = Math.round(f.spin / 45) & 7; }
+  else if (!dog && (f.stride || w === 'ram')) { w = 'ram'; kind = 'r'; n = step(0.5, 6); }
+  else if (!dog && f.st === 'walk') { kind = 'w'; n = step(0.2, 8); if (f.vx * f.face < 0) n = 7 - n; }
+  else if (dog && w === 'run') { kind = 'r'; n = step(0.55, 6); }
+  else if (w === 'idle') { kind = 'b'; n = step(0.09, 4); }
+  else if (w === 'dizzy') { kind = 'd'; n = step(0.1, 4); }
+  else if (dog && w === 'win') { kind = 'g'; n = step(0.35, 4); }
+  const face = w === 'fall' || w === 'down' ? (f.hp <= 0 ? 'ko' : 'hurt') : w === 'hurt' || w === 'dizzy' ? 'hurt' : kind === 's' ? 'mad' : GLAD[w] ? 'win' : w === 'run' && f.st === 'move' ? 'bite' : CALM[w] && !(kind === 'r' && !dog) ? '' : dog && w !== 'shake' ? 'bite' : 'mad';
+  return `${w}|${kind}|${n}|${face}|${w === 'sit' ? 1 : ''}`;
 }
-let camX = W / 2; const l0 = () => Math.round(camX - VW / 2);
+const who = (ch, look, alt) => ch + (ch === 'gus' ? '' : [].concat(look).join('')) + (alt ? 'a' : '');
+function sprite(ch, look, alt, name, s) {
+  const key = who(ch, look, alt) + '|' + s + '|' + name; let q = SPR.get(key); if (q) return q;
+  const [want, kind, ns, face, chair] = name.split('|'), n = +ns, T = POSES(ch), p = (T[want] || T.idle).slice(), dog = ch === 'gus', a4 = n * Math.PI / 2; let t = 0;
+  if (kind === 'b') { p[1] += Math.sin(a4) * 0.8; if (dog) t = a4 / 0.25; else { p[9] += Math.sin(a4 + 1) * 1.3; p[11] += Math.sin(a4 + 1.6) * 1.3; } }
+  if (!dog && (kind === 'w' || kind === 'r')) { const q = n / (kind === 'w' ? 8 : 6) * Math.PI * 2, a = kind === 'r' ? 20 : 13; p[4] = Math.cos(q) * a + 1; p[5] = Math.max(0, -Math.sin(q)) * 7; p[6] = -Math.cos(q) * a - 1; p[7] = Math.max(0, Math.sin(q)) * 7; p[1] += Math.abs(Math.sin(q)) * 1.4; }
+  if (dog && kind === 'r') t = n / 6 * Math.PI * 2 / 0.55; if (kind === 'g') t = a4 / 0.7;
+  if (kind === 'd') { if (dog) t = a4 / 0.1; else { p[2] += Math.sin(a4) * 12; p[3] += Math.cos(a4) * 14; } }
+  if (kind === 's') p[12] = n * 45;
+  const big = s > 1.35, w = big ? 270 : 210, h = big ? 230 : 180, ox = w / 2, oy = big ? 206 : 150, t0 = figure(scratch(w, h), ch, p, look, { face, alt, chair: !!chair, t }, ox, oy, s, 1);
+  const [x0, y0, x1, y1] = box, c = mk(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1)); c.getContext('2d').drawImage(t0, -x0, -y0);
+  q = { c: freeze(c), x: x0 - ox, y: y0 - oy }; SPR.set(key, q); return q;
+}
+const scr = {}, scratch = (w, h) => scr[w] || (scr[w] = mk(w, h));
+// What a fighter may need, commonest first.
+const many = (p, n, f = '') => Array.from({ length: n }, (_, i) => `${p}|${i}|${f}|`);
+const NORMAL = ['jabW', 'jab', 'jab2', 'kickW', 'kick', 'swpW', 'swp', 'upW', 'up', 'airP', 'airK'], one = (l, f) => l.map(p => `${p}||0|${f}|`);
+const HURT = ['hurt||0|hurt|', 'fall||0|hurt|', 'down||0|hurt|', 'fall||0|ko|', 'down||0|ko|', ...many('dizzy|d', 4, 'hurt')];
+const SETS = {
+  gus: [...many('idle|b', 4), ...many('run|r', 6), ...one(['jump', 'block', 'crouch'], ''), ...one(NORMAL, 'bite'), ...HURT, ...many('run|r', 6, 'bite'), 'shake||0|mad|', ...many('win|g', 4, 'win')],
+  human: [...many('idle|b', 4), ...many('idle|w', 8), ...one(['jump', 'block', 'crouch'], ''), ...one(NORMAL, 'mad'), ...HURT, 'win||0|win|'],
+  mandi: [...one(['throwW', 'throw', 'palm', 'glare'], 'mad'), ...many('win|s', 8, 'mad')], davenn: [...one(['throwW', 'throw', 'low', 'point'], 'mad'), ...many('ram|r', 6, 'mad')], cory: [...one(['throwW', 'bowl'], 'mad'), ...many('ram|r', 6, 'mad'), 'flop||0|win|', 'sit||0|win|1'],
+};
+let warmSig = '';
+function warm(list) {   // list of [ch, look, alt]
+  const sig = list.map(a => who(...a)).join(); if (sig === warmSig) return; warmSig = sig; queue.length = 0; if (SPR.size > 320) SPR.clear();
+  const sets = list.map(([ch, look, alt]) => (ch === 'gus' ? SETS.gus : SETS.human.concat(SETS[ch])).map(n => [ch, look, alt, n, SIZE]));
+  for (let i = 0; i < 90; i++) for (const s of sets) if (s[i]) queue.push(s[i]);
+}
+// A slice of that work each frame, leaving the picture time to move.
+function warmStep(ms) { const t = performance.now(); while (queue.length) { sprite(...queue.shift()); if (performance.now() - t > ms) break; } }
+const SIZE = 1.32;
+function putFighter(f, x, y, o = {}) {
+  const s = o.s || SIZE, name = o.name || frameOf(f); if (s === SIZE && !SPR.has(who(f.ch, f.look, f.alt) + '|' + s + '|' + name)) { spriteMiss++; if (window.onMiss) onMiss(f.ch + ' ' + name); }
+  const q = sprite(f.ch, f.look, f.alt, name, s), w = q.c.width, h = q.c.height, px = Math.round(x + (f.jit || 0)) + (f.face < 0 ? -q.x - w : q.x), py = Math.round(y - (f.lift || 0)) + q.y;
+  const stamp = (c, a, b, d) => { if (d > 0) return cx.drawImage(c, a, b); cx.save(); cx.translate(a + c.width, b); cx.scale(-1, 1); cx.drawImage(c, 0, 0); cx.restore(); };
+  // Fast moves leave a trail of where the body was a moment ago.
+  if (o.trail) { const t = f.tr; if (t && clock - t.t < 12 && clock >= t.t) { cx.globalAlpha = 0.3; stamp(t.c, t.x, t.y, t.d); cx.globalAlpha = 1; } if (!t || clock - t.t > 5 || clock < t.t) f.tr = { t: clock, c: q.c, x: px, y: py, d: f.face }; }
+  if (f.sink) { cx.save(); cx.beginPath(); cx.rect(px, py, w, y + 1 - py); cx.clip(); stamp(q.c, px, Math.round(py + f.sink * s), f.face); cx.restore(); } else stamp(q.c, px, py, f.face);
+}
+let camX = W / 2, camAt = 0; const l0 = () => Math.round(camX - VW / 2);
 const sphere = (r, c) => { const q = cx.createRadialGradient(-r * 0.35, -r * 0.4, 0, 0, 0, r); q.addColorStop(0, shade(c, 0.55)); q.addColorStop(0.35, c); q.addColorStop(1, shade(c, -0.8)); cx.fillStyle = q; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill(); };
 function drawProj(p) {
   cx.save(); cx.translate(Math.round(p.x), Math.round(FLOOR - p.y)); g = cx; if (p.k !== 'crate') { cx.globalCompositeOperation = 'lighter'; glow(cx, { ball: '#b8d02a66', flop: '#d8487a66', code: '#3cf08a77', bowl: '#8a5af066' }[p.k], 0, 0, 20); cx.globalCompositeOperation = 'source-over'; }
@@ -1097,7 +1157,7 @@ function drawFx(e) {
   cx.globalAlpha = 1;
 }
 function drawFight() {
-  const [a, b] = G.f; camX = clamp(lerp(camX, (a.x + b.x) / 2, 0.14), VW / 2, W - VW / 2); cx.save();
+  const [a, b] = G.f; if (camAt !== clock) { const n = clamp(clock - camAt, 1, 6); camAt = clock; camX = lerp(camX, (a.x + b.x) / 2, 1 - Math.pow(0.86, n)); } camX = clamp(camX, VW / 2, W - VW / 2); cx.save();
   if (G.shake > 0.6) cx.translate(Math.round(rnd(-G.shake, G.shake) * 0.4), Math.round(rnd(-G.shake, G.shake) * 0.5));
   drawStage(G.stage, camX); if (G.cine) { cx.fillStyle = 'rgba(4,2,12,0.72)'; cx.fillRect(-20, -20, VW + 40, VH + 40); }
   cx.translate(-l0(), -TOP); const back = a.st === 'move' ? [b, a] : [a, b], dim = o => { cx.globalAlpha = 0.5; o(); cx.globalAlpha = 1; };
@@ -1108,19 +1168,26 @@ function drawFight() {
     if (f.tape > 0) { const x0 = Math.round(f.x + f.face * 28), n = Math.round(f.tape), lx = f.face > 0 ? x0 : x0 - n; rect(cx, INK, lx, FLOOR - 11, n, 6); rect(cx, '#d9a82a', lx, FLOOR - 10, n, 4); rect(cx, '#fbe08a', lx, FLOOR - 10, n, 1); for (let i = 6; i < n; i += 7) rect(cx, INK, x0 + f.face * i, FLOOR - 8, 1, 2); rect(cx, INK, x0 - 7, FLOOR - 19, 14, 15); rect(cx, '#8f2a22', x0 - 6, FLOOR - 18, 12, 13); rect(cx, '#d0584a', x0 - 6, FLOOR - 18, 12, 1); }
     if (f.st === 'dizzy') for (let i = 0; i < 4; i++) { const q = clock * 0.12 + i * 1.57; rect(cx, '#f0c45a', Math.round(f.x + Math.cos(q) * 15), Math.round(FLOOR - f.c.h * 1.32 - 12 + Math.sin(q) * 4), 3, 3); }
   }
+  for (const f of G.f) if (f.guard < 60) { const gx = Math.round(f.x) - 14, gy = FLOOR - f.y - f.c.h * 1.32 - 24; rect(cx, INK, gx - 1, gy - 1, 30, 4); rect(cx, '#5fb8ff', gx, gy, Math.round(28 * f.guard / 100), 2); }
   // After the match Gus trots in to look after whoever lost, unless he is fighting.
-  if (G.ph === 'mend' && a.ch !== 'gus' && b.ch !== 'gus') { const v = G.f[1 - G.rw.i], tx = v.x - v.face * 36 - 38, x = Math.min(tx, l0() - 50 + G.t * 3.4), run = x < tx; putFighter({ ch: 'gus', i: 0, ps: DP[run ? 'run' : 'idle'], want: 'run', face: 1, hp: 100, st: run ? '' : 'win', look: 0 }, x, FLOOR + 3, { key: 'g' }); if (!run && clock % 50 < 30) txt('slurp', x + 34, FLOOR - 54, 8, '#d0687a'); }
+  if (G.ph === 'mend' && a.ch !== 'gus' && b.ch !== 'gus') { const v = G.f[1 - G.rw.i], tx = v.x - v.face * 36 - 38, x = Math.min(tx, l0() - 50 + G.t * 3.4), run = x < tx; putFighter({ ch: 'gus', i: 0, ps: DP[run ? 'run' : 'idle'], want: 'run', face: 1, hp: 100, st: run ? '' : 'win', look: 0 }, x, FLOOR + 3, {}); if (!run && clock % 50 < 30) txt('slurp', x + 34, FLOOR - 54, 8, '#d0687a'); }
   G.proj.forEach(drawProj); G.fx.forEach(e => e.cmb || drawFx(e)); cx.restore(); if (STAGES[G.stage].rain) rainFx(); hud();
 }
 const bevel = (x, y, w, h, c = '#5d6170') => { rect(cx, INK, x - 1, y - 1, w + 2, h + 2); rect(cx, shade(c, 0.45), x, y, w, h); rect(cx, shade(c, -0.55), x + 1, y + 1, w - 1, h - 1); rect(cx, c, x + 1, y + 1, w - 2, h - 2); };
+// Everything the bars and words depend on. Same as last time: nothing to draw.
+let hudSig = '';
 function hud() {
+  const on = c => clock % c < c / 2, sig = [G.ph, Math.ceil(G.timer / 60), G.f.map(f => [f.ch, Math.round(f.hp * 1.56), Math.round(f.lag * 1.56), f.hp <= 28 && on(16), Math.round(f.meter), f.meter >= 100 && (clock & 15) >> 1, f.wins, !!(P.get(f.pid) && P.get(f.pid).here)]), G.cine && G.cine.t, G.ban && [G.ban.txt, Math.min(15, G.ban.t), Math.max(0, G.ban.t - G.ban.n + 10)], G.ph === 'mend' && G.t > 120 && clock % 50 < 34, G.fx.map(e => e.cmb ? [e.txt, e.x > W / 2, Math.max(0, 12 - e.n + e.t) >> 1] : 0).filter(Boolean)].join();
+  if (sig === hudSig) return; hudSig = sig; cx = hudCx; cx.clearRect(0, 0, VW, VH); try { drawHud(); } finally { cx = mainCx; }
+}
+function clearHud() { if (hudSig) { hudSig = ''; hudCx.clearRect(0, 0, VW, VH); } }
+function drawHud() {
   G.f.forEach((f, i) => {
     const x0 = i ? 216 : 8, w = 160, y = 10, al = i ? 'right' : 'left', X = i ? x0 + w : x0, bar = (v, c, yy, h, q) => { const n = Math.round(q * clamp(v, 0, 100) / 100); rect(cx, c, i ? X - n - 2 : X + 2, yy, n, h); };
     bevel(x0, y, w, 13); rect(cx, INK, x0 + 2, y + 2, w - 4, 9); rect(cx, '#3a0a0e', x0 + 2, y + 2, w - 4, 9); bar(f.lag, '#e9dcc0', y + 2, 9, w - 4); const low = f.hp <= 28 && clock % 16 < 8; bar(f.hp, low ? '#ff5a3c' : '#8a5a12', y + 2, 9, w - 4); bar(f.hp, low ? '#ffa08a' : '#e8a82a', y + 3, 6, w - 4); bar(f.hp, low ? '#fff' : '#ffe68a', y + 3, 2, w - 4);
     txt(f.c.name.toUpperCase(), i ? X - 1 : X + 1, 35, 8, BONE, al); if (!P.has(f.pid) || !P.get(f.pid).here) txt('CPU', i ? X - 62 : X + 62, 35, 8, '#8f93a6', al);
     for (let k = 0; k < 2; k++) { const px = i ? x0 + 4 + k * 12 : x0 + w - 12 - k * 12; bevel(px, 27, 8, 8); rect(cx, k < f.wins ? '#ffcf4a' : '#1a1824', px + 2, 29, 4, 4); }
     bevel(i ? 270 : 8, 200, 106, 8); rect(cx, INK, i ? 272 : 10, 202, 102, 4); { const full = f.meter >= 100, n = Math.round(1.02 * f.meter); rect(cx, full ? (clock % 12 < 6 ? '#fff' : '#ff7a2e') : '#2f7fb0', i ? 374 - n : 10, 202, n, 4); rect(cx, full ? '#fff' : '#8fdcff', i ? 374 - n : 10, 202, n, 1); if (full) txt('SUPER', i ? 376 : 8, 196, 8, clock % 16 < 8 ? '#ffcf4a' : '#ff7a2e', al); }
-    if (f.guard < 60) { const gx = Math.round(f.x - l0()) - 14, gy = FLOOR - TOP - f.y - f.c.h * 1.32 - 24; rect(cx, INK, gx - 1, gy - 1, 30, 4); rect(cx, '#5fb8ff', gx, gy, Math.round(28 * f.guard / 100), 2); }
   });
   bevel(173, 6, 38, 24); rect(cx, '#0c0a14', 176, 9, 32, 18); const s = Math.max(0, Math.ceil(G.timer / 60)); cx.save(); cx.font = `16px ${PIX}`; cx.textAlign = 'center'; cx.fillStyle = s < 10 ? '#ff4a2e' : '#f0b53a'; cx.fillText(String(s).padStart(2, '0'), 193, 27); cx.restore();
   if (G.cine) { const c = G.cine, q = Math.min(1, c.t / 9), n = VW * q; rect(cx, c.f.i ? '#0f3a52' : '#6a1a10', c.f.i ? VW - n : 0, 78, n, 46); rect(cx, c.f.i ? '#5fc0e0' : '#f08a2e', c.f.i ? VW - n : 0, 77, n, 1); rect(cx, c.f.i ? '#5fc0e0' : '#f08a2e', c.f.i ? VW - n : 0, 124, n, 1); for (let i = 0; i < 14; i++) rect(cx, '#ffffff33', (i * 71 + c.t * 15 * (c.f.i ? -1 : 1) + 4000) % VW, 80 + i * 3, 34, 1); txt(c.txt.toUpperCase(), VW / 2 + (c.f.i ? 1 : -1) * (1 - q) * 260, 111, 30, c.f.i ? 'ice' : 'gold'); }
@@ -1131,34 +1198,38 @@ function hud() {
 const still = (ch, i, look, st, face) => ({ ch, i, ps: POSES(ch)[st === 'win' ? 'win' : 'idle'], want: st === 'win' ? '' : 'idle', st, face, hp: 100, look: lookOf(look, DEF[ch]) });
 const embers = () => { for (let i = 0; i < 26; i++) { const y = (i * 53 + clock * (0.4 + i % 4 * 0.2)) % 226; rect(cx, i % 3 ? '#a8380f' : '#ffb02e', Math.round((i * 89 + Math.sin(clock * 0.02 + i) * 9) % VW), Math.round(VH - y), 1 + (i % 5 === 0), 1 + (i % 5 === 0)); } };
 function drawSelect() {
-  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); const q = upNext();
+  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); const q = upNext(); warm(q.slice(0, 2).map(p => [p.sel, lookOf(p.look, DEF[p.sel]), false]));
   [0, 1].forEach(i => { const p = q[i], x = i ? 322 : 62, rd = p && p.rd === G.mn, c = i ? '#3aa0c0' : '#e0602a'; cx.globalCompositeOperation = 'lighter'; glow(cx, c + '55', x, 130, 74); cx.globalCompositeOperation = 'source-over'; circ(cx, INK, x, 185, 52, 9); circ(cx, shade(c, -0.55), x, 183, 48, 7); circ(cx, shade(c, -0.75), x, 183, 42, 5);
-    if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184, { s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
+    if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184 + (rd ? 0 : clock >> 5 & 1), { name: rd ? 'win||0|win|' : 'idle||0||', s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
     else { txt('?', x, 160, 64, i ? 'ice' : 'red'); txt(i && q.length ? 'OR FIGHT CPU' : 'JOIN IN', x, 205, 8, clock % 60 < 40 ? BONE : '#8f93a6'); } });
-  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (G.err) txt(G.err, VW / 2, 120, 8);
+  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${fps} FPS`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
 }
 function drawVs() {
   const e = 1 - Math.pow(1 - Math.min(1, G.t / 16), 3); rect(cx, grad(cx, 0, VH, '#2c0a0c', '#7a2412', '#1a060a'), 0, 0, VW, VH); cx.save(); cx.beginPath(); cx.moveTo(218, 0); cx.lineTo(VW, 0); cx.lineTo(VW, VH); cx.lineTo(166, VH); cx.clip(); rect(cx, grad(cx, 0, VH, '#060c1c', '#154a66', '#050a16'), 0, 0, VW, VH); cx.restore(); embers();
   g = cx; const jag = []; for (let i = 0; i <= 9; i++) jag.push(218 - i * 5.8 + Math.sin(i * 7 + (clock >> 2)) * 5, i * 24); for (const [w, c] of [[7, '#ffb02e55'], [3, '#ffd98a'], [1, '#fff']]) ln(w, c, ...jag);
-  for (const f of G.f) { const x = lerp(f.i ? 520 : -140, f.i ? 300 : 84, e); putFighter({ ...f, want: 'idle' }, x, 200, { s: f.ch === 'gus' ? 2.1 : 2.05 }); rect(cx, 'rgba(4,2,8,0.6)', f.i ? 196 : 0, 180, 188, 26); txt(f.c.name.toUpperCase(), x, 202, 26, f.i ? 'ice' : 'gold'); }
+  for (const f of G.f) { const x = lerp(f.i ? 520 : -140, f.i ? 300 : 84, e); putFighter(f, x, 200, { name: 'idle||0|mad|', s: f.ch === 'gus' ? 2.1 : 2.05 }); rect(cx, 'rgba(4,2,8,0.6)', f.i ? 196 : 0, 180, 188, 26); txt(f.c.name.toUpperCase(), x, 202, 26, f.i ? 'ice' : 'gold'); }
   if (G.t > 18) txt('VS', VW / 2, 120, 56 * (G.t < 26 ? 2 - (G.t - 18) / 8 : 1), 'red'); txt(STAGES[G.stage].name, VW / 2, 16, 8);
 }
 
-// ── The TV's clock. A slow TV gets fewer frames of animation. ──
+// ── The TV's clock. ──
 // A picture that will not draw must not take the join code or the game with it:
 // the reason goes in the corner of the TV instead of leaving it black.
 let oopsed = ''; const oops = e => { const m = String(e && e.message || e); if (m !== oopsed) { oopsed = m; console.error(e); $('oops').textContent = 'Drawing problem: ' + m; } };
-let lastT = 0, acc = 0, fN = 0, fT = 0;
+let lastT = 0, acc = 0, fN = 0, fT = 0, fps = 0, odd = false;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(100, t - lastT); lastT = t; acc += dt;
   while (acc >= 1000 / 60) { acc -= 1000 / 60; stepGame(); }
-  { fN++; fT += dt; if (fT > 3000) { const fps = fN * 1000 / fT; if (fps < 42) rough = true; fN = fT = 0; } }
+  // Sprites are made between fights; what is left is made a few at a time.
+  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs') { warmStep(10); fN = fT = 0; } }
+  else if (G.ph === 'fight') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); fN = fT = 0; if (fps < 50 && !rough) { rough = true; $('crt').hidden = true; } } }
   $('join').hidden = G.ph !== 'select' || !net.code; broadcast(t); music();
-  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.ph === 'select') drawSelect(); else if (G.ph === 'vs') drawVs(); else drawFight(); } catch (e) { oops(e); }
+  // Too slow for 60 pictures a second: an even 30 looks better than an uneven 45.
+  if (rough && (odd = !odd)) return;
+  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.ph === 'select') drawSelect(); else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); }
 }
 if (TV) {
   document.body.classList.add('tv'); $('tv').hidden = false;
-  if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; }).catch(() => {});
+  if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; TX.clear(); hudSig = ''; }).catch(() => {});
   addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.rumpus) { audio(); tellCast(); } });
   if (parent !== window) parent.postMessage('rumpus-ready', location.origin);
   // A computer's keyboard can play too, as phone -1: arrows or WASD, then
