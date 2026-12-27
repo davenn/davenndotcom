@@ -5,8 +5,8 @@ inside the code: `g: 'rumpus'`, the `{ rumpus }` Cast message and the
 `rumpus_` storage keys, kept so pages from before and after still agree.
 
 A fighting game for the living room. The fight is on the TV, and each phone is
-a controller. The fighters are Gus (the dog), Mandi, Davenn, Cory, Cali and
-Levi. There are two games, chosen on the main screen or the fighter picker:
+a controller. The fighters are Gus (the dog), Mandi, Davenn, Cory, Cali,
+Levi, Sarah, Austin and Reed. There are two games, chosen on the main screen or the fighter picker:
 
 - **1v1**: best of three rounds, sixty seconds each. The winner stays on.
 - **Party Brawl**: up to eight at once in one arena, for 60, 90 or 120 seconds.
@@ -82,7 +82,7 @@ holding punch keeps punching. Each fighter has one special (`PSP`).
 - **Drawing** (`drawParty`) works only from a view (`pview`), never the rules'
   own state, so the same code draws on the TV and on a phone. Sprites are the
   same figures made smaller (`PS`), made ahead by `warmParty`; a new pose must
-  be added to `PSET`. The six signature specials were evened out by playing the
+  be added to `PSET`. The nine signature specials were evened out by playing the
   computer against itself.
 
 **With no TV** (`hostHere`), the phone that opens the room runs
@@ -110,6 +110,11 @@ fighters are being picked.
   brown face, brown paws and a bobbed tail. Cali's moves are volleyball, crochet
   and saxophone; Levi's are soccer, skiing, basketball and a closing storm (from
   battle royale games in general: use no names or art from a real one).
+- Sarah's super, Invisi-Line, hides everything but a smile (`f.gone` in 1v1, `f.van`
+  and flag 32 in a party, where only Sarah's own phone draws a faint outline).
+  Deadlift has `grab`, the one kind of hit that goes through a block. Austin's
+  moves are baseball, and the bat sends thrown things back. Reed wears shorts
+  (`KIT.calf`), and Leg Day draws the calves bigger.
 - Poses are lists of numbers in `HP` (people) and `DP` (Gus); `ease` slides
   the drawn pose toward the wanted one. There are no image files.
 
