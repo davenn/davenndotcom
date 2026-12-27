@@ -147,7 +147,10 @@ TV** shows the TV page's address, to open on a laptop or tablet and mirror.
   `fitTable()` draws it as SVG and puts each seat on the middle of its side,
   with this phone's seat on the flat bottom side (`seatAngle`); play goes
   clockwise, to the left. It sizes the table, the played cards and the
-  middle from the space left on screen. The TV keeps its oval. Each played card sits in front of the seat that played it.
+  middle from the space left on screen. The TV keeps its oval.
+- The seats are small name tags with the player's role (dealer, picker,
+  partner). Tapping one opens a bubble with their money, buy-ins and
+  whether a bot plays it, which closes after four seconds (`seatTap`). Each played card sits in front of the seat that played it.
   The middle holds the messages, the blind, the dice and the hand's result.
 - The seats: seat chips (money, dealer, picker, partner once known, bot,
   buy-ins), the felt with the current or last trick, the action buttons for

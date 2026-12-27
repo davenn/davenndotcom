@@ -169,9 +169,10 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
    table takes whatever height the rest of the screen leaves. The CSS
    positions below are only a first guess until fitTable runs. */
 .table { flex: 1 1 0; min-height: 210px; position: relative; container-type: size; margin-bottom: 2px; }
-.table > * { --sw: min(90px, 27cqw); --rx: calc(50cqw - var(--sw) / 2); --ry: min(50cqh - 25px, 40cqw); }
+.table > * { --sw: min(76px, 23cqw); --rx: calc(50cqw - var(--sw) / 2); --ry: min(50cqh - 25px, 40cqw); }
 .tablebg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35)); }
 .chip.seat { position: absolute; z-index: 3; width: var(--sw); transform: translate(-50%, -50%); background: var(--seat);
+  padding: 3px 6px; font: inherit; font-size: 11px; color: inherit; text-align: left; cursor: pointer; border-radius: 8px;
   left: calc(50cqw + var(--cx) * var(--rx)); top: calc(50cqh + var(--cy) * var(--ry)); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
 .chip.seat.me { background: linear-gradient(var(--surface-2), var(--surface-2)), var(--seat); }
 .played { position: absolute; z-index: 2; width: min(50px, 15cqw, 18cqh); transform: translate(-50%, -50%);
@@ -206,6 +207,12 @@ details.rules ul { margin: 10px 0 0 18px; font-size: 12.5px; line-height: 1.65; 
 .chip .badges { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 3px; margin-top: 3px; }
 .chip .bt { flex: none; margin-left: auto; font-size: 9.5px; color: var(--text-muted); font-weight: 400; }
 .chip .badges:empty { display: none; }
+.chip.seat .badges { margin-top: 2px; }
+.chip.open { z-index: 6; }
+.chip .info { position: absolute; left: 50%; transform: translateX(-50%); min-width: 100%; padding: 5px 8px; border-radius: 8px; white-space: nowrap;
+  background: var(--seat); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0,0,0,0.5); font-size: 10.5px; color: var(--text-secondary); text-align: center; }
+.chip .info.up { bottom: calc(100% + 5px); }
+.chip .info.dn { top: calc(100% + 5px); }
 .chip .badges { align-items: center; }
 .b { font-size: 8.5px; letter-spacing: 0.02em; text-transform: uppercase; border-radius: 4px; padding: 1px 3px; white-space: nowrap; background: var(--surface-2); color: var(--text-secondary); }
 .b.pk { background: var(--accent); color: var(--accent-ink); }
@@ -587,17 +594,28 @@ function chipsHTML() {
     const b = [];
     if (i === v.dealer) b.push('<span class="b">Dealer</span>');
     if (i === v.picker) b.push(`<span class="b pk">Picker${v.alone ? ' · alone' : ''}</span>`);
-    if (v.partner !== null && v.partner !== undefined && i === v.partner) b.push(`<span class="b pt">${i === v.me && !v.pknown ? 'Partner (secret)' : 'Partner'}</span>`);
+    if (v.partner !== null && v.partner !== undefined && i === v.partner) b.push(`<span class="b pt">Partner</span>`);
     if (v.n === 4 && teams4().includes(i)) b.push('<span class="b pt">Jacks</span>');
-    if (s.buy) b.push(`<span class="b">${s.buy} buy-in${s.buy > 1 ? 's' : ''}</span>`);
     const d = res ? res.delta[i] : 0;
     const [cx, cy] = seatAngle(i);
-    return `<div class="chip seat${due ? ' due' : ''}${i === v.me ? ' me' : ''}" style="--cx:${cx};--cy:${cy}">
-      <div class="nm">${dotHTML(i)}<span>${esc(s.name)}${i === v.me ? ' (you)' : ''}</span></div>
-      <div class="row2"><span class="money${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</span></div>
-      <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}${s.bot ? '<span class="bt">bot</span>' : ''}</div>
-    </div>`;
+    // Tapping a name tag opens a bubble with the money, buy-ins and roles,
+    // above the tag for the lower seats and below it for the upper ones.
+    const info = infoSeat === i ? `<div class="info ${+cy > 0.1 ? 'up' : 'dn'}">
+        <div class="money${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</div>
+        ${s.buy ? `<div>${s.buy} buy-in${s.buy > 1 ? 's' : ''}</div>` : ''}${s.bot ? '<div>Bot</div>' : ''}</div>` : '';
+    return `<button class="chip seat${due ? ' due' : ''}${i === v.me ? ' me' : ''}${infoSeat === i ? ' open' : ''}" style="--cx:${cx};--cy:${cy}" onclick="seatTap(${i})" aria-label="${esc(s.name)}: show money">
+      <div class="nm">${dotHTML(i)}<span>${esc(s.name)}</span></div>
+      <div class="badges">${res ? (d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : '') : b.join('')}</div>${info}
+    </button>`;
   }).join('');
+}
+// The seat whose money bubble is open, closed again after a few seconds.
+let infoSeat = -1, infoTimer = 0;
+function seatTap(i) {
+  infoSeat = infoSeat === i ? -1 : i;
+  clearTimeout(infoTimer);
+  if (infoSeat >= 0) infoTimer = setTimeout(() => { infoSeat = -1; render(); }, 4000);
+  render();
 }
 // 4-handed: the players of the first two jacks, once both are down.
 function teams4() { return view.jacks && view.jacks.length >= 2 ? [...new Set(view.jacks.slice(0, 2))] : []; }
@@ -758,7 +776,7 @@ window.addEventListener('resize', () => { fitHand(); fitTable(); });
 // on the middle of side k, at angle 90° + k·360/n, so a regular n-sided
 // table with apothem a puts it at a·(cos, sin) from the centre. a is the
 // largest that keeps every seat chip and every corner of the rail inside
-// the box. Played cards, about a third of a wide, go 48% of the way out, and the
+// the box. Played cards, 0.44 of a wide, go 46% of the way out, and the
 // middle gets the clear space between the side seats.
 function fitTable() {
   const t = $('table'), svg = $('tablebg'); if (!t || !svg) return;
@@ -794,8 +812,8 @@ function fitTable() {
     <polygon points="${poly(Rin - 1)}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="2" stroke-linejoin="round"/>`;
   const place = (e, f) => { const x = +e.style.getPropertyValue('--cx'), y = +e.style.getPropertyValue('--cy'); e.style.left = (cx + x * a * f) + 'px'; e.style.top = (cy + y * a * f) + 'px'; };
   seats.forEach(e => place(e, 1));
-  const cw = Math.min(50, a * 0.34);
-  t.querySelectorAll('.played').forEach(e => { e.style.width = cw + 'px'; place(e, 0.48); });
+  const cw = Math.min(70, a * 0.44);
+  t.querySelectorAll('.played').forEach(e => { e.style.width = cw + 'px'; place(e, 0.46); });
   // The middle: as wide as the gap between the side seats, as tall as the gap
   // between the top and bottom seats.
   let gapW = 2 * (a - rail), gapH = 2 * (a - sh / 2) - 8;
