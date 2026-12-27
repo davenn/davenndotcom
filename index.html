@@ -203,37 +203,39 @@
             margin: 0 auto;
             padding: 0 2rem 36px;
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
             gap: 12px;
         }
 
         .app-card {
-            display: block;
+            display: flex;
+            align-items: center;
+            gap: 10px;
             min-width: 0;
             text-decoration: none;
             background: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: 10px;
-            padding: 7px 8px;
+            padding: 7px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.05);
             transition: border-color 0.15s;
         }
 
         .app-card:hover { border-color: var(--card-hover-border); }
 
-        /* Icon in the top left corner, title to its right. */
-        .app-head { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+        /* The icon fills the tile's height; title and description sit to its right. */
+        .app-text { min-width: 0; }
 
         .app-icon {
             flex: none;
-            width: 32px;
-            height: 32px;
+            width: 58px;
+            height: 58px;
             background: var(--nav-bg);
             border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 16px;
+            font-size: 30px;
         }
 
         /* An app whose icon is an image, not an emoji: it fills the tile. */
@@ -298,10 +300,15 @@
             .jump { padding: 0 8px 24px; }
             .section-header { padding: 0 8px 10px; }
             .apps-grid { grid-template-columns: 1fr; padding: 0 8px 28px; gap: 10px; }
-            .app-card { padding: 5px 6px 6px; }
-            .app-head { gap: 7px; }
+            .app-card { padding: 6px; }
+            .app-icon { width: 46px; height: 46px; font-size: 24px; }
             nav, .nav-mobile-menu { padding-left: 8px; padding-right: 8px; }
             footer { padding: 20px 8px; }
+        }
+
+        /* Narrow phones: descriptions wrap to two lines, so the icon grows to match. */
+        @media (max-width: 359px) {
+            .app-icon { width: 58px; height: 58px; font-size: 30px; }
         }
     </style>
 </head>
@@ -341,35 +348,35 @@
 
     <div class="apps-grid">
         <a class="app-card fade-in" href="merrychristmaserik.html">
-            <div class="app-head">
-                <div class="app-icon"><img src="icons/skipatrol.svg" alt=""></div>
+            <div class="app-icon"><img src="icons/skipatrol.svg" alt=""></div>
+            <div class="app-text">
                 <h3 class="app-name">Erik: Ski Patrol</h3>
+                <p class="app-desc">Pixel skiing with one giant puppy</p>
             </div>
-            <p class="app-desc">Pixel skiing with one giant puppy</p>
         </a>
 
         <a class="app-card fade-in" href="buddybrawl.html">
-            <div class="app-head">
-                <div class="app-icon">🐩</div>
+            <div class="app-icon">🐩</div>
+            <div class="app-text">
                 <h3 class="app-name">Buddy Brawl</h3>
+                <p class="app-desc">TV fights, phones as gamepads</p>
             </div>
-            <p class="app-desc">TV fights, phones as gamepads</p>
         </a>
 
         <a class="app-card fade-in" href="cribbage.html">
-            <div class="app-head">
-                <div class="app-icon">🃏</div>
+            <div class="app-icon">🃏</div>
+            <div class="app-text">
                 <h3 class="app-name">Cribbage</h3>
+                <p class="app-desc">Keep score, play online or solo</p>
             </div>
-            <p class="app-desc">Keep score, or play online or solo</p>
         </a>
 
         <a class="app-card fade-in" href="sheepshead.html">
-            <div class="app-head">
-                <div class="app-icon">🐑</div>
+            <div class="app-icon">🐑</div>
+            <div class="app-text">
                 <h3 class="app-name">Sheepshead</h3>
+                <p class="app-desc">4 to 6 phones, bots fill in</p>
             </div>
-            <p class="app-desc">4 to 6 phones, bots fill in</p>
         </a>
 
         <a class="app-card fade-in" href="videopoker.html">
@@ -381,27 +388,27 @@
         </a>
 
         <a class="app-card fade-in" href="facebreaker.html">
-            <div class="app-head">
-                <div class="app-icon">👾</div>
+            <div class="app-icon">👾</div>
+            <div class="app-text">
                 <h3 class="app-name">Face Breaker</h3>
+                <p class="app-desc">Block breaker with your face</p>
             </div>
-            <p class="app-desc">Block breaker with your face as paddle</p>
         </a>
 
         <a class="app-card fade-in" href="crumple.html">
-            <div class="app-head">
-                <div class="app-icon">🗑️</div>
+            <div class="app-icon">🗑️</div>
+            <div class="app-text">
                 <h3 class="app-name">Crumple</h3>
+                <p class="app-desc">Flick paper balls into the bin</p>
             </div>
-            <p class="app-desc">Flick paper balls into the bin</p>
         </a>
 
         <a class="app-card fade-in" href="reactiontest.html">
-            <div class="app-head">
-                <div class="app-icon">⚡</div>
+            <div class="app-icon">⚡</div>
+            <div class="app-text">
                 <h3 class="app-name">Reaction Test</h3>
+                <p class="app-desc">Five rounds, weekly leaderboard</p>
             </div>
-            <p class="app-desc">Five rounds, weekly leaderboard</p>
         </a>
     </div>
 
@@ -412,27 +419,27 @@
 
     <div class="apps-grid">
         <a class="app-card fade-in" href="glucose.html">
-            <div class="app-head">
-                <div class="app-icon">🩸</div>
+            <div class="app-icon">🩸</div>
+            <div class="app-text">
                 <h3 class="app-name">Glucose</h3>
+                <p class="app-desc">Live readings and trends. Private</p>
             </div>
-            <p class="app-desc">Live readings and trends. Private</p>
         </a>
 
         <a class="app-card fade-in" href="movielist.html">
-            <div class="app-head">
-                <div class="app-icon">🍿</div>
+            <div class="app-icon">🍿</div>
+            <div class="app-text">
                 <h3 class="app-name">Cali's Movie List</h3>
+                <p class="app-desc">Tearjerkers and feel-good films</p>
             </div>
-            <p class="app-desc">Tearjerkers and feel-good favorites</p>
         </a>
 
         <a class="app-card fade-in" href="secretsanta.html">
-            <div class="app-head">
-                <div class="app-icon">🎅</div>
+            <div class="app-icon">🎅</div>
+            <div class="app-text">
                 <h3 class="app-name">Secret Santa</h3>
+                <p class="app-desc">Our family gift exchange</p>
             </div>
-            <p class="app-desc">Our family gift exchange</p>
         </a>
     </div>
 
@@ -443,35 +450,35 @@
 
     <div class="apps-grid">
         <a class="app-card fade-in" href="nflpool.html">
-            <div class="app-head">
-                <div class="app-icon">🏈</div>
+            <div class="app-icon">🏈</div>
+            <div class="app-text">
                 <h3 class="app-name">Confidence Pool</h3>
+                <p class="app-desc">NFL picks and live standings</p>
             </div>
-            <p class="app-desc">NFL picks and live standings</p>
         </a>
 
         <a class="app-card fade-in" href="wildcatsxc.html">
-            <div class="app-head">
-                <div class="app-icon"><img src="icons/wildcatsxc-192.png" alt=""></div>
+            <div class="app-icon"><img src="icons/wildcatsxc-192.png" alt=""></div>
+            <div class="app-text">
                 <h3 class="app-name">WildcatsXC</h3>
+                <p class="app-desc">Cross country results. Team PIN</p>
             </div>
-            <p class="app-desc">Cross country results. Team PIN</p>
         </a>
 
         <a class="app-card fade-in" href="buildbuddy.html">
-            <div class="app-head">
-                <div class="app-icon"><img src="icons/buildbuddy.svg" alt=""></div>
+            <div class="app-icon"><img src="icons/buildbuddy.svg" alt=""></div>
+            <div class="app-text">
                 <h3 class="app-name">Build Buddy</h3>
+                <p class="app-desc">Training plan and coach. Private</p>
             </div>
-            <p class="app-desc">Training plan and coach. Private</p>
         </a>
 
         <a class="app-card fade-in" href="tracktimer.html">
-            <div class="app-head">
-                <div class="app-icon">🏃</div>
+            <div class="app-icon">🏃</div>
+            <div class="app-text">
                 <h3 class="app-name">Track Timer</h3>
+                <p class="app-desc">Split times for multiple athletes</p>
             </div>
-            <p class="app-desc">Split times for multiple athletes</p>
         </a>
     </div>
 
@@ -482,67 +489,67 @@
 
     <div class="apps-grid">
         <a class="app-card fade-in" href="dailytasks.html">
-            <div class="app-head">
-                <div class="app-icon">📋</div>
+            <div class="app-icon">📋</div>
+            <div class="app-text">
                 <h3 class="app-name">Daily Tasks</h3>
+                <p class="app-desc">Today's list, a timer per task</p>
             </div>
-            <p class="app-desc">Today's list, with a timer per task</p>
         </a>
 
         <a class="app-card fade-in" href="pomodoro.html">
-            <div class="app-head">
-                <div class="app-icon">🍅</div>
+            <div class="app-icon">🍅</div>
+            <div class="app-text">
                 <h3 class="app-name">Pomodoro</h3>
+                <p class="app-desc">Simple focus timer</p>
             </div>
-            <p class="app-desc">Simple focus timer</p>
         </a>
 
         <a class="app-card fade-in" href="meetingtimer.html">
-            <div class="app-head">
-                <div class="app-icon">⏱️</div>
+            <div class="app-icon">⏱️</div>
+            <div class="app-text">
                 <h3 class="app-name">Meeting Cost Timer</h3>
+                <p class="app-desc">Watch what a meeting costs, live</p>
             </div>
-            <p class="app-desc">Watch what a meeting costs, live</p>
         </a>
 
         <a class="app-card fade-in" href="diyprojects.html">
-            <div class="app-head">
-                <div class="app-icon">🔨</div>
+            <div class="app-icon">🔨</div>
+            <div class="app-text">
                 <h3 class="app-name">DIY Projects</h3>
+                <p class="app-desc">Home projects, from idea to done</p>
             </div>
-            <p class="app-desc">Home projects, from idea to done</p>
         </a>
 
         <a class="app-card fade-in" href="flighttracker.html">
-            <div class="app-head">
-                <div class="app-icon">✈️</div>
+            <div class="app-icon">✈️</div>
+            <div class="app-text">
                 <h3 class="app-name">Flight Tracker</h3>
+                <p class="app-desc">Your lifetime flights on a map</p>
             </div>
-            <p class="app-desc">Your lifetime flights on a map</p>
         </a>
 
         <a class="app-card fade-in" href="toolshare.html">
-            <div class="app-head">
-                <div class="app-icon">🔧</div>
+            <div class="app-icon">🔧</div>
+            <div class="app-text">
                 <h3 class="app-name">Toolshare</h3>
+                <p class="app-desc">Borrow and lend among friends</p>
             </div>
-            <p class="app-desc">Borrow and lend tools with friends</p>
         </a>
 
         <a class="app-card fade-in" href="signspotter.html">
-            <div class="app-head">
-                <div class="app-icon">🤟</div>
+            <div class="app-icon">🤟</div>
+            <div class="app-text">
                 <h3 class="app-name">SignSpotter</h3>
+                <p class="app-desc">Point at things, see the ASL sign</p>
             </div>
-            <p class="app-desc">Point your camera, see the ASL sign</p>
         </a>
 
         <a class="app-card fade-in" href="workapprover.html">
-            <div class="app-head">
-                <div class="app-icon">👍</div>
+            <div class="app-icon">👍</div>
+            <div class="app-text">
                 <h3 class="app-name">Work Approver</h3>
+                <p class="app-desc">Rigorous inspection of your work</p>
             </div>
-            <p class="app-desc">Rigorous inspection of your work</p>
         </a>
     </div>
 
