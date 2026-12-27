@@ -5520,10 +5520,15 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// CRIBBAGE (online, two players)
+// CRIBBAGE (online, two or three players)
 // ══════════════════════════════════════════════════════════════
 // The server runs the game: it shuffles, deals, checks every move and scores
-// it, and sends each player only their own cards. The rules below are a port
+// it, and sends each player only their own cards. A game is for two or three
+// ($S['n']), fixed when it is made. Seats 0 and 1 keep their token hashes and
+// names in cr_games' columns; a third seat keeps them in the game document
+// (tok2, name2), which crView never sends, so the table needed no new column.
+// With three, play passes from each seat to the next (0, 1, 2), each is dealt
+// five, one card from the deck starts the crib and each player adds one. The rules below are a port
 // of the ENGINE block in cribbage.html, kept function for function so the two
 // can be compared; tools/test-cribbage.mjs plays random hands through both and
 // fails if they ever disagree. A card is a number 0..51: rank = c % 13 + 1,
@@ -5618,17 +5623,23 @@ function crCanPlay(array $hand, int $count): bool {
     return false;
 }
 
-// Pegging, the same state machine as the page's: crPegNeeds says what has to
-// happen next, and the caller does it.
+// Pegging, the same state machine as the page's, for two players or three:
+// crPegNeeds says what has to happen next, and the caller does it. Turns pass
+// to the next seat. With three, whoever cannot play says go and the others
+// play on while any of them can; the count resets only when nobody can.
 function crPegStart(array $hands, int $pone): array {
-    return ['left' => [array_values($hands[0]), array_values($hands[1])], 'seq' => [], 'count' => 0,
-            'turn' => $pone, 'last' => null, 'go' => [false, false], 'played' => []];
+    return ['left' => array_map('array_values', array_values($hands)), 'seq' => [], 'count' => 0,
+            'turn' => $pone, 'last' => null, 'go' => array_fill(0, count($hands), false), 'played' => []];
 }
 function crPegNeeds(array $P): array {
-    if (!$P['left'][0] && !$P['left'][1]) return ['kind' => 'end'];
-    $p = $P['turn']; $o = 1 - $p;
+    $any = false;
+    foreach ($P['left'] as $h) if ($h) $any = true;
+    if (!$any) return ['kind' => 'end'];
+    $p = $P['turn'];
     if (crCanPlay($P['left'][$p], $P['count'])) return ['kind' => 'play', 'p' => $p];
-    if (crCanPlay($P['left'][$o], $P['count'])) return ['kind' => $P['left'][$p] && !$P['go'][$p] ? 'go' : 'pass', 'p' => $p];
+    foreach ($P['left'] as $o => $h) {
+        if ($o !== $p && crCanPlay($h, $P['count'])) return ['kind' => $P['left'][$p] && !$P['go'][$p] ? 'go' : 'pass', 'p' => $p];
+    }
     return ['kind' => 'reset', 'p' => $p];
 }
 function crPegPlay(array &$P, int $p, int $c): array {
@@ -5637,48 +5648,57 @@ function crPegPlay(array &$P, int $p, int $c): array {
     $P['played'][] = $c;
     $P['count'] += crVal($c);
     $P['last'] = $p;
-    $P['turn'] = 1 - $p;
+    $P['turn'] = ($p + 1) % count($P['left']);
     return crPegScore($P['seq']);
 }
-function crPegGo(array &$P, int $p): void { $P['go'][$p] = true; $P['turn'] = 1 - $p; }
+function crPegGo(array &$P, int $p): void { $P['go'][$p] = true; $P['turn'] = ($p + 1) % count($P['left']); }
 function crPegResetAward(array $P): ?array {
     return $P['count'] > 0 && $P['count'] < 31 && $P['last'] !== null ? ['p' => $P['last'], 'pts' => 1] : null;
 }
 function crPegClear(array &$P): void {
-    $P['seq'] = []; $P['count'] = 0; $P['go'] = [false, false];
-    $P['turn'] = 1 - $P['last'];
+    $P['seq'] = []; $P['count'] = 0; $P['go'] = array_fill(0, count($P['left']), false);
+    $P['turn'] = ($P['last'] + 1) % count($P['left']);
 }
 // CR-ENGINE:END
 
 // ── The game ──
-// $S is the game document. phase: waiting (one player) → discard → peg →
-// count → discard … until someone reaches 121 → over. events lists what the
-// last move did, in order, for the page to put into words.
+// $S is the game document. phase: waiting (seats still empty) → discard →
+// peg → count → discard … until someone reaches 121 → over. events lists
+// what the last move did, in order, for the page to put into words.
 function crSort(array $cards): array {
     usort($cards, fn($a, $b) => (crRank($a) - crRank($b)) ?: (crSuit($a) - crSuit($b)));
     return $cards;
 }
 
+function crN(array $S): int { return ($S['n'] ?? 2) === 3 ? 3 : 2; }
+
 function crDeal(array &$S): void {
+    $n = crN($S);
+    $size = $n === 3 ? 5 : 6;
     $d = range(0, 51);
     for ($i = 51; $i > 0; $i--) { $j = random_int(0, $i); [$d[$i], $d[$j]] = [$d[$j], $d[$i]]; }
-    $S['hands']   = [crSort(array_slice($d, 0, 6)), crSort(array_slice($d, 6, 6))];
-    $S['starter'] = $d[12];                       // secret until both have discarded
+    $S['hands'] = [];
+    for ($p = 0; $p < $n; $p++) $S['hands'][] = crSort(array_slice($d, $p * $size, $size));
+    $rest = array_slice($d, $n * $size);
+    $S['crib']    = $n === 3 ? [array_shift($rest)] : [];   // three players: the crib's fourth card is off the deck
+    $S['starter'] = $rest[0];                     // secret until everyone has discarded
     $S['cut']     = false;
-    $S['crib']    = [];
-    $S['tossed']  = [false, false];
+    $S['tossed']  = array_fill(0, $n, false);
     $S['peg']     = null;
     $S['counts']  = [];
     $S['base']    = null;
-    $S['ready']   = [false, false];
+    $S['ready']   = array_fill(0, $n, false);
     $S['phase']   = 'discard';
     $S['hand']++;
     $S['events']  = [['e' => 'deal']];
 }
 
-function crNewState(): array {
-    return ['phase' => 'waiting', 'game' => 1, 'hand' => 0, 'scores' => [0, 0], 'dealer' => random_int(0, 1),
-            'wins' => [0, 0], 'winner' => null, 'loser' => 0, 'left' => [false, false], 'events' => []];
+function crNewState(int $n = 2): array {
+    $z = array_fill(0, $n, 0);
+    $S = ['n' => $n, 'phase' => 'waiting', 'game' => 1, 'hand' => 0, 'scores' => $z, 'dealer' => random_int(0, $n - 1),
+          'wins' => $z, 'winner' => null, 'loser' => 0, 'left' => array_fill(0, $n, false), 'events' => []];
+    if ($n === 3) { $S['tok2'] = null; $S['name2'] = ''; }
+    return $S;
 }
 
 function crAward(array &$S, int $p, int $pts): void {
@@ -5687,30 +5707,33 @@ function crAward(array &$S, int $p, int $pts): void {
     if ($S['scores'][$p] < 121) return;
     $S['phase']  = 'over';
     $S['winner'] = $p;
-    $S['loser']  = $S['scores'][1 - $p];
+    $others = $S['scores'];
+    unset($others[$p]);
+    $S['loser']  = min($others);                  // the lowest of the others, for the skunk
     $S['wins'][$p]++;
-    $S['ready']  = [false, false];
+    $S['ready']  = array_fill(0, crN($S), false);
 }
 
-// Count the hands once pegging is over: the pone's hand, the dealer's, then
-// the crib, stopping the moment someone reaches 121.
+// Count the hands once pegging is over: from the dealer's left round to the
+// dealer, then the crib, stopping the moment someone reaches 121.
 function crCount(array &$S): void {
     $S['base'] = $S['scores'];
-    $pone = 1 - $S['dealer'];
-    for ($step = 0; $step < 3; $step++) {
-        $p     = $step === 0 ? $pone : $S['dealer'];
-        $cards = $step === 2 ? $S['crib'] : $S['hands'][$p];
-        $sc    = crScoreHand($cards, $S['starter'], $step === 2);
-        $S['counts'][] = ['p' => $p, 'crib' => $step === 2, 'cards' => crSort($cards), 'items' => $sc['items'], 'total' => $sc['total']];
+    $n = crN($S);
+    for ($step = 0; $step <= $n; $step++) {
+        $crib  = $step === $n;
+        $p     = $crib ? $S['dealer'] : ($S['dealer'] + 1 + $step) % $n;
+        $cards = $crib ? $S['crib'] : $S['hands'][$p];
+        $sc    = crScoreHand($cards, $S['starter'], $crib);
+        $S['counts'][] = ['p' => $p, 'crib' => $crib, 'cards' => crSort($cards), 'items' => $sc['items'], 'total' => $sc['total']];
         crAward($S, $p, $sc['total']);
         if ($S['phase'] === 'over') return;
     }
     $S['phase'] = 'count';
-    $S['ready'] = [false, false];
+    $S['ready'] = array_fill(0, $n, false);
 }
 
 // Run pegging forward through everything nobody has to choose: silent passes,
-// the go point when neither can play (the cleared pile is kept as `pile` so
+// the go point when nobody can play (the cleared pile is kept as `pile` so
 // the page can still show it), and the last card. Stops at a play or a go.
 function crAdvance(array &$S): void {
     while ($S['phase'] === 'peg') {
@@ -5735,25 +5758,26 @@ function crAdvance(array &$S): void {
 // Apply one player's move, or answer the reason it cannot be made.
 function crMove(array &$S, int $me, array $b): ?string {
     $kind = (string)($b['move'] ?? '');
-    $opp  = 1 - $me;
+    $n    = crN($S);
     if ($kind === 'leave') {
         $S['left'][$me] = true;
         $S['events'] = [['e' => 'left', 'p' => $me]];
         return null;
     }
-    if ($S['left'][$opp]) return 'Your opponent has left this game.';
-    if ($S['phase'] === 'waiting') return 'Nobody has joined yet.';
+    if (in_array(true, $S['left'], true)) return $n === 3 ? 'A player has left this game.' : 'Your opponent has left this game.';
+    if ($S['phase'] === 'waiting') return $n === 3 ? 'Not everyone has joined yet.' : 'Nobody has joined yet.';
 
     if ($kind === 'discard') {
-        $cards = array_map('intval', (array)($b['cards'] ?? []));
+        $cards = array_values(array_unique(array_map('intval', (array)($b['cards'] ?? []))));
+        $want  = $n === 3 ? 1 : 2;
         if ($S['phase'] !== 'discard' || $S['tossed'][$me]) return 'It is not time to discard.';
-        if (count($cards) !== 2 || $cards[0] === $cards[1]
-            || !in_array($cards[0], $S['hands'][$me], true) || !in_array($cards[1], $S['hands'][$me], true)) return 'Pick two of your cards.';
+        if (count($cards) !== $want || count(array_diff($cards, $S['hands'][$me]))
+            || count((array)($b['cards'] ?? [])) !== $want) return $want === 1 ? 'Pick one of your cards.' : 'Pick two of your cards.';
         $S['hands'][$me] = array_values(array_diff($S['hands'][$me], $cards));
         array_push($S['crib'], ...$cards);
         $S['tossed'][$me] = true;
         $S['events'] = [['e' => 'toss', 'p' => $me]];
-        if (!$S['tossed'][$opp]) return null;
+        if (in_array(false, $S['tossed'], true)) return null;
         $S['cut'] = true;
         $S['events'][] = ['e' => 'cut', 'c' => $S['starter']];
         if (crRank($S['starter']) === 11) {
@@ -5761,7 +5785,7 @@ function crMove(array &$S, int $me, array $b): ?string {
             crAward($S, $S['dealer'], 2);
         }
         if ($S['phase'] === 'over') return null;
-        $S['peg'] = crPegStart($S['hands'], 1 - $S['dealer']) + ['pile' => [], 'pileCount' => 0];
+        $S['peg'] = crPegStart($S['hands'], ($S['dealer'] + 1) % $n) + ['pile' => [], 'pileCount' => 0];
         $S['phase'] = 'peg';
         crAdvance($S);
         return null;
@@ -5790,20 +5814,21 @@ function crMove(array &$S, int $me, array $b): ?string {
     }
 
     // Ready for the next hand once the counts are seen, or for a rematch once
-    // the game is over. Both players have to be ready; the loser of a game
-    // deals the first hand of the next.
+    // the game is over. Everyone has to be ready. The deal passes to the
+    // left; the next game's first deal goes to the winner's left (with two,
+    // the loser).
     if ($kind === 'ready') {
         if ($S['phase'] !== 'count' && $S['phase'] !== 'over') return 'Nothing to be ready for.';
         $S['ready'][$me] = true;
-        if (!$S['ready'][$opp]) { $S['events'] = [['e' => 'ready', 'p' => $me]]; return null; }
+        if (in_array(false, $S['ready'], true)) { $S['events'] = [['e' => 'ready', 'p' => $me]]; return null; }
         if ($S['phase'] === 'over') {
-            $S['dealer'] = 1 - $S['winner'];
-            $S['scores'] = [0, 0];
+            $S['dealer'] = ($S['winner'] + 1) % $n;
+            $S['scores'] = array_fill(0, $n, 0);
             $S['winner'] = null;
             $S['loser']  = 0;
             $S['game']++;
         } else {
-            $S['dealer'] = 1 - $S['dealer'];
+            $S['dealer'] = ($S['dealer'] + 1) % $n;
         }
         crDeal($S);
         return null;
@@ -5811,15 +5836,21 @@ function crMove(array &$S, int $me, array $b): ?string {
     return 'Unknown move.';
 }
 
-// The game as one seat may see it: their own cards, how many the other holds,
-// and the other's hand only once pegging is over and it is counted.
+// The game as one seat may see it: their own cards, how many each other
+// seat holds (held), and the others' hands only once pegging is over and
+// they are counted (shown, with null for your own). oppLeft and oppHand say
+// the same for the seat after yours, as two-player pages read them.
 function crView(array $row, int $me): array {
     $S = json_decode($row['state'], true);
-    $opp = 1 - $me;
+    $n = crN($S);
+    $opp = ($me + 1) % $n;
     $ph = $S['phase'];
+    $names = [$row['name0'], $row['name1']];
+    if ($n === 3) $names[] = (string)($S['name2'] ?? '');
     $v = [
-        'code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me,
-        'names' => [$row['name0'], $row['name1']],
+        'code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me, 'n' => $n,
+        'names' => $names,
+        'seated' => $n === 3 ? [true, $row['tok1'] !== null, !empty($S['tok2'])] : [true, $row['tok1'] !== null],
         'phase' => $ph, 'game' => $S['game'], 'hand' => $S['hand'],
         'scores' => $S['scores'], 'dealer' => $S['dealer'], 'wins' => $S['wins'],
         'winner' => $S['winner'], 'loser' => $S['loser'], 'left' => $S['left'],
@@ -5828,7 +5859,14 @@ function crView(array $row, int $me): array {
     if ($ph === 'waiting') return $v;
     $P = $S['peg'];
     $pegging = $P && ($ph === 'peg' || ($ph === 'over' && !$S['counts']));
+    $held = []; $shown = [];
+    for ($p = 0; $p < $n; $p++) {
+        $held[]  = $pegging ? count($P['left'][$p]) : ($S['peg'] ? 0 : count($S['hands'][$p]));
+        $shown[] = $S['counts'] && $p !== $me ? $S['hands'][$p] : null;
+    }
     $v += [
+        'held'    => $held,
+        'shown'   => $shown,
         'ready'   => $S['ready'],
         'tossed'  => $S['tossed'],
         'mine'    => $pegging ? $P['left'][$me] : $S['hands'][$me],
@@ -5854,6 +5892,8 @@ function crSeat(array $row): int {
     $h = hash('sha256', (string)($_SERVER['HTTP_X_CR_TOKEN'] ?? ''));
     if (hash_equals($row['tok0'], $h)) return 0;
     if ($row['tok1'] !== null && hash_equals($row['tok1'], $h)) return 1;
+    $tok2 = json_decode($row['state'], true)['tok2'] ?? null;
+    if (is_string($tok2) && hash_equals($tok2, $h)) return 2;
     http_response_code(401); echo json_encode(['error' => 'This device is not playing in that game.']); exit;
 }
 
@@ -5872,13 +5912,15 @@ function crLimit(PDO $pdo, string $kind, int $max): void {
 
 function crCode($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
 
-// POST ?action=cr_new  body: { name }
-// Starts an online cribbage game and takes the first seat. Answers the game's
-// six-character code, which the player sends to a friend, and a seat token the
-// page keeps and sends as X-CR-Token from then on. No account: losing the
-// token means losing the seat. Capped at 20 games per address per hour.
+// POST ?action=cr_new  body: { name, players? }
+// Starts an online cribbage game for two players, or three with players: 3,
+// and takes the first seat. Answers the game's six-character code, which the
+// player sends to their friends, and a seat token the page keeps and sends as
+// X-CR-Token from then on. No account: losing the token means losing the
+// seat. Capped at 20 games per address per hour.
 if ($method === 'POST' && $action === 'cr_new') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $n = (int)($b['players'] ?? 2) === 3 ? 3 : 2;
     crLimit($pdo, 'new', 20);
     $pdo->exec("DELETE FROM cr_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
     $pdo->exec("DELETE FROM cr_push WHERE game_id NOT IN (SELECT id FROM cr_games)");
@@ -5889,7 +5931,7 @@ if ($method === 'POST' && $action === 'cr_new') {
         for ($i = 0; $i < 6; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         try {
             $pdo->prepare("INSERT INTO cr_games (code, tok0, name0, state) VALUES (?, ?, ?, ?)")
-                ->execute([$code, hash('sha256', $token), crName($b['name'] ?? ''), json_encode(crNewState())]);
+                ->execute([$code, hash('sha256', $token), crName($b['name'] ?? ''), json_encode(crNewState($n))]);
             break;
         } catch (PDOException $e) {
             if ($try >= 4) throw $e;                 // a duplicate code, five times running
@@ -5902,9 +5944,9 @@ if ($method === 'POST' && $action === 'cr_new') {
 }
 
 // POST ?action=cr_join  body: { code, name }
-// Takes the second seat of a game from its code and deals the first hand.
-// A game with both seats taken answers 409. Capped at 30 tries per address
-// per hour, so codes cannot be guessed at speed.
+// Takes the next empty seat of a game from its code, and deals the first
+// hand once every seat is taken. A full game answers 409. Capped at 30 tries
+// per address per hour, so codes cannot be guessed at speed.
 if ($method === 'POST' && $action === 'cr_join') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
     crLimit($pdo, 'join', 30);
@@ -5913,18 +5955,30 @@ if ($method === 'POST' && $action === 'cr_join') {
     $st->execute([crCode($b['code'] ?? '')]);
     $row = $st->fetch();
     if (!$row) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No game with that code.']); exit; }
-    if ($row['tok1'] !== null) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That game already has two players.']); exit; }
     $S = json_decode($row['state'], true);
-    crDeal($S);
+    $before = $S;
+    $n = crN($S);
+    if ($row['tok1'] !== null && ($n === 2 || !empty($S['tok2']))) {
+        $pdo->rollBack(); http_response_code(409);
+        echo json_encode(['error' => $n === 3 ? 'That game already has three players.' : 'That game already has two players.']); exit;
+    }
     $token = bin2hex(random_bytes(16));
     $name = crName($b['name'] ?? '');
-    $pdo->prepare("UPDATE cr_games SET tok1 = ?, name1 = ?, state = ?, version = version + 1 WHERE id = ?")
-        ->execute([hash('sha256', $token), $name, json_encode($S), $row['id']]);
+    $seat = $row['tok1'] === null ? 1 : 2;
+    if ($seat === 2) { $S['tok2'] = hash('sha256', $token); $S['name2'] = $name; }
+    if ($seat === $n - 1) crDeal($S);
+    else $S['events'] = [['e' => 'joined', 'p' => $seat]];
+    if ($seat === 1) {
+        $pdo->prepare("UPDATE cr_games SET tok1 = ?, name1 = ?, state = ?, version = version + 1 WHERE id = ?")
+            ->execute([hash('sha256', $token), $name, json_encode($S), $row['id']]);
+        $row = array_merge($row, ['tok1' => '', 'name1' => $name]);
+    } else {
+        $pdo->prepare("UPDATE cr_games SET state = ?, version = version + 1 WHERE id = ?")->execute([json_encode($S), $row['id']]);
+    }
     $pdo->commit();
-    $before = json_decode($row['state'], true);
-    $row = array_merge($row, ['tok1' => '', 'name1' => $name, 'state' => json_encode($S), 'version' => $row['version'] + 1]);
-    echo json_encode(['token' => $token, 'state' => crView($row, 1)]);
-    crNotify($pdo, $row, $before, $S, 1);
+    $row = array_merge($row, ['state' => json_encode($S), 'version' => $row['version'] + 1]);
+    echo json_encode(['token' => $token, 'state' => crView($row, $seat)]);
+    crNotify($pdo, $row, $before, $S, $seat);
     exit;
 }
 
@@ -5949,11 +6003,11 @@ if ($method === 'GET' && $action === 'cr_state') {
 }
 
 // POST ?action=cr_move  body: { code, move, cards?, card? }  header: X-CR-Token
-// One move: discard (cards: the two for the crib), play (card), go, ready
+// One move: discard (cards: the two for the crib, or one with three players), play (card), go, ready
 // (for the next hand, or a rematch once the game is over) or leave. The
 // server checks it is this seat's move and legal, then runs on through
 // anything automatic. Answers the new state, or 409 with the reason and the
-// current state, so the page can catch up. Then, if the move hands the other
+// current state, so the page can catch up. Then, if the move hands another
 // player something to do, sends them a turn notification (crNotify).
 if ($method === 'POST' && $action === 'cr_move') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -6111,7 +6165,7 @@ function crPushSend(PDO $pdo, array $sub, array $msg): int {
 // Does this seat have something to do? (Its move, its discard, or the counts
 // and the next hand or rematch to agree to.)
 function crNeeds(array $S, int $t): bool {
-    if (!empty($S['left'][0]) || !empty($S['left'][1])) return false;
+    if (in_array(true, $S['left'] ?? [], true)) return false;
     $ph = $S['phase'];
     if ($ph === 'discard') return !$S['tossed'][$t];
     if ($ph === 'peg') return (crPegNeeds($S['peg'])['p'] ?? -1) === $t;
@@ -6123,15 +6177,18 @@ function crCardName(int $c): string {
     return ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][$c % 13] . ['♠', '♥', '♦', '♣'][intdiv($c, 13)];
 }
 
-// After seat $mover's move, the words to tell the other seat, or null when
-// there is nothing new for it to do. $before is the game before the move.
-function crTurnMessage(?array $before, array $S, int $mover, string $name): ?string {
-    $t = 1 - $mover;
-    $who = $name !== '' ? $name : 'Your opponent';
+// After seat $mover's move, the words to tell seat $t, or null when there
+// is nothing new for it to do. $before is the game before the move.
+function crTurnMessage(?array $before, array $S, int $mover, array $names, int $t): ?string {
+    $three = crN($S) === 3;
+    $nameOf = fn($p) => ($names[$p] ?? '') !== '' ? $names[$p] : ($three ? 'A player' : 'Your opponent');
+    $who = $nameOf($mover);
+    $toss = $three ? 'a card' : 'two cards';
     $events = $S['events'] ?? [];
     $kinds = array_column($events, 'e');
     if (in_array('left', $kinds, true)) return "$who left the game.";
-    if ($before && $before['phase'] === 'waiting') return "$who joined your game. Pick two cards for the crib.";
+    if (in_array('joined', $kinds, true)) return "$who joined your game. Waiting for one more player.";
+    if ($before && $before['phase'] === 'waiting') return "$who joined your game. Pick $toss for the crib.";
     if ($S['phase'] === 'over' && in_array('ready', $kinds, true)) return "$who wants a rematch.";
     if (!crNeeds($S, $t)) return null;
     $newHand = $before && $before['hand'] !== $S['hand'];
@@ -6139,9 +6196,9 @@ function crTurnMessage(?array $before, array $S, int $mover, string $name): ?str
 
     if ($S['phase'] === 'over') {
         $w = $S['winner'];
-        return ($w === $t ? 'You won ' : "$who won ") . $S['scores'][$w] . ' to ' . $S['loser'] . '.';
+        return ($w === $t ? 'You won ' : $nameOf($w) . ' won ') . $S['scores'][$w] . ' to ' . $S['loser'] . '.';
     }
-    if ($S['phase'] === 'discard') return 'New hand. Pick two cards for the crib.';
+    if ($S['phase'] === 'discard') return "New hand. Pick $toss for the crib.";
     $parts = [];
     foreach ($events as $e) {
         if ($e['e'] === 'play' && $e['p'] === $mover) {
@@ -6155,17 +6212,25 @@ function crTurnMessage(?array $before, array $S, int $mover, string $name): ?str
     return implode(' ', $parts);
 }
 
-// Tell the other seat what the move means for it, if anything. Runs after
+// Tell each other seat what the move means for it, if anything. Runs after
 // the answer has gone to the mover where PHP-FPM allows, so a slow push
 // service never holds up the move.
 function crNotify(PDO $pdo, array $row, ?array $before, array $S, int $mover): void {
-    $text = crTurnMessage($before, $S, $mover, $mover ? $row['name1'] : $row['name0']);
-    if ($text === null) return;
+    $names = [$row['name0'], $row['name1'], (string)($S['name2'] ?? '')];
+    $texts = [];
+    for ($t = 0; $t < crN($S); $t++) {
+        if ($t === $mover) continue;
+        $text = crTurnMessage($before, $S, $mover, $names, $t);
+        if ($text !== null) $texts[$t] = $text;
+    }
+    if (!$texts) return;
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
-    try {
-        crPushSeat($pdo, (int)$row['id'], 1 - $mover, ['title' => 'Cribbage', 'body' => $text, 'tag' => 'cr' . $row['code'], 'url' => '/cribbage.html?go=online']);
-    } catch (Throwable $e) {}
+    foreach ($texts as $t => $text) {
+        try {
+            crPushSeat($pdo, (int)$row['id'], $t, ['title' => 'Cribbage', 'body' => $text, 'tag' => 'cr' . $row['code'], 'url' => '/cribbage.html?go=online']);
+        } catch (Throwable $e) {}
+    }
 }
 
 // GET ?action=cr_push_key

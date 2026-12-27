@@ -222,9 +222,11 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
       // Repeated ranks make pairs; force some by reusing ranks often.
       seqs.push(i % 2 ? seq : seq.map((c, k) => k % 2 ? (c % 13) + 13 * ((Math.floor(c / 13) + 1) % 4) : c).filter((c, k, a) => a.indexOf(c) === k && E.sumVal(a.slice(0, k + 1)) <= 31));
     }
-    for (let g = 0; g < 1000; g++) {
-      const d = E.newDeck(), pone = g % 2;
-      const P = E.pegStart([d.slice(0, 4), d.slice(4, 8)], pone);
+    // Half of them three-handed, as online games for three are.
+    for (let g = 0; g < 2000; g++) {
+      const d = E.newDeck(), three = g % 2 === 1, pone = g % (three ? 3 : 2);
+      const h = three ? [d.slice(0, 4), d.slice(4, 8), d.slice(8, 12)] : [d.slice(0, 4), d.slice(4, 8)];
+      const P = E.pegStart(h, pone);
       const log = [];
       for (let guard = 0; guard < 100; guard++) {
         const need = E.pegNeeds(P);
@@ -236,7 +238,7 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
         } else if (need.kind === 'go' || need.kind === 'pass') { log.push({ k: need.kind, p: need.p }); E.pegGo(P, need.p); }
         else { log.push({ k: 'reset', p: need.p, a: E.pegResetAward(P) }); E.pegClear(P); }
       }
-      outs.push({ h: [d.slice(0, 4), d.slice(4, 8)], pone, log });
+      outs.push({ h, pone, log });
     }
     const script = pm[1] + `
       $in = json_decode(stream_get_contents(STDIN), true);
@@ -261,7 +263,7 @@ const firstPlayable = (P, p) => P.left[p].find(c => E.valOf(c) + P.count <= 31);
     const seqBad = seqs.findIndex((s, i) => s.length && JSON.stringify(E.pegScore(s)) !== JSON.stringify(out.seqs[i]));
     eq('PHP scores 3000 pegging plays the same', seqBad < 0 ? 'same' : { seq: seqs[seqBad], php: out.seqs[seqBad] }, 'same');
     const outBad = out.outs.findIndex(x => x !== null);
-    eq('PHP replays 1000 pegging play-outs the same', outBad < 0 ? 'same' : out.outs[outBad], 'same');
+    eq('PHP replays 2000 pegging play-outs (two and three players) the same', outBad < 0 ? 'same' : out.outs[outBad], 'same');
     // The hand-picked cases above, through PHP too.
     const fixed = [['5H 5D 5C JS', '5S', false], ['3S 3H 4D 4C', '5S', false], ['2H 4H 6H 8H', 'KS', true], ['2H 4H 6H 8H', 'KH', true], ['JS 2H 7D 9C', 'KS', false]];
     const fx = JSON.parse(execFileSync('php', ['-r', pm[1] + `echo json_encode(array_map(fn($h) => crScoreHand($h[0], $h[1], $h[2])['total'], json_decode(stream_get_contents(STDIN), true)));`],

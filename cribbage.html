@@ -1451,7 +1451,7 @@ function paint(M) {
   const cardsHTML = cs => cs.map(c => c == null ? backHTML() : faceHTML(c)).join('');
   opp.classList.toggle('two', !!M.opps);
   if (M.opps) {
-    opp.setAttribute('aria-label', 'The computers’ cards');
+    opp.setAttribute('aria-label', mode === 'online' ? 'The other players’ cards' : 'The computers’ cards');
     setHTML(opp, M.opps.map((cs, i) => `<span class="opp-grp" style="--c:var(--p${i + 1})" aria-label="${M.names[i + 1]}’s cards"><span class="dot"></span>${cardsHTML(cs)}</span>`).join(''));
   } else {
     opp.setAttribute('aria-label', M.names[1] + '’s cards');
@@ -1580,7 +1580,18 @@ let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'online' ? '
 let ov = net ? net.view || null : null;         // the last state the server sent
 let oSel = [], oStep = { key: '', step: -1 }, oBusy = false, oNote = '', oFails = 0, oChanged = Date.now();
 let pollTimer = null;
-let lb = { name: (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })(), code: '' };
+let lb = { name: (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })(), code: '', n: 2 };
+
+// Seats from your side. A game is for two or three (ov.n). Seat me is you,
+// (me + 1) % n plays after you and sits on your left, (me + 2) % n on your
+// right. oOrder() lists the seats in that order, as paint() wants them.
+const oN = () => ov && ov.n === 3 ? 3 : 2;
+const oOrder = () => Array.from({ length: oN() }, (_, i) => (ov.me + i) % oN());
+const oName = p => (ov && ov.names[p]) || (oN() === 3 ? ((p - ov.me + 3) % 3 === 1 ? 'Left' : 'Right') : 'Opponent');
+const oPoss = p => p === ov.me ? 'Your' : `${esc(oName(p))}’s`;
+const oOthersLeft = () => !!ov && !!ov.left && ov.left.some((x, i) => x && i !== ov.me);
+const oToss = () => oN() === 3 ? 1 : 2;
+const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
 // Which game the play view shows; setTab('cpu' | 'online') calls this.
 function setMode(m) {
@@ -1622,7 +1633,7 @@ function applyView(v) {
 function oppToMove() {
   if (!ov) return false;
   const me = ov.me;
-  if (ov.left && ov.left[1 - me]) return false;
+  if (oOthersLeft()) return false;
   if (ov.phase === 'waiting') return true;
   if (ov.phase === 'discard') return ov.tossed[me];
   if (ov.phase === 'peg') return ov.need && ov.need.p !== me;
@@ -1632,7 +1643,7 @@ function oppToMove() {
 function schedulePoll() {
   clearTimeout(pollTimer); pollTimer = null;
   if (mode !== 'online' || !net || tab !== 'play' || document.hidden) return;
-  if (ov && ov.left && ov.left[1 - ov.me]) return;
+  if (oOthersLeft()) return;
   const idle = Date.now() - oChanged;
   let ms = oppToMove() ? 2000 : 8000;
   if (idle > 5 * 60e3) ms = Math.max(ms, 10000);
@@ -1681,7 +1692,7 @@ async function onlineStart(joinCode) {
   if (joinCode !== undefined && code.length !== 6) { oNote = 'A game code is six letters and numbers.'; return renderPlay(); }
   oBusy = true; oNote = ''; renderPlay();
   try {
-    const r = await crCall(joinCode !== undefined ? 'cr_join' : 'cr_new', { name, code });
+    const r = await crCall(joinCode !== undefined ? 'cr_join' : 'cr_new', { name, code, players: lb.n });
     net = { code: r.state.code, token: r.token };
     ov = null; oStep = { key: '', step: -1 };
     applyView(r.state);
@@ -1696,9 +1707,9 @@ async function onlineStart(joinCode) {
 
 function onlineLeave() {
   if (!net) return;
-  const live = ov && ov.phase !== 'waiting' && ov.phase !== 'over' && !(ov.left && ov.left[1 - ov.me]);
-  if (live && !confirm(`Leave this game? ${oppName()} will see that you left.`)) return;
-  if (!(ov && ov.left && ov.left[1 - ov.me])) crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
+  const live = ov && ov.phase !== 'waiting' && ov.phase !== 'over' && !oOthersLeft();
+  if (live && !confirm(`Leave this game? ${oN() === 3 ? 'The others' : oppName()} will see that you left.`)) return;
+  if (!oOthersLeft()) crCall('cr_move', { code: net.code, move: 'leave' }).catch(() => {});
   net = null; ov = null; oSel = []; oNote = '';
   saveNet();
   clearTimeout(pollTimer);
@@ -1708,14 +1719,15 @@ function onlineLeave() {
 async function onlineShare() {
   if (!net) return;
   const url = `${location.origin}/cribbage.html?join=${net.code}`;
-  const text = `Play cribbage with me: ${url} (or enter code ${net.code} in the Cribbage app's multiplayer tab).`;
+  const us = oN() === 3 ? 'us' : 'me';
+  const text = `Play cribbage with ${us}: ${url} (or enter code ${net.code} in the Cribbage app's multiplayer tab).`;
   try {
-    if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with me. Code ${net.code}.`, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with ${us}. Code ${net.code}.`, url }); return; }
     await navigator.clipboard.writeText(text);
-    oNote = 'Link copied. Send it to your friend.';
+    oNote = oN() === 3 ? 'Link copied. Send it to two friends.' : 'Link copied. Send it to your friend.';
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    oNote = `Send your friend this code: ${net.code}`;
+    oNote = `Send ${oN() === 3 ? 'your friends' : 'your friend'} this code: ${net.code}`;
   }
   renderPlay();
 }
@@ -1728,7 +1740,7 @@ function onlineTap(c) {
   if (ov.phase === 'discard' && !ov.tossed[me]) {
     const i = oSel.indexOf(c);
     if (i >= 0) oSel.splice(i, 1);
-    else { oSel.push(c); if (oSel.length > 2) oSel.shift(); }
+    else { oSel.push(c); if (oSel.length > oToss()) oSel.shift(); }
     return renderPlay();
   }
   if (ov.phase === 'peg' && ov.need && ov.need.kind === 'play' && ov.need.p === me && valOf(c) + ov.peg.count <= 31) oMove({ move: 'play', card: c });
@@ -1738,8 +1750,8 @@ function onlineAction() {
   if (!net) return lb.fromLink ? onlineStart(lb.code) : onlineStart();
   if (!ov || oBusy) return;
   const me = ov.me;
-  if (ov.left && ov.left[1 - me]) return onlineLeave();
-  if (ov.phase === 'discard' && !ov.tossed[me] && oSel.length === 2) return oMove({ move: 'discard', cards: oSel.slice() });
+  if (oOthersLeft()) return onlineLeave();
+  if (ov.phase === 'discard' && !ov.tossed[me] && oSel.length === oToss()) return oMove({ move: 'discard', cards: oSel.slice() });
   if (ov.phase === 'peg' && ov.need && ov.need.kind === 'go' && ov.need.p === me) return oMove({ move: 'go' });
   if (ov.phase === 'count' || ov.phase === 'over') {
     const last = ov.counts.length - 1;
@@ -1809,12 +1821,13 @@ async function togglePush() {
 
 // Each event of the last move, in words, from your side.
 function eventsText(v) {
-  const me = v.me, opp = esc(oppName());
-  const who = p => p === me ? 'you' : opp;
-  const does = (p, verb) => p === me ? `You ${verb}` : `${opp} ${verb}s`;
+  const me = v.me, nm = p => esc(oName(p));
+  const who = p => p === me ? 'you' : nm(p);
+  const does = (p, verb) => p === me ? `You ${verb}` : `${nm(p)} ${verb}s`;
   const hasCut = v.events.some(e => e.e === 'cut');
   return v.events.map(e => {
-    if (e.e === 'toss') return e.p !== me && !hasCut ? `${opp} has put two in the crib.` : '';
+    if (e.e === 'toss') return e.p !== me && !hasCut ? `${nm(e.p)} has put ${oN() === 3 ? 'one' : 'two'} in the crib.` : '';
+    if (e.e === 'joined') return e.p !== me ? `${nm(e.p)} joined.` : '';
     if (e.e === 'cut') return `Cut: <b>${cardName(e.c)}</b>.`;
     if (e.e === 'heels') return `His heels, 2 for ${who(e.p)}.`;
     if (e.e === 'play') return does(e.p, 'play') + ` <b>${cardName(e.c)}</b>` + (e.items.length ? `: ${ptsText(e)}.` : '.');
@@ -1828,16 +1841,20 @@ function eventsText(v) {
 function onlineModel() {
   const M = { names: ['You', 'Opponent'], scores: [0, 0], turn: -1, hideHands: true, opp: [], hand: [] };
 
-  // No game yet: start one or join one.
+  // No game yet: start one, for two or three, or join one.
   if (!net) {
     M.table = { cls: 'lobby', html: `
       <label class="lb-field"><span>Your name</span><input id="lb-name" maxlength="16" autocomplete="nickname" placeholder="Optional" value="${esc(lb.name)}" oninput="lb.name = this.value"></label>
       <div class="lb-or">or join a friend’s game</div>
       <div class="lb-join"><input id="lb-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
+      : lb.n === 3 ? 'Play two friends online. Start a game and send them the link, or join one with its code.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
-    M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : 'Start a game', enabled: !oBusy };
-    M.foot = `<span class="ft-btns">${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
+    M.act = { label: oBusy ? 'One moment…' : lb.fromLink ? `Join game ${lb.code}` : lb.n === 3 ? 'Start a game for three' : 'Start a game', enabled: !oBusy };
+    const pc = lb.fromLink ? '' : `<span class="ft-right"><span class="pcount" role="group" aria-label="Players"><button type="button" onclick="lb.n = 2; renderPlay()" title="Two players" aria-pressed="${lb.n !== 3}">2P</button>`
+      + `<button type="button" onclick="lb.n = 3; renderPlay()" title="Three players" aria-pressed="${lb.n === 3}">3P</button></span></span>`;
+    M.foot = `<span class="ft-btns">${castBtnHTML()}${fsBtnHTML()}</span>${pc || '<span></span>'}`;
+    if (lb.n === 3 && !lb.fromLink) { M.names = ['You', 'Left', 'Right']; M.scores = [0, 0, 0]; }
     return M;
   }
   if (!ov) {
@@ -1848,32 +1865,42 @@ function onlineModel() {
     return M;
   }
 
-  const v = ov, me = v.me, op = 1 - me, ph = v.phase, opp = oppName();
-  const L = p => p === me ? 0 : 1;                 // a seat, from your side
-  M.names = ['You', opp];
-  M.scores = [v.scores[me], v.scores[op]];
-  const wins = v.wins[0] + v.wins[1] ? `You ${v.wins[me]} · ${esc(opp)} ${v.wins[op]}` : esc(v.code);
+  const v = ov, me = v.me, n = oN(), ph = v.phase, three = n === 3;
+  const order = oOrder(), others = order.slice(1);
+  const L = p => (p - me + n) % n;                 // a seat, from your side
+  const nm = p => esc(oName(p));
+  const opp = oppName();
+  M.names = order.map(p => p === me ? 'You' : oName(p));
+  M.scores = order.map(p => v.scores[p]);
+  const won = v.wins.some(Boolean);
+  const wins = won ? order.map(p => `${p === me ? 'You' : nm(p)} ${v.wins[p]}`).join(' · ') : esc(v.code);
   M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Leave</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span>${wins}</span>`;
 
   if (ph === 'waiting') {
+    const seated = v.seated || [true, false];
+    const missing = seated.filter(x => !x).length;
+    const joined = others.filter(p => seated[p]).map(nm);
     M.table = { cls: 'lobby', html: `
       <div class="lb-code">${esc(v.code)}</div>
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
-    M.msg = esc(oNote) || 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.'
-      + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
+    const ask = three
+      ? (missing === 2 ? 'Waiting for two friends to join. Send them the link, or have them enter this code under Multiplayer.'
+        : `${andList(joined)} ${joined.length > 1 ? 'are' : 'is'} in. Waiting for one more: send them the link, or have them enter this code under Multiplayer.`)
+      : 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.';
+    M.msg = esc(oNote) || ask + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
     M.act = { label: 'Waiting…', enabled: false };
     M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
     return M;
   }
 
   const P = v.peg;
-  const cribOwner = L(v.dealer);
-  const cribTitle = v.dealer === me ? 'Your crib' : `${opp}’s crib`;
-  const oppLeft = v.left[op];
+  const cribTitle = `${oPoss(v.dealer)} crib`;
+  const held = v.held || order.map(p => p === me ? v.mine.length : v.oppLeft);
+  const shown = v.shown || order.map(p => p === me ? null : v.oppHand);
   let msg = eventsText(v), act = null;
   const counted = v.counts.length > 0;
 
-  // Counting, after pegging: step -1 shows both hands face up, then one
+  // Counting, after pegging: step -1 shows every hand face up, then one
   // count at a time; the scores move up as you step through them.
   const key = v.game + ':' + v.hand;
   if (oStep.key !== key) oStep = { key, step: -1 };
@@ -1883,28 +1910,29 @@ function onlineModel() {
   if (counted && v.base) {
     const s = v.base.slice();
     v.counts.slice(0, step + 1).forEach(k => { s[k.p] = Math.min(WIN_SCORE, s[k.p] + k.total); });
-    M.scores = [s[me], s[op]];
+    M.scores = order.map(p => s[p]);
   }
 
+  // The others' cards: one row, face down until pegging is over. With two
+  // others, two groups (M.opps), left's then right's.
+  const faces = p => counted ? (shown[p] || []) : Array(held[p] || 0).fill(null);
   if (counted && step >= 0) {
     const k = v.counts[step];
-    const title = k.crib ? (k.p === me ? 'Your crib' : `${opp}’s crib`) : (k.p === me ? 'Your hand' : `${opp}’s hand`);
-    M.table = countOf({ title, total: k.total, cards: k.cards, items: k.items }, v.starter);
+    M.table = countOf({ title: `${oPoss(k.p)} ${k.crib ? 'crib' : 'hand'}`, total: k.total, cards: k.cards, items: k.items }, v.starter);
     msg = '';
   } else {
     M.hideHands = false;
     M.table = tableOf({
-      crib: 'back', cribOwner, cribTitle,
+      crib: 'back', cribOwner: L(v.dealer), cribTitle,
       cut: v.starter != null ? v.starter : 'back',
       pile: P && !counted ? (P.seq.length ? P.seq : P.pile) : [],
       pileDim: P && !counted && !P.seq.length,
       count: P && !counted ? P.count : 0,
     });
-    if (counted) {                                   // pegging is over: hands face up
-      M.opp = v.oppHand;
-      M.hand = v.mine.map(c => ({ c }));
-    } else {
-      M.opp = Array(v.oppLeft).fill(null);
+    if (three) M.opps = others.map(faces);
+    else M.opp = faces(others[0]);
+    if (counted) M.hand = v.mine.map(c => ({ c }));     // pegging is over: hands face up
+    else {
       const myPlay = ph === 'peg' && v.need && v.need.kind === 'play' && v.need.p === me && !oBusy;
       M.hand = v.mine.map(c => {
         if (ph === 'discard') return { c, sel: oSel.includes(c), tap: !v.tossed[me] && !oBusy };
@@ -1914,40 +1942,54 @@ function onlineModel() {
     }
   }
 
+  // Who still has to do something, by name (for "Waiting for …").
+  const pending = flags => others.filter(p => !flags[p]);
+  const waitLabel = ps => ps.length === 1 ? `Waiting for ${oName(ps[0])}…` : 'Waiting for the others…';
+
   if (ph === 'discard') {
     M.turn = -1;
     if (!v.tossed[me]) {
-      msg = (msg ? msg + ' ' : '') + `${v.dealer === me ? 'Your' : esc(opp) + '’s'} crib. Pick two cards to put in it.`;
-      const left = 2 - oSel.length;
+      msg = (msg ? msg + ' ' : '') + `${oPoss(v.dealer)} crib. Pick ${three ? 'one card' : 'two cards'} to put in it.`;
+      const left = oToss() - oSel.length;
       act = left ? { label: `Pick ${left} card${left > 1 ? 's' : ''}`, enabled: false }
-                 : { label: v.dealer === me ? 'Put in your crib' : `Put in ${opp}’s crib`, enabled: !oBusy };
+                 : { label: v.dealer === me ? 'Put in your crib' : `Put in ${oName(v.dealer)}’s crib`, enabled: !oBusy };
     } else {
-      msg = `Waiting for ${esc(opp)} to put two in the crib.`;
-      act = { label: `${opp} is choosing…`, enabled: false };
+      const ps = pending(v.tossed);
+      msg = `Waiting for ${andList(ps.map(nm))} to put ${three ? 'a card' : 'two'} in the crib.`;
+      act = { label: ps.length === 1 ? `${oName(ps[0])} is choosing…` : 'The others are choosing…', enabled: false };
     }
   } else if (ph === 'peg') {
-    const n = v.need;
-    M.turn = L(n.p);
-    if (n.p === me && n.kind === 'go') act = { label: 'Go', enabled: !oBusy };
-    else if (n.p === me) act = { label: 'Tap a card to play', enabled: false };
-    else act = { label: `${opp}’s turn`, enabled: false };
-    if (!msg) msg = n.p === me ? 'Your play.' : `${esc(opp)} to play.`;
+    const nd = v.need;
+    M.turn = L(nd.p);
+    if (nd.p === me && nd.kind === 'go') act = { label: 'Go', enabled: !oBusy };
+    else if (nd.p === me) act = { label: 'Tap a card to play', enabled: false };
+    else act = { label: `${oName(nd.p)}’s turn`, enabled: false };
+    if (!msg) msg = nd.p === me ? 'Your play.' : `${nm(nd.p)} to play.`;
   } else if (ph === 'count' || ph === 'over') {
     const atEnd = !counted || step >= lastStep;
+    const readyOthers = others.filter(p => v.ready[p]).map(nm);
     if (!atEnd) act = { label: step < 0 ? 'Count the hands' : 'Next', enabled: true };
     else if (ph === 'over') {
-      const lose = v.loser, skunk = lose < DBL_SKUNK ? ' Double skunk!' : lose < SKUNK ? ' Skunk!' : '';
-      msg = `${v.winner === me ? '<b>You win</b>' : `<b>${esc(opp)} wins</b>`} ${v.scores[v.winner]} to ${lose}.${skunk}`;
-      if (v.ready[op] && !v.ready[me]) msg += ` ${esc(opp)} wants a rematch.`;
-      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Rematch', enabled: !oBusy };
+      const w = v.winner;
+      if (three) {
+        const rest = order.filter(p => p !== w);
+        const skunks = rest.filter(p => v.scores[p] < SKUNK)
+          .map(p => ` ${p === me ? 'You’re' : nm(p) + ' is'} ${v.scores[p] < DBL_SKUNK ? 'double skunked' : 'skunked'}.`).join('');
+        msg = `<b>${w === me ? 'You win' : nm(w) + ' wins'}</b> ${v.scores[w]} to ${rest.map(p => v.scores[p]).sort((a, b) => b - a).join(' and ')}.${skunks}`;
+      } else {
+        const lose = v.loser, skunk = lose < DBL_SKUNK ? ' Double skunk!' : lose < SKUNK ? ' Skunk!' : '';
+        msg = `${w === me ? '<b>You win</b>' : `<b>${esc(opp)} wins</b>`} ${v.scores[w]} to ${lose}.${skunk}`;
+      }
+      if (readyOthers.length && !v.ready[me]) msg += ` ${andList(readyOthers)} ${readyOthers.length > 1 ? 'want' : 'wants'} a rematch.`;
+      act = v.ready[me] ? { label: waitLabel(pending(v.ready)), enabled: false } : { label: 'Rematch', enabled: !oBusy };
     } else {
-      if (v.ready[op] && !v.ready[me]) msg = `${esc(opp)} is ready for the next hand.`;
-      act = v.ready[me] ? { label: `Waiting for ${opp}…`, enabled: false } : { label: 'Next hand', enabled: !oBusy };
+      if (readyOthers.length && !v.ready[me]) msg = `${andList(readyOthers)} ${readyOthers.length > 1 ? 'are' : 'is'} ready for the next hand.`;
+      act = v.ready[me] ? { label: waitLabel(pending(v.ready)), enabled: false } : { label: 'Next hand', enabled: !oBusy };
     }
   }
 
-  if (oppLeft) {
-    msg = `${esc(opp)} has left the game.`;
+  if (oOthersLeft()) {
+    msg = `${andList(others.filter(p => v.left[p]).map(nm))} left the game.`;
     act = { label: 'Leave this game', enabled: true };
     M.turn = -1;
   }

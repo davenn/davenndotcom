@@ -7,8 +7,8 @@ with a `title` and `aria-label`, since there is no text):
   for the common point values, and an undo that actually works.
 - **Computer** (a screen): a game to 121 against the computer or against
   two of them, dealt, pegged and counted for you.
-- **Multiplayer** (two people): an online game against a friend (see
-  [Online](#online)).
+- **Multiplayer** (two people): an online game against a friend, or two
+  friends (see [Online](#online)).
 
 The last two share one play view. `tab` is `score` or `play`
 (`localStorage['cribbage_tab']`) and `mode` is `cpu` or `online`
@@ -74,8 +74,8 @@ Three cards share the one row, so the tab is no taller than with two; the
 numbers are smaller in portrait (about 20 to 30px at three digits) and keep
 their size in landscape, where the cards stack. A win names each other player
 behind a skunk line (`openWinModal`), since with three both can be skunked.
-The computer game has its own 2P / 3P switch (see [Two computers](#two-computers));
-online games are two.
+The computer game has its own 2P / 3P switch (see [Two computers](#two-computers)),
+and so does the online lobby (see [Three online](#three-online)).
 
 ## Peg board
 
@@ -207,25 +207,26 @@ score reaches 100 (`data-digits` on the strip), so three digits always fit.
 
 ## Online
 
-Two players on two devices. The Multiplayer tab opens the lobby: an optional name, **Start a game**, or a code to join. Starting
+Two or three players, each on their own device. The Multiplayer tab opens the lobby: an optional name, **Start a game** (with a 2P / 3P switch in the footer), or a code to join. Starting
 shows the game's six-character code and a **Send the link** button (the share
 sheet where there is one, otherwise the clipboard). The link is
 `cribbage.html?join=CODE`, which opens the lobby with the code filled in.
 
 ### The server runs the game
 
-`api.php` holds the game, not the phones (the `CRIBBAGE (online, two
-players)` section). It shuffles with `random_int`, deals, keeps both hands and
-the starter, checks every move and scores it. `crView` trims the game to what
-one seat may see: your own cards, how many the other player holds, and their
-hand only once pegging is over and it is counted. The starter stays secret
-until both have discarded. So there is nothing in the page, its storage or its
+`api.php` holds the game, not the phones (the `CRIBBAGE (online, two or
+three players)` section). It shuffles with `random_int`, deals, keeps every
+hand and the starter, checks every move and scores it. `crView` trims the
+game to what one seat may see: your own cards, how many each other player
+holds (`held`), and their hands only once pegging is over and they are
+counted (`shown`). The starter stays secret until everyone has discarded. So there is nothing in the page, its storage or its
 network traffic that shows the other hand.
 
 The rules are a PHP port of the page's `ENGINE` block, function for function
 (`crScoreHand`, `crPegScore`, `crPegNeeds` and so on), between `CR-ENGINE:START`
 and `CR-ENGINE:END`. `tools/test-cribbage.mjs` runs 3,000 random hands, 3,000
-pegging plays and 1,000 whole pegging play-outs through both copies (when
+pegging plays and 2,000 whole pegging play-outs, half of them three-handed,
+through both copies (when
 `php` is installed) and fails on any difference. **Change a rule in both
 places**, then run it.
 
@@ -234,24 +235,24 @@ places**, then run it.
 One `cr_games` row per game. `state` is the whole game as JSON, changed only
 under `SELECT … FOR UPDATE`, so two players acting at once (both discarding)
 cannot overwrite each other. `version` counts changes. The phases are
-`waiting` (one player) → `discard` → `peg` → `count` → `discard` … → `over`.
+`waiting` (seats still empty) → `discard` → `peg` → `count` → `discard` … → `over`.
 
 - Pegging runs on by itself through everything nobody chooses (`crAdvance`):
   silent passes, the go point, clearing the count, the last card. It stops at
   a play or a go, which wait for that player. After a go or 31 the cleared pile
   is kept as `pile`, so the page shows it dimmed until the next card.
-- When pegging ends the server counts all three hands at once (`crCount`),
-  pone, dealer, crib, stopping the moment someone reaches 121. It keeps the
+- When pegging ends the server counts every hand at once (`crCount`), from
+  the dealer's left round to the dealer, then the crib, stopping the moment someone reaches 121. It keeps the
   scores from before the count in `base`, and the page steps through the
   counts one at a time, moving the scores up as it goes, as the computer game
   does.
-- The next hand needs both players to press **Next hand** (`ready`). The same
-  goes for **Rematch** once a game is over; the loser deals first, and `wins`
-  keeps the running tally shown in the footer.
+- The next hand needs everyone to press **Next hand** (`ready`). The same
+  goes for **Rematch** once a game is over; the winner's left (with two, the
+  loser) deals first, and `wins` keeps the running tally shown in the footer.
 - `events` lists what the last move did (a card played and its points, a go,
   the cut, his heels…), and the page puts it into words from your side
   (`eventsText`).
-- **Leave** tells the other player, who then sees "has left the game"; the
+- **Leave** tells the other players, who then see "left the game"; the
   game takes no more moves. Games untouched for 60 days are deleted.
 
 Seats have no accounts. `cr_new` and `cr_join` each hand out a random token,
@@ -261,15 +262,33 @@ So a game survives closing the app, but not a move to another device. Making
 games is capped at 20 and joining at 30 per IP per hour (`cr_log`), so codes
 cannot be guessed at speed; codes avoid 0/O and 1/I/L.
 
+### Three online
+
+`cr_new` with `players: 3` makes a game for three (`$S['n']`), fixed for its
+life. It waits until two others have joined from the same code, then deals.
+Seats 0 and 1 keep their token hashes and names in the table's columns; the
+third seat's are in the game JSON (`tok2`, `name2`), which `crSeat` checks and
+`crView` never sends, so the live table needed no `ALTER`. The rules are the
+computer game's three-handed ones: five cards each, one card off the deck to
+start the crib, one discard each, play passes 0 → 1 → 2, and the engine's
+three-player pegging. A move by one seat can notify both others
+(`crNotify` loops over them).
+
+On the page, `oOrder()` lists the seats from yours: you, then the seat that
+plays after you (on your left), then the one after that (on your right). The
+score strip, the board and the two face-down hands (`M.opps`) follow that
+order, so every phone sees itself first. Players with no name show as Left
+and Right.
+
 ### Polling
 
 While the page is open it asks rather than waits to be told (turn
 notifications, below, are for when it is closed). `cr_state` takes the
 version the page has and answers `{same: true}` if nothing changed. The page
-polls every 2 seconds while the move is the other player's, every 8 while it
+polls every 2 seconds while the move is someone else's, every 8 while it
 is yours (the other player can still leave), slower after 5 and 30 minutes of
 nothing happening, and backs off on errors. It stops while the page is hidden,
-on the Score tab, in the computer game, and once the other player has left.
+on the Score tab, in the computer game, and once another player has left.
 Idle polls set `$an_skip`, so they are not counted in Stats' API table.
 
 Online play needs a connection; the computer game and the scorekeeper still
