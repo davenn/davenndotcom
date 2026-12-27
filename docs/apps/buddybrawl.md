@@ -5,8 +5,8 @@ inside the code: `g: 'rumpus'`, the `{ rumpus }` Cast message and the
 `rumpus_` storage keys, kept so pages from before and after still agree.
 
 A two-player fighting game for the living room. The fight is on the TV, and
-each phone is a controller. The fighters are Gus (the dog), Mandi, Davenn and
-Cory. Best of three rounds, sixty seconds each.
+each phone is a controller. The fighters are Gus (the dog), Mandi, Davenn,
+Cory, Cali and Levi. Best of three rounds, sixty seconds each.
 
 **File:** [`buddybrawl.html`](../../buddybrawl.html)
 **Tables:** none of its own; it borrows Bonk Arena's rooms (`bk_*`)
@@ -61,6 +61,10 @@ K kick, L special, I super, Shift block, Enter for ready.
   in a combo does less.
 - Block stops everything in front, but wears down a guard that leaves the
   blocker dizzy when it breaks. Specials do a little damage through a block.
+- Gus is an Aussiedoodle: small, fluffy and black, with a white belly, a grey and
+  brown face, brown paws and a bobbed tail. Cali's moves are volleyball, crochet
+  and saxophone; Levi's are soccer, skiing, basketball and a closing storm (from
+  battle royale games in general: use no names or art from a real one).
 - Poses are lists of numbers in `HP` (people) and `DP` (Gus); `ease` slides
   the drawn pose toward the wanted one. There are no image files.
 
@@ -73,7 +77,8 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   and `buildGus` pose rounded solids (`tube`, `orb`) in a depth map, which keeps
   the proportions right in every move, `stain` paints eyes and seams on, and
   `develop` finishes it like pixel art: five flat tones, a dark line round every
-  shape, and colours snapped to 4,096. Builds and clothes are in `KIT`.
+  shape, and colours snapped to 4,096. Builds, clothes and eye colour are in `KIT`,
+  and `props` adds what a move holds or wears (sax, skis, basketball).
 - **Nothing is drawn from scratch during a fight.** One figure costs a
   Chromecast 30 to 60 ms, so every frame of animation in `SETS` is made on the
   picker and versus screens (`warm`), and the versus screen waits for the rest.
