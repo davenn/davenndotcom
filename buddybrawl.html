@@ -124,6 +124,7 @@ body.tv { background: #120d20; cursor: none; }
     <canvas id="cast4" width="340" height="130" role="img" aria-label="The four fighters: Gus, Mandi, Davenn and Cory"></canvas>
     <p class="sub">The fight is on the TV. Your phone is the controller.</p>
     <button class="big" id="castBtn">Put it on the TV</button>
+    <button class="big off" id="stopBtn" hidden>Stop casting and start over</button>
     <form class="row" id="joinForm">
       <input id="codeIn" maxlength="4" placeholder="Code" aria-label="The four-letter code on the TV" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button class="big off" type="submit">Join</button>
@@ -135,7 +136,7 @@ body.tv { background: #120d20; cursor: none; }
 
 <main id="pick" class="scr" hidden>
   <div class="wrap">
-    <div class="top"><span id="pickWho"></span><button id="leave">Leave</button></div>
+    <div class="top"><span id="pickWho"></span><button id="stopTv" hidden>Stop casting</button><button id="leave">Leave</button></div>
     <div class="fighters" id="fighters"></div>
     <div class="moves" id="moves"></div>
     <div class="looks" id="looks"></div>
@@ -1242,16 +1243,33 @@ if (!TV) {
 // ── Casting. The site's one registered Cast app is Sheepshead's page, which
 // shows this game in a frame when a message says { rumpus }. ──
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
-const CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead'; let castCtx = null, castReady = null, heardSes = null;
+const CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead'; let castCtx = null, castReady = null, heardSes = null, castWhy = '';
+const curCast = () => { try { return castCtx && castCtx.getCurrentSession() || null; } catch (e) { return null; } };
+let castAsk = 0;
 function onCast(ses) {
-  if (!ses) return; let got = false;
-  if (ses !== heardSes) { heardSes = ses; ses.addMessageListener(CAST_NS, (_, j) => { try { const m = typeof j === 'string' ? JSON.parse(j) : j; if (m.rumpusBack && m.rumpusBack.code) { got = true; if (!joined) join(m.rumpusBack.code); } } catch (e) {} }); }
-  homeErr('Starting the TV…'); let n = 0; const ask = () => { if (got || joined || n++ > 12) { if (!got && !joined) homeErr('The TV did not answer. Type the code it shows, or cast again.'); return; } Promise.resolve(ses.sendMessage(CAST_NS, { rumpus: { hi: 1 } })).catch(() => {}); setTimeout(ask, 2000); }; ask();
+  if (!ses) return; let got = false; const mine = ++castAsk;
+  if (ses !== heardSes) { heardSes = ses; ses.addMessageListener(CAST_NS, (_, j) => { try { const m = typeof j === 'string' ? JSON.parse(j) : j; if (m.rumpusBack && m.rumpusBack.code) { got = true; castAsk++; if (!joined) join(m.rumpusBack.code); } } catch (e) {} }); }
+  homeErr('Starting the TV…'); let n = 0;
+  const ask = () => {
+    if (got || joined || mine !== castAsk) return;
+    // No answer: the TV is stuck, so clear it rather than reconnect to it forever.
+    if (n++ > 9) return stopCast('The TV did not answer, so I cleared it. Tap “Put it on the TV” to start fresh.');
+    Promise.resolve(ses.sendMessage(CAST_NS, { rumpus: { hi: 1 } })).catch(() => {}); setTimeout(ask, 2000);
+  }; ask();
 }
+// A TV already casting is offered again when the page opens, even one showing
+// a dead page, so there must always be a way to end it.
+function paintCast() { const on = !!curCast(); $('stopBtn').hidden = $('stopTv').hidden = !on; $('castBtn').textContent = on ? 'Rejoin the TV' : 'Put it on the TV'; }
+async function stopCast(why) {
+  castAsk++; heardSes = null; homeErr('Stopping the TV…'); try { castCtx.endCurrentSession(true); } catch (e) {}
+  for (let i = 0; i < 20 && curCast(); i++) await sleep(250);
+  if (joined) quitRoom(); paintCast(); homeErr(curCast() ? 'The TV would not stop. In the Google Home app, open the TV and tap Stop casting, or unplug it for ten seconds.' : why || 'Stopped. Tap “Put it on the TV” to start fresh.');
+}
+$('stopBtn').onclick = $('stopTv').onclick = () => stopCast();
 function loadCast() {
   return castReady = castReady || new Promise((ok, no) => {
     const fail = () => { castReady = null; no(new Error('no cast')); }, t = setTimeout(fail, 8000);
-    window.__onGCastApiAvailable = yes => { clearTimeout(t); if (!yes) return fail(); const F = cast.framework, ctx = F.CastContext.getInstance(); ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED }); castCtx = ctx; ok(); };
+    window.__onGCastApiAvailable = yes => { clearTimeout(t); if (!yes) return fail(); const F = cast.framework, ctx = F.CastContext.getInstance(); ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED }); castCtx = ctx; ctx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, e => { if (e.errorCode) castWhy = String(e.errorCode); paintCast(); }); paintCast(); ok(); };
     const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; s.onerror = () => { clearTimeout(t); fail(); }; document.head.appendChild(s);
   });
 }
@@ -1259,13 +1277,16 @@ $('castBtn').onclick = async () => {
   if (IOS) return homeErr('iPhones can’t start the cast. Ask someone with Chrome on Android or a computer, then scan the code.');
   if (!window.chrome) return homeErr('Open this page in Chrome to cast.');
   if (!castCtx) { homeErr('Getting ready…'); return loadCast().then(() => homeErr('Ready. Tap it once more.')).catch(() => homeErr('Casting is not available here. Open this page in Chrome.')); }
-  const cur = castCtx.getCurrentSession(); if (cur) return onCast(cur);
-  homeErr('Looking for TVs…');
-  try { await castCtx.requestSession(); onCast(castCtx.getCurrentSession()); } catch (e) { const c = String(e && e.code || e); homeErr(c === 'cancel' ? '' : c === 'receiver_unavailable' ? 'No Chromecast found on this Wi-Fi.' : 'Could not start the TV. Try again.'); }
+  const cur = curCast(); if (cur) return onCast(cur);
+  homeErr('Looking for TVs…'); castWhy = '';
+  try { const bad = await castCtx.requestSession(); const ses = curCast(); if (!ses) throw bad || castWhy || 'no session'; store.set('cast', '1'); paintCast(); onCast(ses); }
+  catch (e) { const c = String(e && e.code || e); paintCast(); homeErr(c === 'cancel' ? '' : c === 'receiver_unavailable' ? 'No Chromecast found on this Wi-Fi.' : `The TV would not start (${c}). If it is still showing something, stop it in the Google Home app, then try again.`); }
 };
 // Chrome opens its list of TVs only straight from a tap, so the script is
 // fetched ahead, once this phone's first touch shows someone is here.
 if (!TV && !IOS && window.chrome) addEventListener('pointerdown', () => { loadCast().catch(() => {}); }, { once: true });
+// A phone that has cast before may still have a TV going: offer to stop it.
+if (!TV && !IOS && window.chrome && store.get('cast', '')) loadCast().catch(() => {});
 
 if (!TV) {
   paint(); if (document.fonts) document.fonts.ready.then(() => shown === 'home' && paintHome());

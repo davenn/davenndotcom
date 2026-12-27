@@ -81,6 +81,9 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
 - If the TV draws under 42 frames a second, `rough` remakes the sprites less
   often. The game speed does not change.
+- **A cast session outlives the page.** Chrome hands a running one back when the
+  page opens, even if the TV is showing a dead page, so the phone offers "Stop
+  casting", and `onCast` ends a session that does not answer in 20 seconds.
 - **Chromecasts run old browsers**, often around Chrome 90. A canvas method newer
   than that (`roundRect`, Chrome 99) once threw on every frame and left the TV
   black. Check anything new against that age. `frame` now shows the join code
