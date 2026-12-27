@@ -850,7 +850,7 @@ function applySnap(s) {
 // software in batches; a WebRTC data channel, set up through them, goes straight
 // over the Wi-Fi and is used as soon as it opens. ep counts changes of road: the
 // TV drops anything still arriving from the old one, and each new one starts
-// with a full snap. As in Bonk Arena there is no STUN server, on purpose.
+// with a full snap. As in Buddy Brawl there is no STUN server, on purpose.
 let out = [], since = 0, flying = 0, ep = 0, pc = null, direct = null;
 const toTV = o => casting.sendMessage(CAST_NS, { ski: o });
 function newRoad() { ep++; out = []; dirty = true; }

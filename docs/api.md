@@ -118,13 +118,13 @@ GET|POST|DELETE  /api.php?action=<action>
 | [`cr_push`](#post-actioncr_push) | POST | Cribbage | Cribbage seat token — `X-CR-Token` |
 | [`cr_push_key`](#get-actioncr_push_key) | GET | Cribbage | None |
 | [`cr_state`](#get-actioncr_state) | GET | Cribbage | Cribbage seat token — `X-CR-Token` |
-| [`bk_host`](#post-actionbk_host) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_join`](#post-actionbk_join) | POST | Bonk Arena | None |
-| [`bk_leave`](#post-actionbk_leave) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_new`](#post-actionbk_new) | POST | Bonk Arena | None |
-| [`bk_poll`](#get-actionbk_poll) | GET | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_relay`](#post-actionbk_relay) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_send`](#post-actionbk_send) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
+| [`bk_host`](#post-actionbk_host) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_join`](#post-actionbk_join) | POST | Buddy Brawl | None |
+| [`bk_leave`](#post-actionbk_leave) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_new`](#post-actionbk_new) | POST | Buddy Brawl | None |
+| [`bk_poll`](#get-actionbk_poll) | GET | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_relay`](#post-actionbk_relay) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_send`](#post-actionbk_send) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
 | [`sh_join`](#post-actionsh_join) | POST | Sheepshead | None |
 | [`sh_move`](#post-actionsh_move) | POST | Sheepshead | None |
 | [`sh_new`](#post-actionsh_new) | POST | Sheepshead | None |
@@ -1119,7 +1119,7 @@ which polling would otherwise swamp.
 - **Query parameters:** `code`, `v`
 - **Source:** [`api.php:5990`](../api.php#L5990)
 
-## Bonk Arena
+## Buddy Brawl
 
 ### POST `?action=bk_host`
 
@@ -1130,28 +1130,28 @@ every phone in the room: pid, name, critter, its latest controls, and
 whether it is relayed (sent controls through bk_relay in the last ten
 seconds). Beats with no messages are left out of the an_api counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { after, snap? }  header: X-BK-Token (host only)
-- **Source:** [`api.php:8420`](../api.php#L8420)
+- **Source:** [`api.php:8422`](../api.php#L8422)
 
 ### POST `?action=bk_join`
 
 Joins a room from its code, as the next pid. Answers the pid and a token
 for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
-A room with eight phones answers 409. Capped at 60 tries per address per
+A full room, eight phones and the host, answers 409. Capped at 60 tries per address per
 hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name, critter }
-- **Source:** [`api.php:8361`](../api.php#L8361)
+- **Source:** [`api.php:8363`](../api.php#L8363)
 
 ### POST `?action=bk_leave`
 
 Leaves the room. When the host leaves, the room closes for everyone.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** header: X-BK-Token
-- **Source:** [`api.php:8461`](../api.php#L8461)
+- **Source:** [`api.php:8463`](../api.php#L8463)
 
 ### POST `?action=bk_new`
 
@@ -1161,7 +1161,7 @@ X-BK-Token from then on. Capped at 30 rooms per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, critter }
-- **Source:** [`api.php:8334`](../api.php#L8334)
+- **Source:** [`api.php:8336`](../api.php#L8336)
 
 ### GET `?action=bk_poll`
 
@@ -1169,10 +1169,10 @@ Handshake messages for this phone with an id above N. A joining phone polls
 this until the host answers its offer, then stops. An empty poll is left
 out of the an_api request counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** &after=N  header: X-BK-Token
 - **Query parameters:** `after`
-- **Source:** [`api.php:8403`](../api.php#L8403)
+- **Source:** [`api.php:8405`](../api.php#L8405)
 
 ### POST `?action=bk_relay`
 
@@ -1180,9 +1180,9 @@ For a phone that could not connect to the host directly: stores its
 controls (a short JSON string) and answers the host's latest snapshot.
 Sent a few times a second, so it is left out of the an_api counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { input }  header: X-BK-Token
-- **Source:** [`api.php:8447`](../api.php#L8447)
+- **Source:** [`api.php:8449`](../api.php#L8449)
 
 ### POST `?action=bk_send`
 
@@ -1190,9 +1190,9 @@ Leaves one handshake message (a WebRTC offer or answer, as JSON text) for
 another phone in the same room, which picks it up with bk_poll or bk_host.
 At most 30 a minute per phone; messages are kept ten minutes.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { to, body }  header: X-BK-Token
-- **Source:** [`api.php:8384`](../api.php#L8384)
+- **Source:** [`api.php:8386`](../api.php#L8386)
 
 ## Sheepshead
 
@@ -1210,8 +1210,8 @@ address per hour, so codes cannot be guessed at speed.
 
 ### POST `?action=sh_move`
 
-One move: pick, pass, call (alone or the next jack), take (two blind
-cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+One move: pick, pass, call (alone or the next jack), take (at: two of the
+three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the
 next hand), buyin, leave; and for the host: players (n, in the lobby),
 start, deal (without waiting for everyone), bot (hand a seat to a bot)
 and end. The server checks it is this seat's move and legal. Answers the
@@ -1219,7 +1219,7 @@ new state, or 409 with the reason and the current state, so the page can
 catch up. Then tells anyone it hands a move to (shNotify).
 
 - **Auth:** None
-- **Takes:** body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
+- **Takes:** body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token
 - **Source:** [`api.php:7080`](../api.php#L7080)
 
 ### POST `?action=sh_new`
@@ -1473,7 +1473,7 @@ Everything the page shows, as { docs: { id: document } }.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:8598`](../api.php#L8598)
+- **Source:** [`api.php:8600`](../api.php#L8600)
 
 ### POST `?action=tc_login`
 
@@ -1484,7 +1484,7 @@ signed in are not affected by the limit.
 
 - **Auth:** None
 - **Takes:** body: { pin }
-- **Source:** [`api.php:8565`](../api.php#L8565)
+- **Source:** [`api.php:8567`](../api.php#L8567)
 
 ### POST `?action=tc_logout`
 
@@ -1492,7 +1492,7 @@ Signs this device out.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:8589`](../api.php#L8589)
+- **Source:** [`api.php:8591`](../api.php#L8591)
 
 ### POST `?action=tc_save`
 
@@ -1501,7 +1501,7 @@ documents belong to the daily update and cannot be written here.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token  body: { id, data }
-- **Source:** [`api.php:8608`](../api.php#L8608)
+- **Source:** [`api.php:8610`](../api.php#L8610)
 
 ### POST `?action=tc_setup`
 
@@ -1511,7 +1511,7 @@ new_key is true, and is returned only then: it is stored as a hash.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { pin, new_key? }
-- **Source:** [`api.php:8542`](../api.php#L8542)
+- **Source:** [`api.php:8544`](../api.php#L8544)
 
 ### GET `?action=tc_sync`
 
@@ -1522,7 +1522,7 @@ the person wrote.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:8627`](../api.php#L8627)
+- **Source:** [`api.php:8629`](../api.php#L8629)
 
 ### POST `?action=tc_sync`
 
@@ -1537,7 +1537,7 @@ All of it is saved, or none.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:8659`](../api.php#L8659)
+- **Source:** [`api.php:8661`](../api.php#L8661)
 
 ## Update Notifications
 
@@ -1617,7 +1617,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:9200`](../api.php#L9200)
+- **Source:** [`api.php:9202`](../api.php#L9202)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1626,7 +1626,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:9177`](../api.php#L9177)
+- **Source:** [`api.php:9179`](../api.php#L9179)
 
 ### POST `?action=an_hit`
 
@@ -1638,7 +1638,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:9030`](../api.php#L9030)
+- **Source:** [`api.php:9032`](../api.php#L9032)
 
 ### GET `?action=an_stats`
 
@@ -1652,7 +1652,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:9079`](../api.php#L9079)
+- **Source:** [`api.php:9081`](../api.php#L9081)
 
 ## Schema
 
@@ -2167,7 +2167,7 @@ pem        TEXT     NOT NULL
 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-### Bonk Arena
+### Buddy Brawl
 
 #### `bk_rooms`
 

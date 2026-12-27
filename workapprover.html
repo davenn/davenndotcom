@@ -8,11 +8,15 @@
 <link rel="manifest" href="/manifest-workapprover.json">
 <link rel="icon" href="/icons/workapprover.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/workapprover-192.png">
-<meta name="theme-color" content="#0f0f0f">
+<meta name="theme-color" content="#111110">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Work Approver">
 <script>
+// Browsers only allow the camera over https, and the host serves http too.
+if (location.protocol === 'http:' && /(^|\.)davenn\.com$/.test(location.hostname)) {
+  location.replace('https:' + location.href.slice(5));
+}
 (function () {
   var t = null;
   try { t = localStorage.getItem('workapprover_theme'); } catch (e) {}
@@ -22,23 +26,25 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root, [data-theme="light"] {
-  --page: #f4f4f1; --surface: #ffffff; --surface-2: #e9e9e4; --border: #d3d3cc;
-  --text-primary: #141414; --text-secondary: #50504b; --text-muted: #6d6d67;
+  --page: #f5f4f0; --surface: #ffffff; --surface-2: #e6e3da; --border: #d8d5cb;
+  --text-primary: #111110; --text-secondary: #555; --text-muted: #6f6d66;
+  --accent: #111110; --nav-bg: #111110;
 }
 [data-theme="dark"] {
-  --page: #0f0f0f; --surface: #1a1a1a; --surface-2: #262626; --border: #383838;
-  --text-primary: #f3f3f0; --text-secondary: #b4b4ae; --text-muted: #8c8c86;
+  --page: #0a0a0a; --surface: #121212; --surface-2: #222; --border: #333;
+  --text-primary: #f0f0f0; --text-secondary: #aaa; --text-muted: #888;
+  --accent: #e8ff47; --nav-bg: #000;
 }
-/* Not themed: the scanner's hi-vis orange and the green of an approval. */
+/* Not themed: the scanner, which is drawn over the photo, and the approval green. */
 :root {
-  --hivis: #ff7a1a; --ok: #12924a;
+  --scan: #e8ff47; --ok: #12924a;
   --mono: 'DM Mono', ui-monospace, monospace;
-  --disp: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --disp: 'Syne', sans-serif;
 }
 
 html, body { height: 100%; overflow: hidden; }
@@ -48,16 +54,22 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, a:focus-visible { outline: 3px solid var(--hivis); outline-offset: 3px; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ok); outline-offset: 3px; }
 [hidden] { display: none !important; }
 
 nav {
-  flex: none; display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 4px) 8px 4px 16px;
+  flex: none; height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 1.5rem 0;
+  background: var(--nav-bg); border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: space-between;
 }
-nav a { font-size: 13px; color: var(--text-secondary); text-decoration: none; padding: 12px 0; }
-nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
-#theme { width: 44px; height: 44px; border: 0; background: none; font-size: 18px; }
+.nav-logo { font-size: 13px; color: rgba(255,255,255,0.5); text-decoration: none; padding: 12px 0; }
+.nav-logo strong { color: #fff; }
+.theme-toggle { width: 44px; height: 44px; display: flex; align-items: center; background: none; border: none; padding: 0; }
+.theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
+[data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+.theme-toggle-thumb { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; transition: transform 0.2s, background 0.2s; }
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
+[data-theme="dark"]  .theme-toggle-thumb { transform: translateX(0); background: #666; }
 
 /* ── VIEWFINDER ── always dark, whatever the theme */
 #stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #181818; color: #fff; }
@@ -75,16 +87,16 @@ nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
 
 #sweep {
   position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none;
-  border-bottom: 3px solid var(--hivis);
-  background: linear-gradient(to top, rgba(255,122,26,.32), transparent 22%);
+  border-bottom: 3px solid var(--scan);
+  background: linear-gradient(to top, rgba(232,255,71,.3), transparent 22%);
   animation: sweep 1.5s ease-in-out infinite alternate;
 }
 @keyframes sweep { from { transform: translateY(-96%); } to { transform: translateY(0); } }
 
-.box { position: absolute; border: 2px solid var(--hivis); animation: lock .28s ease-out; }
+.box { position: absolute; border: 2px solid var(--scan); animation: lock .28s ease-out; }
 .box span {
   position: absolute; left: -2px; bottom: 100%; white-space: nowrap;
-  background: var(--hivis); color: #141414; font-size: 12px; font-weight: 500; padding: 2px 6px;
+  background: var(--scan); color: #141414; font-size: 12px; font-weight: 500; padding: 2px 6px;
 }
 .box.flip span { left: auto; right: -2px; }
 @keyframes lock { from { transform: scale(1.6); opacity: 0; } }
@@ -111,26 +123,27 @@ nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
 
 #ready { text-align: center; }
 #shutter {
-  width: 84px; height: 84px; border-radius: 50%; border: 5px solid var(--text-primary);
-  background: var(--hivis); box-shadow: inset 0 0 0 5px var(--page); transition: transform .1s;
+  width: 80px; height: 80px; border-radius: 50%; border: 5px solid var(--accent);
+  background: var(--accent); box-shadow: inset 0 0 0 5px var(--page); transition: transform .1s;
 }
 #shutter:active { transform: scale(.92); }
-#ready p { margin-top: 14px; font-size: 14px; color: var(--text-secondary); }
+#ready h1 { font-family: var(--disp); font-weight: 800; font-size: 20px; letter-spacing: -0.03em; margin-bottom: 14px; }
+#ready p { margin-top: 12px; font-size: 13px; color: var(--text-muted); }
 
 #steps { list-style: none; height: 108px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
 #steps li { font-size: 14px; line-height: 1.35; padding: 5px 0; color: var(--text-muted); display: flex; gap: 10px; }
 #steps li::before { content: '✓'; flex: none; width: 1ch; }
 #steps li:last-child { color: var(--text-primary); font-size: 16px; }
-#steps li:last-child::before { content: '›'; color: var(--hivis); }
-#bar { height: 10px; margin-top: 14px; background: var(--surface-2); overflow: hidden; }
-#fill { height: 100%; background: var(--hivis); transform: scaleX(0); transform-origin: left; transition: transform .5s ease-out; }
+#steps li:last-child::before { content: '›'; color: var(--accent); }
+#bar { height: 6px; border-radius: 3px; margin-top: 14px; background: var(--surface-2); overflow: hidden; }
+#fill { height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .5s ease-out; }
 
 #done { text-align: center; }
-#done h2 { font-family: var(--disp); font-weight: 800; font-size: clamp(42px, 14vw, 62px); line-height: 1; text-transform: uppercase; white-space: nowrap; }
+#done h2 { font-family: var(--disp); font-weight: 800; font-size: min(7vw, 36px); line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; }
 #verdict { margin: 6px 0 16px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
 .actions { display: flex; gap: 10px; }
-.actions button { flex: 1; height: 52px; border-radius: 8px; font-weight: 500; font-size: 15px; border: 1px solid var(--border); background: var(--surface); }
-.actions #again { background: var(--ok); border-color: var(--ok); color: #fff; }
+.actions button { flex: 1; height: 50px; border-radius: 10px; font-weight: 500; font-size: 15px; border: 1px solid var(--border); background: var(--surface); }
+.actions #again { background: var(--accent); border-color: var(--accent); color: var(--page); }
 
 /* Phone on its side: controls go beside the photo. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -138,7 +151,7 @@ nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
   nav { grid-column: 2; }
   #stage { grid-area: 1 / 1 / 3 / 2; }
   #deck { height: auto; }
-  #done h2 { font-size: 44px; }
+  #done h2 { font-size: 23px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -148,9 +161,10 @@ nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
 </head>
 <body>
 <nav>
-  <a href="/">davenn.com</a>
-  <h1>Work Approver</h1>
-  <button id="theme" aria-label="Switch between light and dark">◐</button>
+  <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
+  <button class="theme-toggle" id="theme" type="button" title="Toggle theme" aria-label="Toggle theme">
+    <div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div>
+  </button>
 </nav>
 
 <main id="stage">
@@ -173,6 +187,7 @@ nav h1 { font-family: var(--disp); font-weight: 800; font-size: 21px; }
 
 <section id="deck">
   <div id="ready">
+    <h1>Work Approver</h1>
     <button id="shutter" aria-label="Take a photo of your work"></button>
     <p>Take a photo of your work</p>
   </div>
@@ -273,6 +288,12 @@ function draw(list) {
 }
 
 // ── CAMERA ──
+function cameraProblem(e) {
+  if (!navigator.mediaDevices) return 'This browser can’t open the camera here. Try the link in Safari or Chrome.';
+  if (e.name === 'NotAllowedError') return 'The camera isn’t allowed yet. Allow it for davenn.com in your browser’s settings, then reload. If you opened this inside another app, open it in Safari or Chrome.';
+  if (e.name === 'NotFoundError') return 'No camera found on this device.';
+  return `The camera didn’t start (${e.name}). Close other apps using it, then reload.`;
+}
 async function startCamera() {
   if (stream || starting || busy) return;
   starting = true;
@@ -289,7 +310,7 @@ async function startCamera() {
     await video.play().catch(() => {});
     $('notice').hidden = true;
   } catch (e) {
-    $('notice').textContent = 'The camera is blocked or missing. Tap the button to take or choose a photo instead.';
+    $('notice').textContent = cameraProblem(e) + ' Or just tap the button to take or choose a photo.';
     $('notice').hidden = false;
   } finally { starting = false; }
 }
@@ -433,7 +454,7 @@ function chime() {
 
 // ── SHARE ── the photo with an approval strip under it
 async function makeShareImage(verdict) {
-  try { await document.fonts.load('800 100px "Barlow Condensed"'); } catch (e) {}
+  try { await document.fonts.load('800 80px "Syne"'); } catch (e) {}
   const W = 1080, H = Math.round(W * photo.height / photo.width), B = 300;
   const c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = W; c.height = H + B;
@@ -443,8 +464,8 @@ async function makeShareImage(verdict) {
   x.strokeStyle = '#12924a'; x.lineWidth = 24; x.lineCap = x.lineJoin = 'round';
   x.beginPath(); x.moveTo(106, H + 154); x.lineTo(138, H + 186); x.lineTo(196, H + 120); x.stroke();
   x.textBaseline = 'alphabetic';
-  x.font = '800 120px "Barlow Condensed", "Arial Narrow", sans-serif';
-  x.fillText('WORK APPROVED', 280, H + 150, 610);
+  x.font = '800 78px "Syne", sans-serif';
+  x.fillText('Work approved', 280, H + 142, 610);
   x.font = '400 27px "DM Mono", monospace';
   x.fillText(verdict, 282, H + 202, 600);
   x.fillText('davenn.com/workapprover.html', 282, H + 246, 600);
@@ -464,9 +485,12 @@ $('share').addEventListener('click', async () => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 
+function setIcon() { $('toggle-icon').textContent = document.documentElement.dataset.theme === 'dark' ? '🌙' : '☀️'; }
+setIcon();
 $('theme').addEventListener('click', () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
+  setIcon();
   try { localStorage.setItem('workapprover_theme', t); } catch (e) {}
 });
 

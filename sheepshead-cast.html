@@ -16,7 +16,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --page: #0b0d0c; --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.62); --text-muted: rgba(255,255,255,0.36);
-  --felt: #12301f; --felt-edge: #1f5236; --accent: #4cc27a; --gold: #ffd34d; --good: #2fa35a; --bad: #e0483d;
+  --felt: #123a66; --felt-edge: #1f5a96; --accent: #4cc27a; --gold: #ffd34d; --good: #2fa35a; --bad: #e0483d;
   --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23;
   --u: min(1vw, 1.78vh);   /* one unit of a 16:9 screen, whichever way it is shaped */
 }
@@ -25,25 +25,25 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .disp { font-family: 'Syne', sans-serif; font-weight: 800; letter-spacing: -0.02em; }
 
 /* ── The table ── */
-.table { position: relative; }
-.felt {
-  position: absolute; inset: 9% 8%; border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, var(--felt-edge), var(--felt) 72%);
-  box-shadow: inset 0 0 0 calc(var(--u) * 0.5) #0e2618, inset 0 0 calc(var(--u) * 6) rgba(0,0,0,0.5), 0 calc(var(--u) * 1) calc(var(--u) * 4) rgba(0,0,0,0.6);
-}
+/* One side per player, as on the phones: a square for 4, a pentagon for 5,
+   a hexagon for 6, in blue felt inside a black leather rail. It is drawn in
+   a square (.ring) as big as the table area allows; tableSVG() works out the
+   shape and render() puts each seat on the middle of its side, in percent
+   of the ring. The money is in the side panel, so the seats are name tags. */
+.table { position: relative; container-type: size; }
+.ring { position: absolute; left: 50%; top: 50%; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transform: translate(-50%, -50%); }
+.ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 calc(var(--u) * 0.8) calc(var(--u) * 2.4) rgba(0,0,0,0.6)); }
 .seat {
-  position: absolute; transform: translate(-50%, -50%); width: calc(var(--u) * 16); text-align: center;
-  padding: calc(var(--u) * 0.9) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 1.4);
-  background: rgba(20,22,21,0.92); border: calc(var(--u) * 0.2) solid rgba(255,255,255,0.1); transition: border-color 0.3s, box-shadow 0.3s;
+  position: absolute; z-index: 3; transform: translate(-50%, -50%); width: calc(var(--u) * 14); text-align: center;
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 1.1);
+  background: #141615; border: calc(var(--u) * 0.2) solid rgba(255,255,255,0.1); box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1.2) rgba(0,0,0,0.5); transition: border-color 0.3s, box-shadow 0.3s;
 }
 .seat.due { border-color: var(--accent); box-shadow: 0 0 0 calc(var(--u) * 0.3) var(--accent), 0 0 calc(var(--u) * 3) rgba(76,194,122,0.45); }
 .seat .nm { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.6); font-weight: 500; white-space: nowrap; overflow: hidden; }
 .seat .nm span { overflow: hidden; text-overflow: ellipsis; }
-.seat .money { font-size: calc(var(--u) * 2.6); margin-top: calc(var(--u) * 0.2); font-variant-numeric: tabular-nums; }
-.seat .money.neg { color: var(--bad); }
-.seat .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 0.4); margin-top: calc(var(--u) * 0.5); min-height: calc(var(--u) * 1.8); }
-.seat .sub { font-size: calc(var(--u) * 1.05); color: var(--text-muted); margin-top: calc(var(--u) * 0.4); }
-.seat .delta { position: absolute; top: calc(var(--u) * -1.6); left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 1.7); font-weight: 500; background: #141615; padding: 0 calc(var(--u) * 0.7); border-radius: calc(var(--u) * 0.6); }
+.seat .badges { display: flex; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 0.4); margin-top: calc(var(--u) * 0.4); }
+.seat .badges:empty { display: none; }
+.seat .delta { position: absolute; top: calc(var(--u) * -1.9); left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 1.7); font-weight: 500; background: #141615; padding: 0 calc(var(--u) * 0.7); border-radius: calc(var(--u) * 0.6); }
 .b { font-size: calc(var(--u) * 0.95); letter-spacing: 0.05em; text-transform: uppercase; border-radius: calc(var(--u) * 0.4); padding: calc(var(--u) * 0.15) calc(var(--u) * 0.5); background: rgba(255,255,255,0.1); color: var(--text-secondary); }
 .b.pk { background: var(--accent); color: #06210f; }
 .b.pt { border: calc(var(--u) * 0.12) solid var(--accent); color: var(--accent); background: none; }
@@ -51,7 +51,7 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .up { color: var(--good); } .down { color: var(--bad); }
 
 /* Cards played, each in front of its player. */
-.played { position: absolute; transform: translate(-50%, -50%); width: calc(var(--u) * 6.4); }
+.played { position: absolute; z-index: 2; transform: translate(-50%, -50%); }
 .card {
   position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: calc(var(--u) * 0.7);
   background: #fbfaf7; color: #1b1b1a; box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5); container-type: inline-size;
@@ -69,7 +69,7 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .played.in { animation: cardin 0.35s ease-out; }
 @keyframes cardin { from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } }
 
-.center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; width: 30%; pointer-events: none; }
+.center { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .center .big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 3.1); line-height: 1.1; }
 .center .small { font-size: calc(var(--u) * 1.4); color: var(--text-secondary); margin-top: calc(var(--u) * 0.8); line-height: 1.5; }
 .center .blind { display: flex; justify-content: center; gap: calc(var(--u) * 0.8); margin-bottom: calc(var(--u) * 1.2); }
@@ -79,6 +79,9 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .dice span.on { width: 72%; aspect-ratio: 1; border-radius: 50%; background: #1b1b1a; place-self: center; }
 .dice.roll { animation: roll 0.9s ease-out; }
 @keyframes roll { 0% { transform: rotate(-300deg) scale(0.3); } 100% { transform: none; } }
+.now .big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 2.2); line-height: 1.15; }
+.now .small { font-size: calc(var(--u) * 1.25); color: var(--text-secondary); margin-top: calc(var(--u) * 0.7); line-height: 1.45; }
+.now .small:empty { display: none; }
 .ticker { margin-top: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.35); color: rgba(255,255,255,0.75); min-height: 1.4em; }
 
 /* ── The side: how to join, and the money ── */
@@ -89,7 +92,13 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .join .code { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 2.9); letter-spacing: 0.06em; margin: calc(var(--u) * 0.4) 0 calc(var(--u) * 1); }
 .qr { background: #fff; border-radius: calc(var(--u) * 1); padding: calc(var(--u) * 0.8); width: 78%; margin: 0 auto; }
 .qr svg { display: block; width: 100%; height: auto; }
-.join .hint { font-size: calc(var(--u) * 1.05); color: var(--text-secondary); margin-top: calc(var(--u) * 0.9); line-height: 1.5; }
+/* In a game: the code beside a smaller QR code, leaving room for the
+   money and, during play, whose turn it is. */
+.panel.join { display: grid; grid-template-columns: minmax(0, 1fr) 40%; grid-template-areas: 'lbl lbl' 'code code' 'hint qr'; align-items: center; column-gap: calc(var(--u) * 1.2); }
+.panel.join .lbl { grid-area: lbl; } .panel.join .code { grid-area: code; } .panel.join .hint { grid-area: hint; text-align: left; } .panel.join .qr { grid-area: qr; }
+.panel.join .qr { width: 100%; padding: calc(var(--u) * 0.5); }
+.panel.join .code { margin-bottom: calc(var(--u) * 0.6); }
+.join .hint { font-size: calc(var(--u) * 1.05); color: var(--text-secondary); line-height: 1.5; }
 .money-list { display: grid; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.45); }
 .money-list .r { display: flex; align-items: center; gap: calc(var(--u) * 0.7); }
 .money-list .r span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -271,7 +280,7 @@ async function poll() {
 // the table, held back until that page says it is ready.
 let ski = null;
 function skiShow(m) {
-  crHide();
+  crHide(); rumHide();
   if (!ski) {
     const el = document.createElement('iframe');
     el.src = '/merrychristmaserik.html?tv'; el.allow = 'autoplay';
@@ -293,6 +302,7 @@ addEventListener('message', e => {
 // one matters, so that is all that waits for the frame to load.
 let crf = null;
 function crShow(m) {
+  rumHide();
   if (ski) { ski.el.remove(); ski = null; }
   if (!crf) {
     const el = document.createElement('iframe');
@@ -310,12 +320,33 @@ addEventListener('message', e => {
   crf.ready = true;
   if (crf.held) { const m = crf.held; crf.held = null; crShow(m); }
 });
+// And Buddy Brawl: { rumpus } opens its big-screen mode in a frame, which runs the
+// whole game and answers { rumpusBack: { code } } so the casting phone can join.
+let rum = null;
+function rumShow(m) {
+  if (ski) { ski.el.remove(); ski = null; }
+  crHide();
+  if (!rum) {
+    const el = document.createElement('iframe');
+    el.src = '/buddybrawl.html?tv'; el.allow = 'autoplay';
+    el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99;background:#120d20';
+    rum = { el, ready: false };
+    document.body.appendChild(el);
+  }
+  if (rum.ready) rum.el.contentWindow.postMessage({ rumpus: m }, location.origin);
+}
+function rumHide() { if (rum) { rum.el.remove(); rum = null; } }
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !rum || e.source !== rum.el.contentWindow) return;
+  if (e.data === 'rumpus-ready') { rum.ready = true; rumShow({ hi: 1 }); }
+  else if (e.data && e.data.rumpusBack && window.castCtx) { try { castCtx.sendCustomMessage(CAST_NS, undefined, e.data); } catch (err) {} }
+});
 // Show another game: from the Cast sender's message, or the first code.
 function watch(c) {
   c = cleanCode(c);
   if (!c) return;
   if (ski) { ski.el.remove(); ski = null; }
-  crHide();
+  crHide(); rumHide();
   if (c === code && pollT) return;
   code = c; view = null; qr = ''; ticker = '';
   clearTimeout(pollT); poll();
@@ -344,7 +375,7 @@ function render(old) {
   if (!qr) qr = qrSVG(joinURL());
   if (v.phase === 'lobby') return lobby();
   if (v.phase === 'ended') return final();
-  const n = v.n, pos = seatPositions(n);
+  const n = v.n, g = tableGeo(n), pos = g.pos;
   const res = v.phase === 'done' ? v.res : null;
   const teams4 = v.jacks && v.jacks.length >= 2 ? [...new Set(v.jacks.slice(0, 2))] : [];
   const seats = v.seats.map((s, i) => {
@@ -359,37 +390,52 @@ function render(old) {
     return `<div class="seat${due ? ' due' : ''}" style="left:${pos[i].x}%;top:${pos[i].y}%">
       ${d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${signed(d)}</span>` : ''}
       <div class="nm">${dot(i)}<span>${esc(s.name)}</span></div>
-      <div class="money disp${s.bal < 0 ? ' neg' : ''}">${money(s.bal)}</div>
       <div class="badges">${b.join('')}</div>
-      <div class="sub">${v.phase === 'play' || v.phase === 'done' ? `${s.tk} trick${s.tk === 1 ? '' : 's'}` : '&nbsp;'}</div>
     </div>`;
   }).join('');
   // Cards on the table, each partway from its seat to the centre.
   let cards = '';
-  const at = (s, c, cls) => { const p = pos[s]; return `<div class="played ${cls}" style="left:${50 + (p.x - 50) * 0.6}%;top:${50 + (p.y - 50) * 0.6}%">${cardHTML(c)}</div>`; };
+  const at = (s, c, cls) => { const p = pos[s]; return `<div class="played ${cls}" style="width:${g.cw}%;left:${50 + (p.x - 50) * 0.5}%;top:${50 + (p.y - 50) * 0.5}%">${cardHTML(c)}</div>`; };
   if (v.phase === 'play' && v.trick.length) {
     const fresh = old && old.trick && old.hn === v.hn ? old.trick.length : 0;
     cards = v.trick.map(([s, c], k) => at(s, c, k >= fresh ? 'in' : '')).join('');
   } else if (v.phase === 'play' && v.last) {
     cards = v.last.cards.map(([s, c]) => at(s, c, 'old' + (s === v.last.win ? ' win' : ''))).join('');
   }
+  const busy = v.phase === 'play' && (v.trick.length || v.last);
+  const now = busy ? `<div class="panel now"><div class="big">${esc(v.seats[v.turn].name)} to play</div><div class="small">${partnerLine(v)}</div><div class="small">${ticker}</div></div>` : '';
   $('app').innerHTML = `<div class="screen">
-    <div class="table"><div class="felt"></div>${cards}${seats}<div class="center">${center(old)}<div class="ticker">${ticker}</div></div></div>
+    <div class="table"><div class="ring">${g.svg}${cards}${seats}<div class="center" style="width:${g.mid}%">${center(old)}${busy ? '' : `<div class="ticker">${ticker}</div>`}</div></div></div>
     <div class="side">
-      <div class="panel join"><div class="lbl">Join · Game</div><div class="code">${esc(v.code)}</div><div class="qr">${qr}</div><div class="hint">Scan to take a bot’s seat</div></div>
-      <div class="panel"><div class="hand-no">Hand ${v.hn} · Money</div>${moneyList()}</div>
+      <div class="panel join"><div class="lbl">Join · Game</div><div class="code">${esc(v.code)}</div><div class="hint">Scan to take a bot’s seat</div><div class="qr">${qr}</div></div>
+      <div class="panel"><div class="hand-no">Hand ${v.hn} · Money</div>${moneyList()}</div>${now}
     </div></div>`;
 }
 
-// Seats around the oval, clockwise from the bottom, so play (to the left)
-// goes round the table the way it does at a real one.
-function seatPositions(n) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = Math.PI / 2 + i * 2 * Math.PI / n;
-    return { x: 50 + 41 * Math.cos(a), y: 50 + 39 * Math.sin(a) };
-  });
+// The table's shape and seats, in percent of the ring. Seat i sits on the
+// middle of side i, at angle 90° + i·360/n (clockwise from the bottom, so
+// play, to the left, goes round the way it does at a real table), which on
+// a regular n-sided table with apothem a is a·(cos, sin) from the centre.
+// a is as big as keeps the rail's corners and the seat tags in the ring.
+function tableGeo(n) {
+  const half = Math.PI / n, ang = k => Math.PI / 2 + k * 2 * half, rail = 3.2;
+  let a = 44;   // leaves half a seat tag's height at the top and bottom
+  for (let k = 0; k < n; k++) {
+    const p = ang(k) + half, ext = Math.max(Math.abs(Math.cos(p)), Math.abs(Math.sin(p)));
+    a = Math.min(a, (49.5 - rail / 2) * Math.cos(half) / ext);
+  }
+  const pt = r => Array.from({ length: n }, (_, k) => { const p = ang(k) + half; return `${(50 + r * Math.cos(p)).toFixed(2)},${(50 + r * Math.sin(p)).toFixed(2)}`; }).join(' ');
+  const R = a / Math.cos(half), Rin = (a - rail / 2) / Math.cos(half), Rout = (a + rail / 2) / Math.cos(half);
+  const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <radialGradient id="tfelt" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="var(--felt-edge)"/><stop offset="1" stop-color="var(--felt)"/></radialGradient>
+      <linearGradient id="tleather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3836"/><stop offset="0.45" stop-color="#151413"/><stop offset="1" stop-color="#232120"/></linearGradient></defs>
+    <polygon points="${pt(R)}" fill="url(#tfelt)" stroke="url(#tleather)" stroke-width="${rail}" stroke-linejoin="round"/>
+    <polygon points="${pt(Rout - 0.15)}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.2" stroke-linejoin="round"/>
+    <polygon points="${pt(R)}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.18" stroke-dasharray="0.7 0.7" stroke-linejoin="round"/>
+    <polygon points="${pt(Rin - 0.2)}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.45" stroke-linejoin="round"/></svg>`;
+  const pos = Array.from({ length: n }, (_, k) => ({ x: 50 + a * Math.cos(ang(k)), y: 50 + a * Math.sin(ang(k)) }));
+  return { svg, pos, cw: Math.min(15, a * 0.36), mid: Math.min(46, a * 1.15) };
 }
-
 function partnerLine(v) {
   const nm = i => esc(v.seats[i].name);
   if (v.n === 4) {
@@ -430,9 +476,8 @@ function center(old) {
   if (v.phase === 'bury') return `<div class="big">Burying</div><div class="small">${partnerLine(v)}</div>`;
   if (v.phase === 'play') {
     const t = v.turn;
-    return v.trick.length || v.last
-      ? `<div class="small">${partnerLine(v)}</div><div class="small" style="color:#fff">${nm(t)} to play</div>`
-      : `<div class="big">${nm(t)} leads</div><div class="small">${partnerLine(v)}</div>`;
+    // With cards on the table the middle is theirs: this goes to the side.
+    return v.trick.length || v.last ? '' : `<div class="big">${nm(t)} leads</div><div class="small">${partnerLine(v)}</div>`;
   }
   return '';
 }
@@ -485,7 +530,7 @@ if (!code || /CrKey/.test(navigator.userAgent)) {
   sc.onload = () => {
     try {
       const ctx = window.castCtx = cast.framework.CastReceiverContext.getInstance();
-      ctx.addCustomMessageListener(CAST_NS, e => e.data && e.data.ski ? skiShow(e.data.ski) : e.data && e.data.cr ? crShow(e.data.cr) : watch(e.data && e.data.code));
+      ctx.addCustomMessageListener(CAST_NS, e => e.data && e.data.rumpus ? rumShow(e.data.rumpus) : e.data && e.data.ski ? skiShow(e.data.ski) : e.data && e.data.cr ? crShow(e.data.cr) : watch(e.data && e.data.code));
       ctx.stop = () => {};
       const opts = new cast.framework.CastReceiverOptions();
       opts.disableIdleTimeout = true;

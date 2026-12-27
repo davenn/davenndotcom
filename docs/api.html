@@ -1762,8 +1762,8 @@
         </div>
     </section>
     <section class="grp">
-        <h2 class="tag">Bonk Arena</h2>
-        <div class="op post" id="post-bk_host" data-search="bk_host post bonk arena the host's heartbeat, every second, or four times a second while any phone">
+        <h2 class="tag">Buddy Brawl</h2>
+        <div class="op post" id="post-bk_host" data-search="bk_host post buddy brawl the host's heartbeat, every second, or four times a second while any phone">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_host</span>
@@ -1773,12 +1773,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">The host's heartbeat, every second, or four times a second while any phone is relayed. Stores snap, the latest game snapshot, for relayed phones to read, and answers the handshake messages for the host above <code class="inline">after</code> and every phone in the room: pid, name, critter, its latest controls, and whether it is relayed (sent controls through bk_relay in the last ten seconds). Beats with no messages are left out of the an_api counts.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <p class="op-desc">Buddy Brawl room token — <code class="inline">X-BK-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { after, snap? }  header: X-BK-Token (host only)</p>
             </div>
         </div>
-        <div class="op post" id="post-bk_join" data-search="bk_join post bonk arena joins a room from its code, as the next pid. answers the pid and a token">
+        <div class="op post" id="post-bk_join" data-search="bk_join post buddy brawl joins a room from its code, as the next pid. answers the pid and a token">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_join</span>
@@ -1786,14 +1786,14 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Joins a room from its code, as the next pid. Answers the pid and a token for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send. A room with eight phones answers 409. Capped at 60 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <p class="op-desc">Joins a room from its code, as the next pid. Answers the pid and a token for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send. A full room, eight phones and the host, answers 409. Capped at 60 tries per address per hour, so codes cannot be guessed at speed.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { code, name, critter }</p>
             </div>
         </div>
-        <div class="op post" id="post-bk_leave" data-search="bk_leave post bonk arena leaves the room. when the host leaves, the room closes for everyone.">
+        <div class="op post" id="post-bk_leave" data-search="bk_leave post buddy brawl leaves the room. when the host leaves, the room closes for everyone.">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_leave</span>
@@ -1803,12 +1803,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Leaves the room. When the host leaves, the room closes for everyone.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <p class="op-desc">Buddy Brawl room token — <code class="inline">X-BK-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">header: X-BK-Token</p>
             </div>
         </div>
-        <div class="op post" id="post-bk_new" data-search="bk_new post bonk arena opens a room with this phone as its host (pid 0). answers the four-letter">
+        <div class="op post" id="post-bk_new" data-search="bk_new post buddy brawl opens a room with this phone as its host (pid 0). answers the four-letter">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_new</span>
@@ -1823,7 +1823,7 @@
                 <p class="op-desc">body: { name, critter }</p>
             </div>
         </div>
-        <div class="op get" id="get-bk_poll" data-search="bk_poll get bonk arena handshake messages for this phone with an id above n. a joining phone polls">
+        <div class="op get" id="get-bk_poll" data-search="bk_poll get buddy brawl handshake messages for this phone with an id above n. a joining phone polls">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">GET</span>
                 <span class="op-path">?action=bk_poll</span>
@@ -1833,7 +1833,7 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Handshake messages for this phone with an id above N. A joining phone polls this until the host answers its offer, then stops. An empty poll is left out of the an_api request counts.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <p class="op-desc">Buddy Brawl room token — <code class="inline">X-BK-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">&amp;after=N  header: X-BK-Token</p>
                 <h4>Query parameters</h4>
@@ -1842,7 +1842,7 @@
                 </tbody></table></div>
             </div>
         </div>
-        <div class="op post" id="post-bk_relay" data-search="bk_relay post bonk arena for a phone that could not connect to the host directly: stores its">
+        <div class="op post" id="post-bk_relay" data-search="bk_relay post buddy brawl for a phone that could not connect to the host directly: stores its">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_relay</span>
@@ -1852,12 +1852,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">For a phone that could not connect to the host directly: stores its controls (a short JSON string) and answers the host's latest snapshot. Sent a few times a second, so it is left out of the an_api counts.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <p class="op-desc">Buddy Brawl room token — <code class="inline">X-BK-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { input }  header: X-BK-Token</p>
             </div>
         </div>
-        <div class="op post" id="post-bk_send" data-search="bk_send post bonk arena leaves one handshake message (a webrtc offer or answer, as json text) for">
+        <div class="op post" id="post-bk_send" data-search="bk_send post buddy brawl leaves one handshake message (a webrtc offer or answer, as json text) for">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_send</span>
@@ -1867,7 +1867,7 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Leaves one handshake message (a WebRTC offer or answer, as JSON text) for another phone in the same room, which picks it up with bk_poll or bk_host. At most 30 a minute per phone; messages are kept ten minutes.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Bonk Arena room token — <code class="inline">X-BK-Token</code></p>
+                <p class="op-desc">Buddy Brawl room token — <code class="inline">X-BK-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { to, body }  header: X-BK-Token</p>
             </div>
@@ -1890,19 +1890,19 @@
                 <p class="op-desc">body: { code, name }</p>
             </div>
         </div>
-        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (two blind">
+        <div class="op post" id="post-sh_move" data-search="sh_move post sheepshead one move: pick, pass, call (alone or the next jack), take (at: two of the">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=sh_move</span>
-                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (two blind</span>
+                <span class="op-sum">One move: pick, pass, call (alone or the next jack), take (at: two of the</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (two blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
+                <p class="op-desc">One move: pick, pass, call (alone or the next jack), take (at: two of the three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the next hand), buyin, leave; and for the host: players (n, in the lobby), start, deal (without waiting for everyone), bot (hand a seat to a bot) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (shNotify).</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
-                <p class="op-desc">body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token</p>
+                <p class="op-desc">body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token</p>
             </div>
         </div>
         <div class="op post" id="post-sh_new" data-search="sh_new post sheepshead starts a sheepshead game for n players (4-6) and takes the first seat, as">
@@ -2650,7 +2650,7 @@ PRIMARY KEY (game_id, seat)</code></pre>
         <pre><code>id         TINYINT  NOT NULL PRIMARY KEY
 pem        TEXT     NOT NULL
 created_at DATETIME DEFAULT CURRENT_TIMESTAMP</code></pre>
-        <p class="group">Bonk Arena</p>
+        <p class="group">Buddy Brawl</p>
         <h3>bk_rooms</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
 code       CHAR(4)    NOT NULL UNIQUE

@@ -57,7 +57,7 @@ const PREFIX_GROUPS = [
   ['xc_', 'WildcatsXC'],
   ['ml_', 'Movie List'],
   ['cr_', 'Cribbage'],
-  ['bk_', 'Bonk Arena'],
+  ['bk_', 'Buddy Brawl'],
   ['sh_', 'Sheepshead'],
   ['fn_', 'Finance'],
   ['gf_', 'Gifts'],
@@ -89,14 +89,14 @@ const EXPLICIT_GROUPS = {
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker', 'Ski Patrol',
-  'Reaction Test', 'Movie List', 'Cribbage', 'Bonk Arena', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
+  'Reaction Test', 'Movie List', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
 const TABLE_GROUPS = [
   ['tb_', 'Toolshare'], ['ft_', 'Flight Tracker'], ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'], ['sk_', 'Ski Patrol'],
-  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Bonk Arena'], ['sh_', 'Sheepshead'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
+  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Buddy Brawl'], ['sh_', 'Sheepshead'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
   ['ss_', 'Secret Santa'], ['tc_', 'Build Buddy'], ['an_', 'Analytics'],
 ];
 
@@ -128,7 +128,7 @@ function authFor(body) {
   if (/\bbgRequireRead\(/.test(body)) return 'Glucose read token — `X-BG-Token` or `?token=`';
   if (/\bxcRequirePin\(/.test(body)) return 'WildcatsXC team PIN — `X-XC-PIN`';
   if (/\bcrSeat\(/.test(body)) return 'Cribbage seat token — `X-CR-Token`';
-  if (/\bbkMe\(/.test(body)) return 'Bonk Arena room token — `X-BK-Token`';
+  if (/\bbkMe\(/.test(body)) return 'Buddy Brawl room token — `X-BK-Token`';
   if (/HTTP_X_ADMIN_SECRET/.test(body)) return 'Admin — `X-Admin-Secret`';
   if (/\btcRequireSync\(/.test(body)) return 'Admin — Build Buddy daily update, `X-TC-Sync-Token`';
   if (/\btcRequire\(/.test(body)) return 'Build Buddy sign-in — `X-TC-Token`';

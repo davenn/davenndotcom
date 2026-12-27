@@ -484,9 +484,9 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sh_push (
     PRIMARY KEY (game_id, seat)
 )");
 
-// Bonk Arena rooms, one row per room. A room is one phone hosting a battle
-// for up to eight phones. The game itself runs on the host's phone and goes
-// straight from phone to phone (WebRTC), so the server only introduces the
+// Buddy Brawl rooms, one row per room. A room is a TV, or one phone, hosting a
+// game for up to eight phones. The game itself runs on the host and goes
+// straight between it and the phones (WebRTC), so the server only introduces the
 // phones to each other and, for a phone that cannot connect directly, relays:
 // snap is the host's latest game snapshot, which such a phone reads instead.
 // next_pid numbers the players, so a pid is never reused within a room. Rooms
@@ -500,7 +500,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_rooms (
     updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 )");
 
-// One row per phone in a Bonk Arena room; pid 0 is the host. tok is the
+// One row per phone in a Buddy Brawl room; pid 0 is the host. tok is the
 // SHA-256 of the random token the phone sends as X-BK-Token: there are no
 // accounts. input is the phone's latest controller state, and relay_at when
 // it last sent one through the server, for phones that could not connect
@@ -518,7 +518,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_players (
     UNIQUE KEY uq_tok (tok)
 )");
 
-// The connection handshake between two phones of a Bonk Arena room: each
+// The connection handshake between two phones of a Buddy Brawl room: each
 // row is one WebRTC offer or answer, addressed to a pid. Kept ten minutes.
 $pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -530,7 +530,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
     KEY idx_to (room_id, to_pid, id)
 )");
 
-// One row per attempt to make or join a Bonk Arena room, kept for a day, so
+// One row per attempt to make or join a Buddy Brawl room, kept for a day, so
 // one address cannot mint rooms or guess codes without limit.
 $pdo->exec("CREATE TABLE IF NOT EXISTS bk_log (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -6534,9 +6534,12 @@ function shMove(array &$S, int $me, array $b): ?string {
         $S['phase'] = 'bury';
         return null;
     }
+    // The picker takes two of the three face-down blind cards without seeing
+    // them, by position (at: two of 0, 1, 2); the third goes to the next seat.
     if ($kind === 'take') {
-        $cards = array_values(array_unique(array_map('strval', (array)($b['cards'] ?? []))));
-        if ($m !== 'take' || count($cards) !== 2 || array_diff($cards, $S['blind'])) return 'Take two cards from the blind.';
+        $at = array_values(array_unique(array_map('intval', (array)($b['at'] ?? []))));
+        if ($m !== 'take' || count($at) !== 2 || array_diff($at, array_keys($S['blind']))) return 'Take two cards from the blind.';
+        $cards = [$S['blind'][$at[0]], $S['blind'][$at[1]]];
         $rest = array_values(array_diff($S['blind'], $cards));
         $S['next'] = ($me + 1) % $n;
         $S['hands'][$me] = array_merge($S['hands'][$me], $cards);
@@ -6779,11 +6782,9 @@ function shBotMove(array $S, int $me, string $kind): array {
             return ['move' => $go ? 'pick' : 'pass'];
         case 'call':
             return ['move' => 'call', 'alone' => shStrength($hand)[0] >= 16];
-        case 'take':
-            $b = $S['blind'];
-            usort($b, fn($x, $y) => (shTrump($y) ? 100 + shPower($y) : shPts($y) * 3 + shPower($y))
-                                  <=> (shTrump($x) ? 100 + shPower($x) : shPts($x) * 3 + shPower($x)));
-            return ['move' => 'take', 'cards' => array_slice($b, 0, 2)];
+        case 'take':   // blind, like a person: two positions at random
+            $k = array_keys($S['blind']); shuffle($k);
+            return ['move' => 'take', 'at' => array_slice($k, 0, 2)];
         case 'roll':
             return ['move' => 'roll'];
         case 'bury':
@@ -6845,7 +6846,6 @@ function shView(array $row, array $S, ?int $me): array {
     $v['legal'] = ($due[$me] ?? null) === 'play' ? shLegal($hand, $S['trick']) : [];
     $v['buried'] = $S['buried'][$me];
     $v['buryCount'] = shBuryCount($S, $me);
-    if ($ph === 'take' && $me === $S['picker']) $v['blind'] = shSort($S['blind']);
     if ($ph === 'call' && $me === $S['picker']) $v['callJack'] = shCallJack($hand);
     return $v;
 }
@@ -6913,7 +6913,7 @@ function shTurnText(array $S, string $kind): ?string {
     switch ($kind) {
         case 'pick': return $S['pickTurn'] === $S['dealer'] && $S['n'] > 4 ? 'Everyone passed. You have to pick.' : 'Your call: pick or pass.';
         case 'call': return 'You were forced to pick and hold the J♦. Go alone or call a jack.';
-        case 'take': return 'You picked. Take two cards from the blind.';
+        case 'take': return 'You picked. Take two blind cards, unseen.';
         case 'roll': return 'Roll for your partner.';
         case 'play': return 'Your turn to play.';
     }
@@ -7069,9 +7069,9 @@ if ($method === 'GET' && $action === 'sh_watch') {
     exit;
 }
 
-// POST ?action=sh_move  body: { code, move, card?, cards?, alone?, n?, seat? }  header: X-SH-Token
-// One move: pick, pass, call (alone or the next jack), take (two blind
-// cards, 6-handed), roll, bury (cards), play (card), next (ready for the
+// POST ?action=sh_move  body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token
+// One move: pick, pass, call (alone or the next jack), take (at: two of the
+// three face-down blind cards, 6-handed), roll, bury (cards), play (card), next (ready for the
 // next hand), buyin, leave; and for the host: players (n, in the lobby),
 // start, deal (without waiting for everyone), bot (hand a seat to a bot)
 // and end. The server checks it is this seat's move and legal. Answers the
@@ -8279,11 +8279,11 @@ if ($method === 'POST' && $action === 'ss_notice') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// BONK ARENA (real-time battle for up to eight phones)
+// BUDDY BRAWL (rooms for a TV and up to eight phones)
 // ══════════════════════════════════════════════════════════════
 
-// The game runs on the host's phone. The other phones connect to it directly
-// with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
+// The game (buddybrawl.html) runs on the host: the TV, or one phone when there is
+// no TV. The phones connect to it directly with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
 // once connected, so these endpoints are only the introductions (bk_new,
 // bk_join, and offers and answers through bk_send / bk_poll / bk_host) and a
 // slow fallback: a phone that cannot connect directly sends its controls with
@@ -8291,6 +8291,8 @@ if ($method === 'POST' && $action === 'ss_notice') {
 // which the host writes through bk_host. No STUN or TURN server is used, so
 // no third party learns anyone's address; a direct connection only forms
 // between phones that can reach each other on their own network.
+// The bk_ prefix is from Bonk Arena, the game that became Party Brawl. Offers
+// and snapshots carry g: 'rumpus', Buddy Brawl's first name.
 
 function bkName($s): string {
     $n = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 12);
@@ -8356,7 +8358,7 @@ if ($method === 'POST' && $action === 'bk_new') {
 // POST ?action=bk_join  body: { code, name, critter }
 // Joins a room from its code, as the next pid. Answers the pid and a token
 // for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
-// A room with eight phones answers 409. Capped at 60 tries per address per
+// A full room, eight phones and the host, answers 409. Capped at 60 tries per address per
 // hour, so codes cannot be guessed at speed.
 if ($method === 'POST' && $action === 'bk_join') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -8368,7 +8370,7 @@ if ($method === 'POST' && $action === 'bk_join') {
     if (!$room) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No room with that code.']); exit; }
     $n = $pdo->prepare("SELECT COUNT(*) FROM bk_players WHERE room_id = ?");
     $n->execute([$room['id']]);
-    if ((int)$n->fetchColumn() >= 8) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
+    if ((int)$n->fetchColumn() >= 9) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
     $pid = (int)$room['next_pid'];
     $pdo->prepare("UPDATE bk_rooms SET next_pid = next_pid + 1 WHERE id = ?")->execute([$room['id']]);
     $token = bkAddPlayer($pdo, (int)$room['id'], $pid, $b);
