@@ -106,7 +106,7 @@ fighters are being picked.
   in a combo does less.
 - Block stops everything in front, but wears down a guard that leaves the
   blocker dizzy when it breaks. Specials do a little damage through a block.
-- Gus is an Aussiedoodle: small, fluffy and black, with a white belly, a grey and
+- Gus is an Aussiedoodle: small, fluffy and black, with a white belly, a black and
   brown face, brown paws and a bobbed tail. Cali's moves are volleyball, crochet
   and saxophone; Levi's are soccer, skiing, basketball and a closing storm (from
   battle royale games in general: use no names or art from a real one).

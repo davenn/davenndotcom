@@ -375,8 +375,8 @@ function develop(ctx) {
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
     const i = y * Fw + x, o = ((y - Y0) * w + x - X0) * 4; if (BD[i] < 0) continue; let b = BD[i], same = 0, other = b, ink = 0; const m = FM[i], z = FZ[i], g0 = FO[i];
     for (let k = 0; k < 4; k++) { const j = i + nb[k]; if (k < 2 && (x === 0 && !k || x === Fw - 1 && k) || j < 0 || j >= Fw * Fh || BD[j] < 0 || !FO[j]) { ink = 2; continue; } const dz = (FZ[j] - z) / s; if (dz > (FO[j] !== g0 ? 1.5 : 4.2)) ink = Math.max(ink, 1); if (BD[j] === b) same++; else other = BD[j]; }
-    if (!same) b = other; if (ink) b = 0; const T = (m === SKIN ? SKT : TONE)[b], k = ink ? (m === SKIN ? 0.6 : 0.45) : 1, a = m === FUR && !ink ? [0, 0.004, 0.016, 0.036, 0.075][b] : 0;
-    const q = c => Math.min(255, Math.round(Math.sqrt(c) * 15) * 17); d[o] = q(FR[i] * T[0] * k + a); d[o + 1] = q(FG[i] * T[1] * k + a); d[o + 2] = q(FB[i] * T[2] * k + a * 1.35); d[o + 3] = 255;
+    if (!same) b = other; if (ink) b = 0; const T = (m === SKIN ? SKT : TONE)[b], k = ink ? (m === SKIN ? 0.6 : 0.45) : 1, black = FR[i] + FG[i] + FB[i] < 0.05, a = m === FUR && !ink ? [0, 0.004, 0.016, 0.036, 0.075][b] * (black ? 0.42 : 1) : 0;
+    const q = c => Math.min(255, Math.round(Math.sqrt(c) * 15) * 17); d[o] = q(FR[i] * T[0] * k + a); d[o + 1] = q(FG[i] * T[1] * k + a); d[o + 2] = q(FB[i] * T[2] * k + a * (black ? 1 : 1.35)); d[o + 3] = 255;
   }
   ctx.putImageData(im, X0, Y0);
 }
@@ -473,9 +473,9 @@ function buildHuman(ch, p, look, o) {
   props(o.prop, 1); arm(hf, 1.2, K.sh + 1, ARN); pop();
 }
 // An Aussiedoodle: small and very fluffy, black with a white belly and chest,
-// a grey and brown face, brown paws and a bobbed tail.
+// a black and brown face, brown paws and a bobbed tail.
 function buildGus(p, o) {
-  const R = Math.PI / 180, k = o.alt ? '#6d6a78' : '#2b2931', dk = shade(k, -0.25), tan = '#8f5a30', grey = '#6f6c76', white = '#e4dfd6', scarf = o.alt ? '#27457c' : '#8e1f1c', e = o.face || '', T = o.t || 0, pr = -p[2] * R, bx = p[0], by = -p[1] - 2, c = Math.cos(pr), s = Math.sin(pr), at = (x, y) => [bx + x * c - y * s, by + x * s + y * c];
+  const R = Math.PI / 180, k = o.alt ? '#6d6a78' : '#1a191c', dk = shade(k, -0.25), tan = '#8f5a30', cheek = o.alt ? '#6f6c76' : k, white = '#e4dfd6', scarf = o.alt ? '#27457c' : '#8e1f1c', e = o.face || '', T = o.t || 0, pr = -p[2] * R, bx = p[0], by = -p[1] - 2, c = Math.cos(pr), s = Math.sin(pr), at = (x, y) => [bx + x * c - y * s, by + x * s + y * c];
   const run = p[10], str = i => run ? Math.sin(T * 0.55 + i) * 13 : 0, up = i => run ? Math.max(0, Math.cos(T * 0.55 + i)) * 8 : 0;
   push(); size(0.82, 0.82); if (p[9]) { move(bx, by); turn(p[9] * R); move(-bx, -by); }
   const paw = (fx, fy, z, G) => { orb(fx - 0.4, fy - 2.6, z, 3.5, 3.4, 3.2, 0, tan, FUR, G, 1.4); tube(fx - 0.2, fy + 0.2, z, 2.6, fx + 3, fy + 0.5, z + 0.4, 2.1, tan, FUR, G, 1); };
@@ -491,8 +491,8 @@ function buildGus(p, o) {
   push(); move(hx, hy); turn(-p[2] * 0.2 * R + (e === 'dizzy' ? Math.sin(T * 0.1) * 0.2 : 0)); size(1.08, 1.08); const bite = e === 'mad' || e === 'bite', H = HED;
   if (bite) { push(); move(4.4, 4.4); turn(0.36); tube(0, 1, 0, 3, 7.4, 0, 0, 2.3, shade(tan, -0.2), FUR, 41, 1.2); tube(1, -1, 0.6, 1.9, 6.8, -1.2, 0.6, 1.4, '#7d2a30', WET, 42, 1); for (const q of [3.4, 5.4, 7.4]) tube(q, -0.8, 1.8, 0.5, q + 0.2, -2.6, 1.8, 0.12, '#d9cfb8', WET, 43, 0); pop(); }
   else if (e !== 'hurt' && e !== 'ko') tube(9, 5.4, 0.8, 1.7, 10.2, 10 + (e === 'win' ? 2 : 0), 1.2, 1.7, '#c25a66', SKIN, 42, 1);
-  orb(-0.8, -0.8, 0, 8.6, 8.2, 7.2, 0, k, FUR, H, 2); orb(3, 1.6, 1.6, 6, 6, 6, 0, grey, FUR, H, 1.6); tube(5, 2.4, 1, 4.6, 10.4, 3, 0.6, 3.7, tan, FUR, H, 1.8); orb(5.4, 6.2, 1.2, 4, 3, 3.6, 0, tan, FUR, H, 1.6);
-  for (const [x, y, q] of [[-5, -6.6, k], [-0.6, -9, k], [4, -7.4, k], [7, -4.8, grey], [-8, -2, k]]) orb(x, y, 1.6, 4.2, 3.7, 4.4, 0, q, FUR, H, 1.8); stain(5.8, -3.4, 2.2, 1, 0.15, tan, 1, H);
+  orb(-0.8, -0.8, 0, 8.6, 8.2, 7.2, 0, k, FUR, H, 2); orb(3, 1.6, 1.6, 6, 6, 6, 0, cheek, FUR, H, 1.6); tube(5, 2.4, 1, 4.6, 10.4, 3, 0.6, 3.7, tan, FUR, H, 1.8); orb(5.4, 6.2, 1.2, 4, 3, 3.6, 0, tan, FUR, H, 1.6);
+  for (const [x, y, q] of [[-5, -6.6, k], [-0.6, -9, k], [4, -7.4, k], [7, -4.8, cheek], [-8, -2, k]]) orb(x, y, 1.6, 4.2, 3.7, 4.4, 0, q, FUR, H, 1.8); stain(5.8, -3.4, 2.2, 1, 0.15, tan, 1, H);
   orb(13.4, 1.2, 0.8, 2, 1.6, 2, 0, '#0d0c10', WET, 48, 0); if (bite) { for (const [q, l] of [[6.2, 1.8], [8.2, 1.6], [10, 1.8], [12, 3]]) tube(q, 5.6, 2.2, 0.55, q + 0.1, 5.6 + l, 2.2, 0.12, '#e0d6c0', WET, 43, 0); streak(5, 5.6, 12.6, 5.4, 0.5, '#5a1d22', 0.8, H); } else streak(6, 5.4, 12.6, 5.2, 0.45, '#1a0f0a', 0.9, H);
   if (e === 'ko') streak(4.4, -1.2, 7.6, -0.8, 0.4, '#050406', 1, H); else { orb(6.2, -1.3, 6.4, 1.6, e === 'hurt' ? 0.7 : 1.5, 1.4, 0.1, '#6e3f12', WET, 49, 0); stain(6.5, -1.3, 0.85, 1, 0, '#080506', 1, 49, WET); stain(5.9, -1.8, 0.4, 0.38, 0, '#ffffff', 1, 49); }
   tube(-4.4, -4, 5.6, 4, -6.6 - (run ? 5 : 0), 7 - (run ? 7 : 0), 6.6, 5, dk, FUR, 50, 2); orb(-7 - (run ? 6 : 0), 9 - (run ? 8 : 0), 6.8, 4.8, 4, 4, 0, dk, FUR, 50, 2); pop(); pop();
