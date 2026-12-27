@@ -142,9 +142,12 @@ TV** shows the TV page's address, to open on a laptop or tablet and mirror.
   left and sizes its cards from it (`cqw`, `cqh`), and the hand's cards are
   capped at about a sixth of the screen's height. `main` still scrolls as a last resort, for
   example with the keyboard open.
-- The table is an oval with the seats on its rim, as on the TV, but turned
-  so this phone's seat is at the bottom (`seatAngle`); play goes clockwise,
-  to the left. Each played card sits in front of the seat that played it.
+- The table has one side per player: a square for 4, a pentagon for 5, a
+  hexagon for 6, in blue felt with a black leather rail and a stitched seam.
+  `fitTable()` draws it as SVG and puts each seat on the middle of its side,
+  with this phone's seat on the flat bottom side (`seatAngle`); play goes
+  clockwise, to the left. It sizes the table, the played cards and the
+  middle from the space left on screen. The TV keeps its oval. Each played card sits in front of the seat that played it.
   The middle holds the messages, the blind, the dice and the hand's result.
 - The seats: seat chips (money, dealer, picker, partner once known, bot,
   buy-ins), the felt with the current or last trick, the action buttons for
