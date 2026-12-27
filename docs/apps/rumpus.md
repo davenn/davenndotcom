@@ -59,8 +59,24 @@ K kick, L special, I super, Shift block, Enter for ready.
   blocker dizzy when it breaks. Specials do a little damage through a block.
 - Poses are lists of numbers in `HP` (people) and `DP` (Gus); `ease` slides
   the drawn pose toward the wanted one. There are no image files.
-- If the TV draws under 42 frames a second the canvas drops in resolution. The
-  game speed does not change.
+
+## The look
+
+A 1990s arcade cabinet, in original art: laid out as 384 by 216, drawn at twice
+that, and enlarged with hard edges under a scanline overlay (`#crt`).
+
+- Fighters are small sculptures, not drawings. `buildHuman` and `buildGus` press
+  rounded solids (`tube`, `orb`) into a depth map where neighbours melt
+  together, `stain` paints eyes and seams on, and `develop` lights the result:
+  a key light, cast shadows, soft creases and a rim of the stage's own light.
+  There are no image files. Builds and clothes are in `KIT`.
+- `putFighter` keeps each figure and remakes it 20 times a second, or at once
+  when the pose changes, because lighting one costs a few milliseconds.
+- `STAGES` are drawn in code once, reduced to fewer colours with an ordered
+  dither (`dither`), and kept: a slow `far` layer and a `near` one. Fire, rain
+  and lightning are drawn live. The stage is 600 wide and the camera scrolls.
+- If the TV draws under 42 frames a second, `rough` halves the figures' detail
+  and remakes them half as often. The game speed does not change.
 
 ## Changing the words or looks
 
