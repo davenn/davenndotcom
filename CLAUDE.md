@@ -74,8 +74,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Sign Spotter | `signspotter.html` | — | local only |
 | Work Approver | `workapprover.html` (a joke: every photo is approved) | — | local only |
 | Cribbage | `cribbage.html` (scorekeeper for 2 or 3, a game against one or two computers, and online games against a friend, as three icon tabs), `cribbage-cast.html` (the board on a TV, framed by Sheepshead's Cast receiver) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
-| Bonk Arena | `bonk.html` (real-time battle for up to eight phones; the game runs on the host's phone and travels over WebRTC) | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
-| Buddy Brawl | `buddybrawl.html` (a two-player fighting game: `?tv` is the big screen, which runs the game; without it the page is a phone controller). On the home grid but `noindex`, since its fighters are real people. `rumpus.html`, its first address, redirects to it | borrows Bonk Arena's `bk_*` | `X-BK-Token`, as Bonk Arena |
+| Buddy Brawl | `buddybrawl.html` (a fighting game with two modes, 1v1 and Party Brawl for up to eight: `?tv` is the big screen, which runs the game; without it the page is a phone controller; `?tv&phones` in a hidden frame runs a party with no TV). On the home grid but `noindex`, since its fighters are real people. `rumpus.html`, its first address, and `bonk.html`, once Bonk Arena, redirect to it | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
 | Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
@@ -98,7 +97,7 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Bonk Arena, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Buddy Brawl, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
@@ -121,7 +120,7 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   - `X-CR-Token` → `crSeat()`, a seat in one online cribbage game: a random
     token `cr_new` / `cr_join` hand out, stored only as its SHA-256. No
     accounts; making and joining games is capped per IP in `cr_log`
-  - `X-BK-Token` → `bkMe()`, one phone in a Bonk Arena room: a random token
+  - `X-BK-Token` → `bkMe()`, one phone (or the TV) in a Buddy Brawl room: a random token
     `bk_new` / `bk_join` hand out, stored only as its SHA-256. The game itself
     never reaches the server; see External services for the WebRTC note
   - `X-SH-Token` → `shSeat()`, a seat in one Sheepshead game, from `sh_new` /
@@ -370,7 +369,7 @@ against a local env file.
   `cast_sender.js` loads on the first tap, or at load once that phone has cast).
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
-- **WebRTC, with no servers** — Bonk Arena's phones (and Buddy Brawl's, to the TV) talk to the host's phone
+- **WebRTC, with no servers** — Buddy Brawl's phones talk to the TV, or to the phone running a party,
   directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
   purpose**: no third party sees anyone's address, which `privacy.html`
   promises, at the cost that only phones on one network connect directly.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Buddy Brawl — davenn.com</title>
-<meta name="description" content="A living-room fighting game: the fight is on the TV, and the phones are the controllers.">
+<meta name="description" content="A living-room fighting game: one on one, or a party of up to eight. The fight is on the TV, and the phones are the controllers.">
 <link rel="manifest" href="/manifest-buddybrawl.json">
 <meta name="theme-color" content="#100b16">
 <meta name="mobile-web-app-capable" content="yes">
@@ -73,6 +73,15 @@ h1, .disp { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; lett
 .looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .looks button { border: 2px solid var(--border); border-radius: 4px; background: var(--surface); min-height: 48px; padding: 6px 4px; font-size: 13px; line-height: 1.3; }
 .looks small { display: block; color: var(--text-muted); font-size: 11px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode { border: 3px solid var(--border); border-radius: 4px; background: var(--surface); padding: 12px 8px; min-height: 48px; display: grid; gap: 3px; align-content: center; justify-items: center; text-align: center; }
+.mode b { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; font-size: 21px; line-height: 1.1; } .mode span { font-size: 12px; line-height: 1.35; color: var(--text-secondary); }
+.mode[aria-pressed="true"] { border-color: var(--p1); background: var(--p1); color: var(--ink); } .mode[aria-pressed="true"] span { color: var(--ink); }
+.slim .mode { padding: 8px; border-width: 2px; } .slim .mode b { font-size: 17px; }
+.room { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.room .qr { width: 104px; background: #fff; border-radius: 4px; padding: 6px; line-height: 0; } .room strong { display: block; font-family: 'Russo One', Impact, sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1; letter-spacing: 0.12em; color: var(--text-primary); }
+.opts { display: grid; gap: 8px; font-size: 13px; } .opts div { display: flex; align-items: center; gap: 8px; } .opts span { flex: 1; color: var(--text-secondary); } .opts output { min-width: 26px; text-align: center; font-size: 17px; }
+.opts button { min-width: 48px; min-height: 44px; border: 2px solid var(--border); border-radius: 4px; background: var(--surface); } .opts button[aria-pressed="true"] { border-color: var(--go); background: var(--go); color: var(--ink); }
 .sticky { position: sticky; bottom: 0; padding-top: 4px; }
 
 /* Controller */
@@ -102,6 +111,20 @@ h1, .disp { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; lett
 #wait .disp { font-size: 34px; }
 #lag { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 12px; line-height: 1.4; padding: 4px 12px; color: var(--text-secondary); pointer-events: none; }
 
+/* In a party there are only two buttons, so they are big. */
+#pad.party #bB, #pad.party #bK, #pad.party #bU { display: none; }
+#pad.party #bP { width: 48%; left: 0; top: auto; bottom: 4%; } #pad.party #bS { width: 44%; right: 0; top: 4%; } #pad.party .b { font-size: clamp(15px, 4.4vmin, 22px); }
+#pad.party #bS.off { background: var(--surface-2); color: var(--text-muted); }
+/* With no TV the picture is on the phone: over the controls, or behind them sideways. */
+#pad.pic { grid-template-rows: auto auto 1fr; } #pic { display: grid; place-items: center; }
+@media (orientation: landscape) {
+  #pad.pic { grid-template-rows: 1fr; background: #08060d; } #pad.pic #pic { position: absolute; inset: 0; }
+  #pad.pic #strip { position: absolute; left: 0; top: 0; padding: 0 0 0 calc(4px + env(safe-area-inset-left)); display: block; min-height: 0; z-index: 2; } #pad.pic #padWho, #pad.pic .bars { display: none; } #pad.pic #quit { color: #cfc4e6; min-height: 44px; }
+  #pad.pic #play { position: absolute; inset: 0; } #pad.pic #stick, #pad.pic .b { opacity: 0.5; } #pad.pic #stick { left: 34%; top: auto; bottom: 0; transform: translate(-50%, -8%); width: min(26vw, 48vh); } #pad.pic #cluster { width: min(34vw, 62vh); top: auto; bottom: 8px; transform: none; }
+  #pad.pic #wait { background: none; place-content: end; padding: 0 calc(10px + env(safe-area-inset-right)) 10px 0; } #pad.pic.over #dz, #pad.pic.over #btns { visibility: hidden; }
+}
+#pad.pic #wait { pointer-events: auto; }
+
 /* ── The TV ── */
 body.tv { background: #120d20; cursor: none; }
 #tv { position: fixed; inset: 0; display: grid; place-items: center; }
@@ -124,24 +147,33 @@ body.tv { background: #120d20; cursor: none; }
     <div class="top"><a href="/index.html">← davenn.com</a><button id="theme">Light / dark</button></div>
     <h1>Buddy Brawl</h1>
     <canvas id="cast4" width="430" height="130" role="img" aria-label="The six fighters: Gus, Mandi, Davenn, Cory, Cali and Levi"></canvas>
-    <p class="sub">The fight is on the TV. Your phone is the controller.</p>
+    <div class="modes" role="group" aria-label="Which game">
+      <button class="mode" data-m="duel"><b>1v1</b><span>Two fight. Winner stays on.</span></button>
+      <button class="mode" data-m="party"><b>Party Brawl</b><span>Everyone at once, up to eight.</span></button>
+    </div>
     <button class="big" id="castBtn">Put it on the TV</button>
+    <button class="big off" id="hereBtn">No TV? Play on the phones</button>
     <button class="big off" id="stopBtn" hidden>Stop casting and start over</button>
     <form class="row" id="joinForm">
       <input id="codeIn" maxlength="4" placeholder="Code" aria-label="The four-letter code on the TV" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button class="big off" type="submit">Join</button>
     </form>
     <p class="err" id="homeErr" role="status"></p>
-    <p class="hint">One person taps “Put it on the TV” in Chrome. Everyone else scans the code on the TV. Keep the phones and the TV on the same Wi-Fi. No Chromecast? <a href="/buddybrawl.html?tv">Open the big screen</a> on a computer.</p>
+    <p class="hint">One person taps “Put it on the TV” in Chrome. Everyone else scans the code on the TV. Keep the phones and the TV on the same Wi-Fi. No Chromecast? <a id="tvLink" href="/buddybrawl.html?tv">Open the big screen</a> on a computer.</p>
   </div>
 </main>
 
 <main id="pick" class="scr" hidden>
   <div class="wrap">
     <div class="top"><span id="pickWho"></span><button id="stopTv" hidden>Stop casting</button><button id="leave">Leave</button></div>
+    <div class="room" id="room" hidden></div>
+    <div class="modes slim" id="modes" role="group" aria-label="Which game">
+      <button class="mode" data-m="duel"><b>1v1</b></button><button class="mode" data-m="party"><b>Party Brawl</b></button>
+    </div>
     <div class="fighters" id="fighters"></div>
     <div class="moves" id="moves"></div>
     <div class="looks" id="looks"></div>
+    <div class="opts" id="opts" hidden></div>
     <div class="sticky"><button class="big" id="ready">Ready</button></div>
     <p class="err" id="pickMsg" role="status"></p>
     <p id="stat"></p>
@@ -150,6 +182,7 @@ body.tv { background: #120d20; cursor: none; }
 
 <main id="pad" hidden>
   <div id="strip"><span class="who" id="padWho"></span><div class="bars"><div class="bar"><i id="hpBar"></i></div><div class="bar m"><i id="mBar"></i></div></div><button id="quit">Leave</button></div>
+  <div id="pic" hidden></div>
   <div id="play">
     <div id="dz"><div id="stick"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M50 6l8 11H42zM50 94l8-11H42zM6 50l11-8v16zM94 50l-11-8v16z"/></svg><div id="nub"></div></div></div>
     <div id="btns"><div id="cluster">
@@ -171,6 +204,8 @@ body.tv { background: #120d20; cursor: none; }
 // over the Wi-Fi (WebRTC) and never sees the fight itself.
 // See docs/apps/buddybrawl.md.
 const TV = /[?&]tv\b/.test(location.search);
+// With no TV about, one phone runs this page out of sight, as ?tv&phones, and every phone draws.
+const HL = TV && /[?&]phones\b/.test(location.search);
 const API = '/api.php';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem('rumpus_' + k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rumpus_' + k, v); } catch (e) {} } };
@@ -531,7 +566,8 @@ const SU = {
   cali: { len: 96, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.want = 'sax'; f.inv = 2; f.lift = Math.abs(Math.sin(t * 0.2)) * 3; if (t === 8) sfx('sax'); if (t % 9 === 3 && t > 8 && t < 82) G.proj.push({ k: 'note', own: f, x: f.x + f.face * 30, y: 50, y0: 46 + (t % 2) * 12, vx: f.face * 5.4, vy: 0, r: 11, d: f.face, t: 0, life: 130, rot: 0, dmg: 6, st: 24, kb: 1.2, up: t > 70 ? 6 : 0, su: 1, wave: 1, c: ['#ff7ab8', '#ffd24a', '#6ad0ff', '#a98bff'][(t / 9 | 0) % 4] }); } },
   levi: { len: 100, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.want = 'point'; f.inv = 2; f.storm = t > 12 && t < 92 ? Math.max(18, 300 - (t - 12) * 6.5) : 0; if (t === 12) sfx('storm'); if (f.storm && t % 8 === 0 && Math.abs(o.x - f.x) > f.storm) { f.hit = false; swing(f, o, { dmg: t > 80 ? 11 : 5, x: 600, both: 1, y: [-10, 200], kb: t > 80 ? 6 : -0.6, st: 22, up: t > 80 ? 6 : 0, sp: 1, su: 1 }); } } },
 };
-let G = { ph: 'select', t: 0, mn: 1, f: [], proj: [], fx: [], stage: Math.random() * 3 | 0, shake: 0, stop: 0, timer: 0, round: 1, ban: null, cine: null, evn: 0 };
+// mode: duel (1v1) or party. bots: computer fighters in a party, null for enough to make four.
+let G = { mode: HL || /[?&]party\b/.test(location.search) ? 'party' : 'duel', bots: null, len: 90, p: null, wait: 0, ph: 'select', t: 0, mn: 1, f: [], proj: [], fx: [], stage: Math.random() * 3 | 0, shake: 0, stop: 0, timer: 0, round: 1, ban: null, cine: null, evn: 0 };
 let clock = 0;
 
 function newFighter(i, pid, ch, look) {
@@ -676,12 +712,12 @@ function endRound() {
   G.rw = w; if (w) w.wins++; else G.f.forEach(f => { f.wins = Math.min(1, f.wins + 1); });
   G.over = w && w.wins >= 2; phase('rend'); banner(time ? 'TIME UP' : 'KNOCKOUT', !w ? 'Nobody wins that one' : w.hp >= 100 ? w.c.name + ', without a scratch' : w.c.name + ' takes the round', 150);
 }
+function stepFx() { for (const e of G.fx) { e.t++; if (e.vx !== undefined) { e.x += e.vx; e.y += e.vy; if (e.k !== 'puff') e.vy -= 0.25; } } G.fx = G.fx.filter(e => e.t < e.n); }
 function stepGame() {
   clock++; G.t++;
   if (G.ban && ++G.ban.t > G.ban.n) G.ban = null;
   if (G.shake > 0) G.shake *= 0.86;
-  for (const e of G.fx) { e.t++; if (e.vx !== undefined) { e.x += e.vx; e.y += e.vy; if (e.k !== 'puff') e.vy -= 0.25; } } G.fx = G.fx.filter(e => e.t < e.n);
-  if (G.ph === 'select') return stepSelect();
+  stepFx(); if (G.ph === 'select') return stepSelect(); if (G.ph[0] === 'p') return stepParty();
   if (G.ph === 'vs') { if (G.t > 150 && (!queue.length || G.t > 450)) { queue.length = 0; startRound(); } return; }
   if (G.ph === 'mend') { if (G.t % 12 === 0) for (let i = 0; i < 3; i++) G.fx.push({ k: 'conf', x: rnd(0, W), y: 4, vx: rnd(-0.6, 0.6), vy: rnd(4, 9), a: rnd(0, 6), t: 0, n: 90 }); if (G.t > 480) return toSelect(); }
   if (G.cine) { if (++G.cine.t >= G.cine.n) G.cine = null; return G.f.forEach(ease); }
@@ -711,6 +747,157 @@ function ease(f) {
 }
 
 // ════════════════════════════════════════════════════════════════════
+// Party Brawl: everybody at once, up to eight, seen a little from above. Runs
+// where the 1v1 fight runs. The floor is AW by AD; feet are at x, y on it.
+// Three hearts each; knocking someone out scores a point and they are soon back.
+// ════════════════════════════════════════════════════════════════════
+const AW = 360, AD = 210, PMAX = 8, LENS = [60, 90, 120], BLOCKS = [[96, 66], [264, 66], [180, 112], [70, 158], [290, 158]], BLOCK_R = 13;
+const PSP = {   // each fighter's one special: name, what it does, seconds before the next
+  gus: ['Zoomies', 'runs straight through everybody', 2.2], mandi: ['Nope', 'shoves everyone away and returns fire', 3], davenn: ['Push to Prod', 'throws a fast bit of code', 1.5],
+  cory: ['Belly Flop', 'leaps, then lands on everyone below', 2.6], cali: ['Sax Solo', 'so loud it stuns whoever is in front', 2.8], levi: ['Free Kick', 'a soccer ball that bounces off the walls', 2],
+};
+const KOS = ['{a} sent {v} into next week.', '{v} is having a little lie down.', '{a} bonked {v}. Rude.', '{v} would like to see the manager.', '{v} fainted. Very convincingly.', '{a} got {v}. The crowd goes mild.', '{v} is napping. Do not disturb.', '{a} flattened {v} and did a dance.', '{v} saw that coming. Too late.', '{a} put {v} in time out.'];
+const BONKW = ['BONK!', 'BOINK!', 'WHAP!', 'THWACK!', 'BOP!', 'SPLAT!'];
+const seats = () => upNext().slice(0, PMAX), botCount = () => { const n = seats().length; return clamp(G.bots === null ? 4 - n : G.bots, n < 2 ? 2 - n : 0, PMAX - n); };
+let pp = null, evSeq = 0; const SID = Math.random().toString(36).slice(2, 8);
+// Something to see or hear: [number, kind, x, y, words, who]. Phones that draw the
+// game get each for a second and a half, and use it once.
+function pev(kind, x, y, txt = '', id = 0) { const e = [++evSeq, kind, Math.round(x), Math.round(y), txt, id]; e.at = clock; pp.ev.push(e); if (!HL) onPev(e); }
+const say = t => pev('say', 0, 0, t);
+function startParty() {
+  const who = seats(), list = who.map(p => [p.pid, p.sel, p.look]); let id = 100;
+  for (let n = botCount(); n > 0; n--) { const left = IDS.filter(c => !list.some(p => p[1] === c)); list.push([id++, pickOne(left.length ? left : IDS), '']); }
+  G.f = []; G.fx = []; G.proj = []; G.stage = (G.stage + 1) % 3; pp = { pl: [], o: [], ev: [], item: 2, last: 0, a: null, hits: 0, who: list.map(l => l[0]) };
+  list.forEach(([pid, ch, look], i) => {
+    const same = list.slice(0, i).filter(l => l[1] === ch).length, twins = list.filter(l => l[1] === ch).length > 1;
+    const f = { pid, n: i + 1, ch, look: lookOf(look, DEF[ch]), alt: same & 1, name: CH[ch].name + (twins ? ' ' + (i + 1) : ''), score: 0, kos: 0, slips: 0, sp: 0, hc: 0, mx: 0, my: 0, ai: { t: 0, x: 0, y: 0, wx: 0 }, ba: 0, bb: 0 };
+    pp.pl.push(f); place(f);
+  });
+  G.p = pp; G.wait = 0; phase('pvs');
+}
+function freeSpot(gap) {
+  for (let i = 0; i < 60; i++) { const x = rnd(24, AW - 24), y = rnd(20, AD - 14); if (BLOCKS.some(b => Math.hypot(x - b[0], y - b[1]) < 34) || pp.pl.some(p => p.x !== undefined && p.st !== 1 && Math.hypot(x - p.x, y - p.y) < gap) || pp.o.some(o => 'bcsw'.includes(o.k) && Math.hypot(x - o.x, y - o.y) < 26)) continue; return [x, y]; }
+  return [180, 80];
+}
+// st: 0 fine, 1 knocked out, 2 stunned, 3 slipping, 5 in the air, 6 dashing
+function place(f) { const [x, y] = freeSpot(46); Object.assign(f, { x, y, vx: 0, vy: 0, kx: 0, ky: 0, fx: x < AW / 2 ? 1 : -1, ax: x < AW / 2 ? 1 : -1, ay: 0, hp: 3, st: 0, stT: 0, k: 0, inv: 1.6, cd: 0, sc: 0, swing: 0, act: 0, chick: 0, sz: 0, szT: 0, mv: 0, ba: 0, bb: 0 }); }
+const bulk = f => 11 * (f.sz === 1 ? 1.6 : f.sz === 2 ? 0.65 : 1), rest = f => pp.pl.filter(o => o !== f && o.st !== 1);
+const far = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01; return [d, dx / d, dy / d]; };
+
+function stepParty() {
+  const dt = 1 / 60, T = G.t / 60;
+  if (G.ph === 'pvs') { if (G.t > 200 && (!queue.length || G.t > 480)) { queue.length = 0; phase('pcount'); } return; }
+  if (G.ph === 'pcount') { const n = 3 - Math.floor(T); if (n !== pp.last && n > 0) { pp.last = n; pev('tick', 180, 90); } if (T >= 3) { phase('pplay'); pev('go', 180, 90, 'BRAWL!'); } }
+  if (G.ph === 'pplay') { if (T >= G.len) return endParty(); if ((pp.item -= dt) <= 0) { dropItem(); pp.item = rnd(2.6, 5.6); } }
+  if (G.ph === 'pend' && G.t > 60 * 40) return toSelect();
+  const on = G.ph === 'pplay'; for (const f of pp.pl) stepOne(f, dt, on);
+  const ps = pp.pl.filter(p => p.st !== 1 && p.st !== 5);
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const a = ps[i], b = ps[j], [d, nx, ny] = far(a, b), m = (bulk(a) + bulk(b) - d) / 2; if (m > 0) { a.x -= nx * m; a.y -= ny * m; b.x += nx * m; b.y += ny * m; } }
+  stepThings(dt); if (pp.ev.length && clock - pp.ev[0].at > 90) pp.ev = pp.ev.filter(e => clock - e.at < 90);
+}
+function stepOne(f, dt, on) {
+  f.cd -= dt; f.sc -= dt; f.swing -= dt; f.act -= dt; f.inv -= dt; f.ba -= dt; f.bb -= dt; if (f.sz && (f.szT -= dt) <= 0) f.sz = 0;
+  if (f.st === 1) { f.stT -= dt; f.k = Math.min(100, (2.4 - f.stT) / 1.1 * 100); if (f.stT <= 0 && on) { place(f); pev('back', f.x, f.y); } return; }
+  const p = P.get(f.pid); let mx = 0, my = 0, ctl = 1;
+  if (on) { if (p && p.here) { const h = p.h; mx = (h & RT ? 1 : 0) - (h & L ? 1 : 0); my = (h & DN ? 1 : 0) - (h & UP ? 1 : 0); if (h & 32) f.ba = 0.05; } else { botMind(f, dt); mx = f.mx; my = f.my; } }
+  const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
+  if (f.st) { f.stT -= dt; ctl = 0;
+    if (f.st === 5) { f.k = Math.min(100, (1 - f.stT / 0.55) * 100); f.x += f.ax * 170 * dt; f.y += f.ay * 170 * dt; if (f.stT <= 0) { f.st = 0; land(f); } }
+    else { if (f.st === 6) { f.x += f.ax * 430 * dt; f.y += f.ay * 430 * dt; for (const o of rest(f)) if (!f.hitOn.has(o) && far(f, o)[0] < bulk(f) + bulk(o) + 7) { f.hitOn.add(o); const [, nx, ny] = far(f, o); bonk(o, f, 1, 340, nx, ny, 0.3); } } if (f.stT <= 0) f.st = 0; }
+  }
+  const v = 108 * (0.7 + CH[f.ch].speed / 8) * (f.sz === 1 ? 0.8 : f.sz === 2 ? 1.25 : 1) * ctl, r = Math.min(1, dt * 14);
+  f.vx += (mx * v - f.vx) * r; f.vy += (my * v - f.vy) * r;
+  if (m > 0.2 && ctl) { const q = Math.hypot(mx, my); f.ax = mx / q; f.ay = my / q; if (Math.abs(mx) > 0.15) f.fx = mx > 0 ? 1 : -1; }
+  f.mv = Math.hypot(f.vx, f.vy) > 16 ? 1 : 0; f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt; const s = Math.exp((f.st === 3 ? -0.7 : -5) * dt); f.kx *= s; f.ky *= s; hem(f);
+  if (!on) return;
+  if (!f.st) { if (f.ba > 0 && f.cd <= 0) { f.ba = 0; punch(f); } else if (f.bb > 0 && f.sc <= 0) { f.bb = 0; special(f); } }
+  if (f.st !== 5) grab(f);
+}
+// Walls and blocks: nobody walks through them, and a shove bounces off.
+function hem(f) {
+  const r = bulk(f); if (f.x < r) { f.x = r; f.kx = Math.abs(f.kx) * 0.7; } if (f.x > AW - r) { f.x = AW - r; f.kx = -Math.abs(f.kx) * 0.7; } if (f.y < 4) { f.y = 4; f.ky = Math.abs(f.ky) * 0.7; } if (f.y > AD - 4) { f.y = AD - 4; f.ky = -Math.abs(f.ky) * 0.7; }
+  if (f.st !== 5) for (const [x, y] of BLOCKS) { const [d, nx, ny] = far({ x, y }, f), m = r + BLOCK_R; if (d < m) { f.x = x + nx * m; f.y = y + ny * m; const q = f.kx * nx + f.ky * ny; if (q < 0) { f.kx -= 1.7 * q * nx; f.ky -= 1.7 * q * ny; } } }
+}
+function punch(f) {
+  f.cd = 0.4; f.swing = 0.17; const reach = f.sz === 1 ? 56 : f.sz === 2 ? 25 : 38; let got = 0;
+  for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d > reach || nx * f.ax + ny * f.ay < -0.1 && d > 16) continue; if (bonk(o, f, 1, f.chick > 0 ? 720 : f.sz === 1 ? 430 : 270, nx, ny, 0.3, f.chick > 0)) got = 1; }
+  if (got && f.chick > 0) { f.chick--; pev('squawk', f.x, f.y, 'SQUAWK!'); } if (!got) pev('swish', f.x, f.y);
+}
+// v is hit by a: hearts lost, shoved kb along nx, ny, and stunned for a while.
+function bonk(v, a, dmg, kb, nx, ny, stun, chicken) {
+  if (v.st === 1 || v.st === 5 || v.inv > 0 || G.ph !== 'pplay') return false;
+  if (v.sz === 2) kb *= 1.6; else if (v.sz === 1) kb *= 0.55; v.kx += nx * kb; v.ky += ny * kb;
+  if (dmg) { v.hp -= dmg; v.hc++; pp.hits++; v.inv = 0.22; pev('bonk', v.x, v.y, pickOne(BONKW), v.pid); if (v.hp <= 0) { knock(v, a, chicken); return true; } }
+  if (stun && v.st !== 3) { v.st = 2; v.stT = stun; } return true;
+}
+function knock(v, a, chicken) {
+  Object.assign(v, { st: 1, stT: 2.4, k: 0, hp: 0, chick: 0, sz: 0 }); v.kos++; if (a && a !== v) a.score++;
+  pev('out', v.x, v.y, '', v.pid); say((chicken ? '{a} bonked {v} with a RUBBER CHICKEN.' : pickOne(KOS)).replace('{a}', a ? a.name : 'Gravity').replace('{v}', v.name));
+}
+function special(f) {
+  f.sp++; f.sc = PSP[f.ch][2]; f.act = 0.35; const up = [f.x, f.y], O = (k, o) => pp.o.push(Object.assign({ k, x: f.x, y: f.y, age: 0, life: 0.5 }, o));
+  if (f.ch === 'davenn') { O('t', { x: f.x + f.ax * 14, y: f.y + f.ay * 14, vx: f.ax * 290, vy: f.ay * 290, own: f, life: 1.3 }); pev('throw', ...up); }
+  else if (f.ch === 'levi') { O('l', { x: f.x + f.ax * 14, y: f.y + f.ay * 14, vx: f.ax * 215, vy: f.ay * 215, own: f, life: 2.4 }); pev('kick', ...up); }
+  else if (f.ch === 'mandi') { O('g'); pev('nope', ...up, 'NOPE'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 76) bonk(o, f, d < 38 ? 1 : 0, 430, nx, ny, 0.45); } for (const o of pp.o) if ((o.k === 't' || o.k === 'l') && o.own !== f && far(f, o)[0] < 80) { o.own = f; o.vx *= -1.2; o.vy *= -1.2; o.age = 0; } }
+  else if (f.ch === 'gus') { f.st = 6; f.stT = 0.27; f.hitOn = new Set(); pev('zoom', ...up); }
+  else if (f.ch === 'cali') { f.act = 0.6; O('h', { ax: f.ax, ay: f.ay }); pev('sax', ...up, 'SAX SOLO'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 98 && nx * f.ax + ny * f.ay > 0.45) bonk(o, f, 0, 170, nx, ny, 1.1); } }
+  else { f.st = 5; f.stT = 0.55; f.k = 0; pev('hop', ...up); }
+}
+function land(f) { f.k = 0; f.act = 0.25; pp.o.push({ k: 'g', x: f.x, y: f.y, age: 0, life: 0.35 }); pev('flop', f.x, f.y, 'FLOP!'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 48) bonk(o, f, 1, 320, nx, ny, 0.3); } hem(f); }
+// b banana peel, c rubber chicken, s suspicious sandwich, w whoopee cushion
+function dropItem() { if (pp.o.filter(o => 'bcsw'.includes(o.k)).length >= 4) return; const [x, y] = freeSpot(28); pp.o.push({ k: pickOne('bbbccsssww'), x, y, age: 0, life: 20 }); }
+function grab(f) {
+  const reach = f.sz === 1 ? 27 : 17;
+  for (let i = pp.o.length - 1; i >= 0; i--) {
+    const o = pp.o[i]; if (!'bcsw'.includes(o.k) || Math.hypot(o.x - f.x, o.y - f.y) > reach || o.k === 'b' && f.st === 3) continue; pp.o.splice(i, 1);
+    if (o.k === 'b') { f.st = 3; f.stT = 1; f.kx = f.vx * 2 + f.ax * 140; f.ky = f.vy * 2 + f.ay * 140; f.slips++; pev('slip', f.x, f.y, 'WHEEE!'); say(pickOne(['{n} found a banana peel. With their feet.', '{n} slipped on a banana. Classic.', '{n} has discovered bananas are slippery.']).replace('{n}', f.name)); }
+    else if (o.k === 'c') { f.chick = 3; pev('squawk', f.x, f.y, 'CHICKEN!'); say(f.name + ' has a rubber chicken. Oh no.'); }
+    else if (o.k === 'w') { pp.o.push({ k: 'f', x: f.x, y: f.y, age: 0, life: 1.2 }); pev('toot', f.x, f.y, 'PFFFT!'); say(f.name + ' sat on a whoopee cushion.'); for (const q of rest(f)) { const [d, nx, ny] = far(f, q); if (d < 66) bonk(q, f, 0, 210, nx, ny, 1); } }
+    else { const r = Math.random(); if (r < 0.34) { f.hp = 3; pev('yum', f.x, f.y, 'YUM!'); say('The suspicious sandwich was actually fine.'); } else if (r < 0.67) { f.sz = 1; f.szT = 7; pev('huge', f.x, f.y, 'HUGE!'); say(f.name + ' ate a sandwich and got ENORMOUS.'); } else { f.sz = 2; f.szT = 7; pev('tiny', f.x, f.y, 'TINY!'); say(f.name + ' ate a sandwich. Tiny and furious.'); } }
+  }
+}
+function stepThings(dt) {
+  for (let i = pp.o.length - 1; i >= 0; i--) {
+    const o = pp.o[i]; o.age += dt; let gone = o.age > o.life;
+    if (o.k === 't' || o.k === 'l') {
+      o.x += o.vx * dt; o.y += o.vy * dt; const b = BLOCKS.find(b => Math.hypot(o.x - b[0], o.y - b[1]) < BLOCK_R + 6), wall = o.x < 4 || o.x > AW - 4 || o.y < 2 || o.y > AD - 2;
+      if (o.k === 't') gone = gone || wall || !!b;
+      else if (wall) { if (o.x < 4 || o.x > AW - 4) o.vx = (o.x < 4 ? 1 : -1) * Math.abs(o.vx); else o.vy = (o.y < 2 ? 1 : -1) * Math.abs(o.vy); pev('thud', o.x, o.y); }
+      else if (b) { const [, nx, ny] = far({ x: b[0], y: b[1] }, o), q = o.vx * nx + o.vy * ny; if (q < 0) { o.vx -= 2 * q * nx; o.vy -= 2 * q * ny; pev('thud', o.x, o.y); } }
+      if (!gone) for (const q of rest(o.own)) if (Math.hypot(q.x - o.x, q.y - o.y) < bulk(q) + 5) { const s = Math.hypot(o.vx, o.vy) || 1; bonk(q, o.own, 1, 260, o.vx / s, o.vy / s, 0.3); gone = true; break; }
+      if (gone) pev('pop', o.x, o.y);
+    }
+    if (gone) pp.o.splice(i, 1);
+  }
+}
+// The computer: after the nearest fighter, people first, with enough dither to be beatable.
+function botMind(f, dt) {
+  const A = f.ai; if ((A.t -= dt) > 0) return; A.t = rnd(0.15, 0.37); let tgt = null, best = 1e9;
+  for (const o of rest(f)) { const d = far(f, o)[0] * (P.has(o.pid) ? 1 : 1.3); if (d < best) { best = d; tgt = o; } }
+  let to = tgt; for (const o of pp.o) if ('csw'.includes(o.k)) { const d = far(f, o)[0]; if (d < 80 && d < best * 0.8) to = o; }
+  if (!to) { f.mx = f.my = 0; return; } const a = Math.atan2(to.y - f.y, to.x - f.x) + rnd(-0.45, 0.45), go = best > 24 || to !== tgt ? 1 : 0.2; f.mx = Math.cos(a) * go; f.my = Math.sin(a) * go; if (Math.random() < 0.08) f.mx = f.my = 0;
+  if (tgt && best < 36 && Math.random() < 0.5) f.ba = 0.15; if (tgt && best < 80 && Math.random() < 0.09) f.bb = 0.15;
+}
+function endParty() {
+  phase('pend'); const ps = pp.pl, top = k => ps.slice().sort((a, b) => b[k] - a[k])[0], s = n => n === 1 ? '' : 's', A = [];
+  const best = Math.max(...ps.map(p => p.score)), few = Math.min(...ps.filter(p => p.score === best).map(p => p.kos)), champs = ps.filter(p => p.score === best && p.kos === few), champ = champs[0];
+  if (!best) A.push(['NOBODY WON', 0, 'Very polite, everyone.']); else if (champs.length > 1) A.push(['A TIE AT THE TOP', champ.n, champs.map(c => c.name).join(', ').slice(0, 26)]); else A.push(['BRAWL CHAMPION', champ.n, `${champ.name}, ${best} knockout${s(best)}`]);
+  const add = (title, p, t) => { if (p && !A.some(a => a[1] === p.n)) A.push([title, p.n, p.name + ', ' + t]); }, fl = top('kos'), ba = top('slips'), ma = top('sp');
+  if (fl.kos) add('FLOOR INSPECTOR', fl, `down ${fl.kos} time${s(fl.kos)}`); if (ba.slips) add('BANANA ENTHUSIAST', ba, `slipped ${ba.slips} time${s(ba.slips)}`); if (ma.sp > 2) add('BUTTON MASHER', ma, `${ma.sp} specials`); add('CERTIFIED PACIFIST', ps.find(p => !p.score && !A.some(a => a[1] === p.n)), 'no knockouts');
+  pp.a = A; pev('end', 180, 90, 'TIME UP');
+  // Anyone who sat this one out goes to the front of the line.
+  order = [...order.filter(id => !pp.who.includes(id)), ...order.filter(id => pp.who.includes(id))];
+}
+// Everything needed to draw one picture of it.
+// R: [number, fighter, look, other colours, computer, phone, name]
+// P: [number, x, y, facing, hearts, state, how far through it, size, flags, points, aim]
+const pview = () => ({ sid: SID, ht: Math.round(performance.now()), ph: G.ph, mn: G.mn, stg: G.stage, tl: G.ph === 'pplay' ? Math.max(0, Math.ceil(G.len - G.t / 60)) : G.ph === 'pcount' ? Math.max(1, Math.ceil(3 - G.t / 60)) : 0,
+  R: pp.pl.map(f => [f.n, f.ch, f.look.join(''), f.alt, P.has(f.pid) && P.get(f.pid).here ? 0 : 1, f.pid, f.name]),
+  P: pp.pl.map(f => [f.n, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, f.fx, f.hp, f.st, Math.round(f.k), f.sz, (f.inv > 0.3 ? 1 : 0) | (f.swing > 0 ? 2 : 0) | (f.chick > 0 ? 4 : 0) | (f.mv ? 8 : 0) | (f.act > 0 ? 16 : 0), f.score, Math.round(Math.atan2(f.ay, f.ax) * 10) / 10]),
+  O: pp.o.map(o => [o.k, Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(('bcsw'.includes(o.k) ? o.life - o.age : 'tl'.includes(o.k) ? o.age : o.age / o.life) * 100) / 100].concat(o.k === 'h' ? [Math.round(Math.atan2(o.ay, o.ax) * 100) / 100] : [])),
+  E: pp.ev.map(e => e.slice(0, 6)), A: G.ph === 'pend' ? pp.a : null });
+
+// ════════════════════════════════════════════════════════════════════
 // Who is playing. The first two phones in `order` fight; the rest wait, and
 // after a match the loser goes to the back of the line if anyone is waiting.
 // ════════════════════════════════════════════════════════════════════
@@ -719,9 +906,18 @@ const newPhone = pid => ({ pid, sel: IDS[(pid + 2) % IDS.length], look: '', rd: 
 const upNext = () => order.map(id => P.get(id)).filter(p => p && p.here);
 function addPhone(pid) { if (P.has(pid)) return; P.set(pid, newPhone(pid)); order.push(pid); sfx('join'); pushNow(); }
 function dropPhone(pid) { P.delete(pid); order = order.filter(x => x !== pid); closePeer(pid); pushNow(); }
-function toSelect() { G.mn++; G.f = []; G.fx = []; G.proj = []; phase('select'); }
+function toSelect() { G.mn++; G.f = []; G.fx = []; G.proj = []; G.p = null; G.wait = 0; phase('select'); }
+// A phone may change the game while fighters are being picked: 'duel', 'party',
+// 'bots 3' or 'len 60'. Everyone then has to say they are ready again.
+function orders(what) {
+  if (G.ph !== 'select' || typeof what !== 'string') return; const [k, n] = what.split(' ');
+  if ((k === 'duel' && !HL || k === 'party') && k !== G.mode) { G.mode = k; G.mn++; G.wait = 0; sfx('tick'); }
+  else if (k === 'bots') G.bots = clamp(n | 0, 0, PMAX - 1); else if (k === 'len' && LENS.includes(+n)) G.len = +n; pushNow();
+}
 function rotate() { const lose = G.f[1 - G.rw.i]; if (P.has(lose.pid) && upNext().length > 2) { order = order.filter(x => x !== lose.pid); order.push(lose.pid); } }
 function stepSelect() {
+  // A party starts when everyone is ready, or 20 seconds after someone is.
+  if (G.mode === 'party') { const q = seats(), n = q.filter(p => p.rd === G.mn).length; if (!n) { G.wait = 0; return; } G.wait++; if (n === q.length && G.wait > 20 || G.wait > 1200) startParty(); else if (G.wait % 60 === 0) pushNow(); return; }
   const [a, b] = upNext(); if (!a || a.rd !== G.mn || b && b.rd !== G.mn) { G.t = 0; return; }
   if (G.t < 20) return;
   startMatch(a, b || { pid: 0, sel: pickOne(IDS.filter(x => x !== a.sel)), look: '' });
@@ -734,16 +930,18 @@ function fromPhone(p, m) {
   if (IDS.includes(m.s) && p.sel !== m.s) { p.sel = m.s; if (G.ph === 'select') sfx('tick'); pushNow(); }
   if (typeof m.l === 'string') p.look = m.l;
   if (p.rd !== m.rd) { p.rd = m.rd; if (m.rd === G.mn) sfx('join'); pushNow(); }
-  if (p.c) m.c.forEach((n, i) => { if (n > p.c[i]) { const f = G.f.find(f => f.pid === p.pid); if (f && G.ph === 'fight') f.buf = { b: i, t: 9 }; if (G.ph === 'mend' && G.t > 120) toSelect(); } });
+  if (Array.isArray(m.k) && m.k[0] !== p.k) { p.k = m.k[0]; if (p.k) orders(m.k[1]); }
+  if (p.c) m.c.forEach((n, i) => { if (n > p.c[i]) { if (G.ph === 'pplay') { const f = G.p.pl.find(f => f.pid === p.pid); if (f) f[i < 2 ? 'ba' : 'bb'] = 0.25; } if (G.ph === 'pend' && G.t > 150) return toSelect(); const f = G.f.find(f => f.pid === p.pid); if (f && G.ph === 'fight') f.buf = { b: i, t: 9 }; if (G.ph === 'mend' && G.t > 120) toSelect(); } });
   p.c = m.c.slice(0, 4);
 }
 // What the phones are told: enough for the bars, the buzz and the waiting line.
-const view = () => ({ g: 'rumpus', ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0] });
+// In a party: z is [phone, number, hearts, points, hits taken, special ready %, fighter] for each.
+const view = () => ({ g: 'rumpus', md: G.mode, nt: HL ? 1 : 0, b: G.mode === 'party' ? botCount() : 0, ln: G.len, cd: G.wait > 30 ? Math.ceil((1200 - G.wait) / 60) : 0, z: G.p ? G.p.pl.filter(f => P.has(f.pid)).map(f => [f.pid, f.n, f.hp, f.score, f.hc, Math.round(100 * clamp(1 - f.sc / PSP[f.ch][2], 0, 1) / 5) * 5, f.ch]) : [], won: G.p && G.p.a ? G.p.a[0][1] : 0, ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0] });
 let pushAt = 0; const pushNow = () => { pushAt = 0; };
 
 // ════════════════════════════════════════════════════════════════════
-// Network. The room, and the introductions between phones and TV, are Bonk
-// Arena's (bk_* in api.php): the TV is the host, pid 0. As there, no STUN or
+// Network. The room, and the introductions between phones and TV, are the
+// bk_* calls in api.php: the TV is the host, pid 0. As there, no STUN or
 // TURN server, on purpose, so no third party learns anyone's address.
 // ════════════════════════════════════════════════════════════════════
 let net = { code: '', pid: -1, token: '' };
@@ -771,7 +969,7 @@ async function openRoom() {
 async function beat() {
   let wait = 1000; const room = net;
   try {
-    const b = { after }; if (relaying) b.snap = JSON.stringify(view());
+    const b = { after }; if (relaying) b.snap = JSON.stringify(HL && G.p ? Object.assign(view(), { V: pview() }) : view());
     const j = await api('bk_host', b), ids = new Set();
     for (const r of j.players) { if (!r.pid) continue; ids.add(r.pid); addPhone(r.pid); const p = P.get(r.pid); p.relay = r.relay && !peerOpen(r.pid);
       if (p.relay && r.input) { try { fromPhone(p, JSON.parse(r.input)); } catch (e) {} } }
@@ -791,10 +989,11 @@ async function introduce(from, body) {
 // A phone that has gone quiet (locked, or out of the room) steps aside, and
 // the computer finishes its fight. It is back as soon as it speaks again.
 setInterval(() => { if (TV) for (const p of P.values()) if (p.pid > 0 && ++p.gone > 16 && p.here) { p.here = false; p.h = 0; pushNow(); } }, 250);
-let lastHc = 0;
+let lastHc = 0, picAt = 0; const tellHost = s => { if (HL && parent !== window) parent.postMessage({ brawl: s }, location.origin); };
 function broadcast(now) {
-  const hc = G.f.reduce((n, f) => n + f.hc, 0); if (hc !== lastHc) { lastHc = hc; pushAt = Math.min(pushAt, now); }
-  if (now < pushAt) return; pushAt = now + 150; const s = JSON.stringify(view());
+  if (HL && G.p && now >= picAt) { picAt = now + 40; const s = JSON.stringify({ g: 'rumpus', V: pview() }); tellHost(s); for (const q of peers.values()) if (q.dc && q.dc.readyState === 'open' && q.dc.bufferedAmount < 30000) { try { q.dc.send(s); } catch (e) {} } }
+  const hc = G.f.reduce((n, f) => n + f.hc, 0) + (G.p ? G.p.hits : 0); if (hc !== lastHc) { lastHc = hc; pushAt = Math.min(pushAt, now); }
+  if (now < pushAt) return; pushAt = now + 150; const s = JSON.stringify(view()); tellHost(s);
   for (const q of peers.values()) if (q.dc && q.dc.readyState === 'open' && q.dc.bufferedAmount < 60000) { try { q.dc.send(s); } catch (e) {} }
 }
 // Inside sheepshead-cast.html, the site's one Cast app: give the phone that is
@@ -803,10 +1002,14 @@ const tellCast = () => { if (parent !== window && net.code) parent.postMessage({
 
 // ── The phone's side ──
 let mode = 'relay', pc = null, dc = null, pollAfter = 0, tries = 0, relayOn = false, last = null, lastAt = 0, sentAt = 0, sentS = '', joined = false;
-const inp = { h: 0, c: [0, 0, 0, 0] }, me = { sel: store.get('sel', ''), rd: 0 };
+const inp = { h: 0, c: [0, 0, 0, 0] }, me = { sel: store.get('sel', ''), rd: 0, k: [0, ''], mode: /[?&]party\b/.test(location.search) ? 'party' : store.get('mode', 'duel') };
+const ask = what => { me.k = [me.k[0] + 1, what]; send(true); };
+// Without a TV: the frame, out of sight, that runs the game on this phone for everyone.
+let box0 = null;
 const myLook = ch => { const s = store.get('look_' + ch, ''); return /^\d{6}$/.test(s) ? s : DEF[ch]; };
-const myMsg = () => ({ h: inp.h, c: inp.c, s: me.sel, l: myLook(me.sel), rd: me.rd });
+const myMsg = () => ({ h: inp.h, c: inp.c, s: me.sel, l: myLook(me.sel), rd: me.rd, k: me.k });
 function send(force) {
+  if (box0) { const s = JSON.stringify(myMsg()), now = performance.now(); if (force || s !== sentS || now - sentAt > 200) { sentS = s; sentAt = now; box0.contentWindow.postMessage({ phone: s }, location.origin); } return; }
   if (!dc || dc.readyState !== 'open') return; const s = JSON.stringify(myMsg()), now = performance.now();
   if (!force && s === sentS && now - sentAt < 45) return; sentS = s; sentAt = now; try { dc.send(s); } catch (e) {}
 }
@@ -822,13 +1025,17 @@ async function join(code) {
   try { sessionStorage.setItem('rumpus_net', JSON.stringify(net)); } catch (e) {}
   enter();
 }
-function enter() { joined = true; me.rd = 0; last = null; lastAt = performance.now(); mode = 'relay'; pollAfter = 0; tries = 0; homeErr(''); relay(); connect(); wake(); paint(); }
+function enter() { joined = true; me.rd = 0; last = null; lastAt = performance.now(); mode = box0 ? 'direct' : 'relay'; pollAfter = 0; tries = 0; homeErr(''); clearPic(); if (!box0) { relay(); connect(); } wake(); paint(); }
+function hostHere() {
+  quitRoom(); homeErr('Opening a room…'); const f = document.createElement('iframe'); f.src = '/buddybrawl.html?tv&phones'; f.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;border:0;opacity:0;pointer-events:none'; f.title = 'The game itself'; f.setAttribute('aria-hidden', 'true');
+  f.onload = () => { if (box0 !== f) return; if (!IDS.includes(me.sel)) me.sel = 'davenn'; net = { code: '', pid: -2, token: '' }; enter(); send(true); }; box0 = f; document.body.appendChild(f);
+}
 function quitRoom() {
-  if (!joined) return; joined = false; const t = net.token; try { if (dc && dc.readyState === 'open') dc.send('{"bye":1}'); } catch (e) {}
+  if (!joined) return; joined = false; if (box0) return closed(); const t = net.token; try { if (dc && dc.readyState === 'open') dc.send('{"bye":1}'); } catch (e) {}
   fetch(`${API}?action=bk_leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-BK-Token': t }, body: '{}' }).catch(() => {});
   closed();
 }
-function closed(why) { joined = false; const p = pc; pc = dc = null; setTimeout(() => { try { p && p.close(); } catch (e) {} }, 200); net = { code: '', pid: -1, token: '' }; try { sessionStorage.removeItem('rumpus_net'); } catch (e) {} paint(); homeErr(why || ''); }
+function closed(why) { joined = false; if (box0) { const f = box0; box0 = null; try { f.contentWindow.postMessage({ phone: '{"bye":1}' }, location.origin); } catch (e) {} setTimeout(() => f.remove(), 400); } const p = pc; pc = dc = null; setTimeout(() => { try { p && p.close(); } catch (e) {} }, 200); net = { code: '', pid: -1, token: '' }; try { sessionStorage.removeItem('rumpus_net'); } catch (e) {} paint(); homeErr(why || ''); }
 async function connect() {
   if (!joined || !window.RTCPeerConnection) return; tries++; try { pc && pc.close(); } catch (e) {}
   const q = pc = new RTCPeerConnection(RTC_CFG), ch = q.createDataChannel('g', { ordered: false, maxRetransmits: 0 }), oid = Math.random().toString(36).slice(2, 8), mine = () => joined && pc === q;
@@ -852,10 +1059,13 @@ async function relay() {
   relayOn = false;
 }
 function heard(v) {
-  if (!v) return; if (v.e) { const d = performance.now() - v.e; rtt = rtt ? lerp(rtt, d, 0.2) : d; return; } if (v.g !== 'rumpus') return void quitRoom(), homeErr('That code is for Bonk Arena, not Buddy Brawl.');
+  if (!v) return; if (v.e) { const d = performance.now() - v.e; rtt = rtt ? lerp(rtt, d, 0.2) : d; return; } if (v.g !== 'rumpus') return void quitRoom(), homeErr('That code is for a different game.');
+  if (v.nt) loud = true; if (v.V) { onPic(v.V); delete v.V; if (!v.ph) { lastAt = performance.now(); return; } }
   const was = last, a = mySeat(was), b = mySeat(v); last = v; lastAt = performance.now();
   if (a && b && b[5] > a[5]) buzz(a[2] - b[2] > 7 ? [50, 30, 70] : 45);
   if (a && b && b[3] >= 100 && a[3] < 100) buzz(25);
+  const c = was && (was.z || []).find(z => z[0] === net.pid), d = (v.z || []).find(z => z[0] === net.pid);
+  if (c && d && d[4] > c[4]) buzz(d[2] > 0 ? 45 : [60, 40, 90]);
   if (!was || JSON.stringify(was) !== JSON.stringify(v)) paint();
 }
 const mySeat = v => v && v.f.find(f => f[0] === net.pid);
@@ -868,9 +1078,10 @@ document.addEventListener('visibilitychange', () => { if (joined || TV) wake(); 
 // TV busy through the whole fight, so each sound and tune is recorded once, at the start
 // (record), and then only played.
 // ════════════════════════════════════════════════════════════════════
-let AC = null, out = null, nz = null, tape = null; const REC = {};
+// loud: whether this page makes the noise. The TV does, and so does each phone when there is no TV.
+let loud = TV && !HL, AC = null, out = null, nz = null, tape = null; const REC = {};
 function audio() {
-  if (!TV) return null;
+  if (!loud) return null;
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } const c = AC.createDynamicsCompressor(); out = AC.createGain(); out.gain.value = 0.55; out.connect(c); c.connect(AC.destination); nz = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; recordAll(); }
   if (AC.state === 'suspended') AC.resume().catch(() => {}); return AC;
 }
@@ -891,7 +1102,7 @@ const SFX = {
   bark: () => { for (const d of [0, 0.16]) { tone(330, 150, 0.1, 'sawtooth', 0.22, d); hiss(900, 0.08, 0.3, d); } }, yip: () => tone(700, 1100, 0.09, 'triangle', 0.14), dig: () => { for (let i = 0; i < 6; i++) hiss(700, 0.06, 0.4, i * 0.07); }, whirl: () => { for (let i = 0; i < 4; i++) tone(260 + i * 60, 420 + i * 60, 0.09, 'triangle', 0.13, i * 0.08); }, nope: () => { tone(300, 210, 0.16, 'sawtooth', 0.14); tone(200, 140, 0.22, 'sawtooth', 0.14, 0.13); }, tape: () => { for (let i = 0; i < 9; i++) tone(1500 + i * 60, 1400, 0.015, 'square', 0.05, i * 0.018); }, click: () => tone(900, 300, 0.05, 'square', 0.1), tick: () => tone(660, 520, 0.05, 'triangle', 0.14), wet: () => hiss(2600, 0.22, 0.4, 0, 'highpass'), beam: () => { tone(180, 1300, 0.9, 'sawtooth', 0.13); tone(182, 1310, 0.9, 'sawtooth', 0.1); }, drop: () => tone(1100, 240, 0.5, 'sine', 0.13), engine: () => { tone(60, 190, 1.1, 'sawtooth', 0.2); hiss(300, 1, 0.3); },
   dizzy: () => { for (let i = 0; i < 6; i++) tone(900 + (i % 2) * 250, 900, 0.08, 'sine', 0.1, i * 0.09); }, super: () => { [262, 330, 392, 523, 659].forEach((f, i) => tone(f, f * 1.01, 0.2, 'square', 0.09, i * 0.06)); hiss(600, 0.5, 0.35); }, ko: () => { tone(420, 40, 0.9, 'sawtooth', 0.25); hiss(700, 0.7, 0.9); }, bell: () => { for (const d of [0, 0.22]) { tone(880, 870, 0.5, 'sine', 0.22, d); tone(2210, 2200, 0.3, 'sine', 0.07, d); } }, go: () => { tone(392, 392, 0.12, 'square', 0.14); tone(587, 587, 0.3, 'square', 0.14, 0.1); }, join: () => { tone(440, 440, 0.08, 'triangle', 0.2); tone(660, 660, 0.12, 'triangle', 0.2, 0.08); }, win: () => [392, 392, 523, 440, 523, 659].forEach((f, i) => tone(f, f, 0.22, 'square', 0.1, i * 0.13)),
 };
-function sfx(k) { if (TV && SFX[k] && audio()) REC[k] ? play(k) : SFX[k](); }
+function sfx(k) { if (loud && SFX[k] && audio()) REC[k] ? play(k) : SFX[k](); }
 // The tune: a bouncy bass, a clap and a lead that picks its own way around a
 // five-note scale, so it is a little different every time the TV starts.
 function tune(hot) {
@@ -905,7 +1116,7 @@ function tune(hot) {
 }
 let song = '', songSrc = null;
 function music() {
-  if (!AC || AC.state !== 'running') return; let k = G.ph === 'select' && !P.size ? '' : G.ph === 'fight' || G.ph === 'intro' ? 'hot' : 'calm'; if (k && !REC[k]) k = '';
+  if (!AC || AC.state !== 'running') return; let k = G.ph === 'select' && !P.size ? '' : ['fight', 'intro', 'pcount', 'pplay'].includes(G.ph) ? 'hot' : 'calm'; if (k && !REC[k]) k = '';
   if (k === song) return; song = k; if (songSrc) { try { songSrc.stop(); } catch (e) {} songSrc = null; } if (k) songSrc = play(k, true);
 }
 
@@ -1014,6 +1225,162 @@ function qrSVG(text) {
   let d = '';
   m.forEach((row, y) => row.forEach((dark, x) => { if (dark) d += `M${x + q},${y + q}h1v1h-1z`; }));
   return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><path d="${d}" fill="#000"/></svg>`;
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Drawing Party Brawl. It draws from a view (pview) and nothing else, so the TV
+// and, with no TV about, every phone, run this same code. The floor is seen
+// from above at a slant: PX and PY turn a place on it into a place on screen.
+// ════════════════════════════════════════════════════════════════════
+const PS = 0.64, PX = x => 12 + x, PY = y => 80 + y * 0.58;
+const PCOL = ['#f0604a', '#4aa8ee', '#f4c83c', '#5cc46a', '#b983ee', '#f5953a', '#f59ac8', '#ece6da'];
+const colOf = n => PCOL[(n - 1) % 8];
+const pbaked = [], PT = {};
+// Each party stage is its 1v1 stage's back wall, moved up, with a wide floor drawn in front.
+function partyStage(i) {
+  if (pbaked[i]) return pbaked[i]; const b = stage(i), c = mk(VW, VH), x = c.getContext('2d'), k = mk(VW, VH), q = k.getContext('2d'), r = seeded(40 + i * 7), hz = 72, up = 203 - hz;
+  x.drawImage(b.far, (b.far.width - VW) / 2 | 0, up, VW, hz, 0, 0, VW, hz); x.drawImage(b.near, (W - VW) / 2, up, VW, hz + 2, 0, 0, VW, hz + 2);
+  const Y = n => hz + n;
+  if (i === 0) { rect(q, grad(q, hz, VH, '#182a20', '#2f5a30', '#386a34', '#24482a'), 0, hz, VW, VH); for (let n = 0; n < 6; n++) { q.fillStyle = n % 2 ? '#ffffff0a' : '#0000001c'; q.beginPath(); q.moveTo(192 + (n - 3) * 58, hz); q.lineTo(192 + (n - 2) * 58, hz); q.lineTo(192 + (n - 2) * 82, VH); q.lineTo(192 + (n - 3) * 82, VH); q.fill(); } for (let n = 0; n < 700; n++) { const a = r() * VW | 0, e = Y(3 + r() * 142) | 0; rect(q, pickSeed(r, ['#4f8a42', '#1f3f26', '#62994a']), a, e, 1, 2 + r() * 2); } for (let n = 0; n < 26; n++) rect(q, pickSeed(r, ['#f0e6a8', '#e9b0c8', '#cfd8f0']), r() * VW | 0, Y(8 + r() * 134) | 0, 2, 2); }
+  if (i === 1) { rect(q, '#2a1510', 0, hz, VW, VH); let e = hz; for (let n = 0; e < VH; n++) { const h = 6 + n * 1.5; let a = -r() * 60; while (a < VW) { const w = 50 + r() * 60; rect(q, shade('#7d4c2c', -0.4 + r() * 0.28), a, e, w - 1, h - 1); rect(q, '#ffffff10', a, e, w - 1, 1); a += w; } e += h; } circ(q, '#1c0a10', 192, 146, 158, 58); circ(q, '#7a2430', 192, 145, 154, 55); circ(q, '#c39a4e', 192, 145, 142, 50); circ(q, '#5a1a28', 192, 145, 138, 48); circ(q, '#7a2430', 192, 145, 96, 33); circ(q, '#c39a4e', 192, 145, 88, 30); circ(q, '#6a1f2c', 192, 145, 85, 28.5); }
+  if (i === 2) { rect(q, grad(q, hz, VH, '#181e24', '#363f47', '#2b333a'), 0, hz, VW, VH); for (let n = 0; n < 900; n++) rect(q, pickSeed(r, ['#4a555c', '#1a2025', '#3f4a50']), r() * VW | 0, Y(2 + r() * 144) | 0, 2, 1); q.strokeStyle = '#d9d2b8'; q.lineWidth = 2; q.globalAlpha = 0.55; q.beginPath(); q.ellipse(192, 144, 62, 27, 0, 0, 7); q.stroke(); q.beginPath(); q.moveTo(192, hz + 6); q.lineTo(192, VH); q.stroke(); q.globalAlpha = 1; for (let n = 0; n < 7; n++) { const a = r() * VW, e = Y(18 + r() * 116); q.globalAlpha = 0.35; circ(q, '#7f97a8', a, e, 14 + r() * 20, 3 + r() * 4); q.globalAlpha = 1; } }
+  const s = q.createLinearGradient(0, hz, 0, hz + 16); s.addColorStop(0, '#000000aa'); s.addColorStop(1, '#00000000'); q.fillStyle = s; q.fillRect(0, hz, VW, 16);
+  dither(k); x.drawImage(k, 0, hz, VW, VH - hz, 0, hz, VW, VH - hz); return pbaked[i] = freeze(c);
+}
+// Little pictures, each made once: what is in the way, and what is lying about.
+function thing(k) {
+  if (PT[k]) return PT[k]; const c = mk(40, 44), was = g, x = g = c.getContext('2d'); x.translate(20, 34);
+  if (k === 'x0') { ell(0, 0, 17, 8, INK); mass(0, -1, 15, 6.4, '#5a3d28'); rect(x, INK, -14, -15, 28, 15); rect(x, '#4a3020', -13, -15, 26, 14); for (let i = 0; i < 6; i++) rect(x, i % 2 ? '#6b4830' : '#38241a', -12 + i * 4.4, -14, 2, 13); ell(0, -15, 14, 6.4, INK); ell(0, -15, 13, 5.5, '#b08a58'); ell(0, -15, 8.6, 3.5, '#8a6640'); ell(0, -15, 7.4, 2.8, '#c09a64'); ell(0, -15, 3, 1.2, '#8a6640'); }
+  else if (k === 'x1') { ell(0, 0, 17, 8, INK); ell(0, -1, 16, 7, '#2c4a5c'); rect(x, INK, -17, -13, 34, 12); rect(x, '#3f6a80', -16, -13, 32, 12); for (let i = 0; i < 7; i++) rect(x, '#2c4a5c', -14 + i * 4.6, -12, 1, 12); ell(0, -13, 17, 7.6, INK); ell(0, -13, 16, 6.6, '#5f92a8'); ell(3, -15, 9, 3, '#86b4c4'); ell(0, -13, 1.8, 1, '#e8a82a'); }
+  else if (k === 'x2') for (let i = 0; i < 3; i++) { const y = -i * 7; ell(0, y, 16.6, 8, INK); ell(0, y - 1, 15.4, 6.8, '#33363f'); ell(0, y - 3, 15, 6.4, '#4a4e59'); ell(0, y - 3, 8, 3.2, INK); }
+  else if (k === 'b') { ln(7, INK, -8, -3, -3, 0, 4, -1, 9, -8); ln(4.6, '#f2cf3e', -8, -3, -3, 0, 4, -1, 9, -8); ln(1.4, '#fff3a8', -5, -2.6, -1, -1.4, 4, -3); ln(3, '#f2cf3e', -2, 0, -7, 2); ln(2.4, '#5b4420', 9, -9, 10, -11); }
+  else if (k === 'c') { ell(-1, -7, 8, 6.4, INK); ell(6, -15, 5, 4.8, INK); ln(6, INK, 3, -9, 6, -14); ell(-1, -7, 7, 5.4, '#f2c23a'); ln(4, '#f2c23a', 3, -9, 6, -14); ell(6, -15, 4, 3.8, '#f7d05a'); ell(6, -19, 2.4, 1.6, '#e04a3a'); poly('#f08a2e', 9, -16, 14, -14, 9, -13); rect(x, INK, 7, -16, 1, 2); ln(1.6, '#f08a2e', -3, -2, -3, 1); ln(1.6, '#f08a2e', 1, -2, 1, 1); ell(-3, -8, 3.4, 2.4, '#d99a24'); }
+  else if (k === 's') { rect(x, INK, -11, -13, 22, 14); rect(x, '#c98f4c', -10, -12, 20, 4); rect(x, '#e6b878', -9, -12, 18, 1); rect(x, '#6fae3c', -11, -8, 22, 2); rect(x, '#d8483a', -10, -6, 20, 2); rect(x, '#f0d060', -10, -4, 20, 1); rect(x, '#c98f4c', -10, -3, 20, 3); rect(x, '#8dd04e', 6, -7, 4, 3); }
+  else if (k === 'w') { ell(-1, -4, 10.6, 6, INK); ell(-1, -4, 9.6, 5, '#d8487a'); ell(-3, -6, 4.4, 1.8, '#f08aac'); poly(INK, 7, -7, 15, -8, 15, 0, 7, -2); poly('#d8487a', 8, -6, 14, -7, 14, -1, 8, -3); }
+  else if (k === 'crown') { x.translate(0, -8); poly(INK, -8, 2, -9, -7, -4, -3, 0, -9, 4, -3, 9, -7, 8, 2); poly('#ffcf4a', -7, 1, -7.6, -5, -4, -1.6, 0, -7, 4, -1.6, 7.6, -5, 7, 1); rect(x, '#c8871e', -7, -1, 14, 2); }
+  g = was; return PT[k] = freeze(c);
+}
+const putThing = (k, x, y, s = 1) => cx.drawImage(thing(k), Math.round(x - 20 * s), Math.round(y - 34 * s), 40 * s, 44 * s);
+// What a small fighter can look like, and the sprites to make ahead for it.
+const PACT = { gus: 'run|r|0|bite|', mandi: 'palm||0|mad|', davenn: 'throw||0|mad|', cory: 'flop||0|win|', cali: 'sax||0||', levi: 'kick||0|mad|' };
+function partyFrame(ch, st, fl, walk) {
+  const dog = ch === 'gus', n = (k, m) => (clock * k | 0) % m;
+  if (st === 1) return 'fall||0|ko|'; if (st === 3) return 'fall||0|hurt|'; if (st === 2) return `dizzy|d|${n(0.07, 4)}|hurt|`; if (st === 6) return `run|r|${n(0.55, 6)}|bite|`; if (st === 5) return PACT.cory;
+  if (fl & 16 && !dog) return PACT[ch]; if (fl & 2) return dog ? 'jab||0|bite|' : 'jab||0|mad|'; if (fl & 8) return dog ? `run|r|${n(0.4, 6)}||` : `idle|w|${n(0.32, 8)}||`; return `idle|b|${n(0.06, 4)}||`;
+}
+const PSET = ch => [...many('idle|b', 4), ...(ch === 'gus' ? many('run|r', 6) : many('idle|w', 8)), ch === 'gus' ? 'jab||0|bite|' : 'jab||0|mad|', ...many('dizzy|d', 4, 'hurt'), 'fall||0|hurt|', 'fall||0|ko|', ...(ch === 'gus' ? many('run|r', 6, 'bite') : [PACT[ch]])];
+function warmParty(list, st) {   // list of [fighter, look, other colours]
+  const sig = 'party' + st + list.map(a => who(...a)).join(); if (sig === warmSig) return; warmSig = sig; queue.length = 0; if (SPR.size > 250) SPR.clear();
+  if (gpu) { gpu.reset(); for (let k = 8; k < 32; k++) flameAt(k); } if (st !== '') queue.push(() => partyStage(st));
+  const sets = list.map(([ch, look, alt]) => PSET(ch).map(n => [ch, look, alt, n, PS])); for (let i = 0; i < 30; i++) for (const s of sets) if (s[i]) queue.push(s[i]);
+  if (st === '') return; for (const k of ['x' + st, 'b', 'c', 's', 'w', 'crown']) queue.push(() => thing(k));
+  const w = (...a) => queue.push(() => lettering(...a).k); for (const d of '0123456789') { w(d, 16, '#f0b53a', true); w(d, 16, '#ff4a2e', true); w(d, 8); } for (const n of '321') w(n, 56, 'gold'); for (let i = 0; i < 8; i++) w(String(i + 1), 8, PCOL[i]); for (const l of LETTERS) w(l, 8); for (let i = 0; i < 40; i++) { w(String(i), 8); w(String(i), 8, '#ffcf4a'); } for (let i = 1; i < 9; i++) w(String(i), 8, '#ffffff'); for (const c of ['1', '2', '0', '9']) w(c, 8, '#f0b53a'); w('</>', 8, '#b8ffd2');
+  for (const t of BONKW.concat('SQUAWK!', 'NOPE', 'SAX SOLO', 'FLOP!', 'WHEEE!', 'CHICKEN!', 'PFFFT!', 'YUM!', 'HUGE!', 'TINY!')) w(t, 14, 'gold'); w('BRAWL!', 40, 'red'); for (const c of ['#ff8a2e88', '#3cf08a77', '#cfe0ff55']) queue.push(() => disc(c)); queue.push(() => ball(7, '#e8e8ee'));
+}
+const looks = {}, lookList = s => looks[s] || (looks[s] = s.split('').map(Number)), tags = new WeakMap();
+// The small sprite for a frame. Found by strings already made, as this runs 16 times a picture.
+function small(ch, look, alt, name) {
+  const by = alt ? 'a' : 'b'; let t = tags.get(look); if (!t) tags.set(look, t = {}); const id = ch + by, o = t[id] || (t[id] = {}), q = o[name]; if (q && q.of === SPR.get(q.key)) return q.of;
+  const of = sprite(ch, look, alt, name, PS); o[name] = { of, key: who(ch, look, alt) + '|' + PS + '|' + name }; return of;
+}
+function putSmall(ch, look, alt, name, x, y, face, s = 1, turn = 0) {
+  const q = small(ch, look, alt, name), w = q.c.width, h = q.c.height; cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(x), Math.round(y)); if (turn) { cx.translate(0, -20 * s); cx.rotate(turn); cx.translate(0, 20 * s); } cx.scale((face < 0 ? -1 : 1) * s, s); cx.drawImage(q.c, q.x, q.y, w, h); cx.restore(); return -q.y * s;
+}
+// ── What happens becomes sounds, words and bits. ──
+let ticker = '', tickAt = 0, pshake = 0;
+function onPev([, k, x, y, t, id]) {
+  const X = PX(x), Y = FLOOR - PY(y), F = o => G.fx.push(Object.assign({ x: X, y: Y, t: 0, n: 20 }, o)), dust = n => { for (let i = 0; i < n; i++) F({ k: 'puff', x: X + rnd(-9, 9), y: Y + rnd(0, 4), vx: rnd(-1, 1), vy: rnd(0.1, 0.6), r: rnd(2, 5), n: 20 }); };
+  if (k === 'say') { ticker = t; tickAt = clock; return; }
+  const S = { tick: 'tick', go: 'go', swish: 'sw', bonk: 'hit', out: 'ko', nope: 'nope', throw: 'throw', kick: 'sw2', zoom: 'bark', sax: 'sax', hop: 'jump', flop: 'boom', slip: 'whirl', squawk: 'yip', yum: 'win', huge: 'super', tiny: 'yip', toot: 'engine', thud: 'block', pop: 'thud', back: 'join', end: 'bell' }[k]; if (S) sfx(S);
+  if (t && k !== 'end') G.fx.push({ k: 'pw', txt: t, big: k === 'go', x: clamp(X, 34, VW - 34), y: k === 'go' ? 118 : PY(y) - 50, t: 0, n: k === 'go' ? 50 : 34 });
+  if (k === 'bonk') { F({ k: 'star', y: Y + 24, r: 13, a: rnd(0, 6), n: 9 }); for (let i = 0; i < 4; i++) F({ k: 'bit', y: Y + 24, vx: rnd(-3, 3), vy: rnd(0, 4), c: pickOne(['#ffd23f', '#ff8a3c', '#e9dcc0']), n: 22 }); }
+  if (k === 'out') { pshake = 6; F({ k: 'star', y: Y + 20, r: 22, a: rnd(0, 6), n: 14 }); dust(6); } if (k === 'flop') { pshake = 4; dust(10); } if (k === 'back' || k === 'hop' || k === 'slip') dust(4);
+}
+// The message line changes too often to make each one ahead, so it is stamped a letter at a time.
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,'";
+const letters = (s, x, y) => { x = Math.round(x - s.length * 4) + 4; for (let i = 0; i < s.length; i++) if (s[i] !== ' ') txt(s[i], x + i * 8, y, 8); };
+// ── One picture of the arena. mine is this phone's own number, on a phone. ──
+function drawParty(V, mine) {
+  const tx = (s, x, y, z, c, al) => txt(s, x, y, z, c, al), R = new Map(V.R.map(r => [r[0], r])), look = r => lookList(r[2]); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+  if (V.ph === 'pvs') return drawLineup(V, mine);
+  cx.save(); if (pshake > 0.5) { cx.translate(Math.round(rnd(-pshake, pshake) * 0.5), Math.round(rnd(-pshake, pshake) * 0.5)); pshake *= 0.85; }
+  cx.drawImage(partyStage(V.stg), 0, 0); if (V.stg === 1) flame(192, 55, 2); if (V.stg === 0) { flame(-12, -13, 1); }
+  const dim = (a, f) => { cx.globalAlpha = a; f(); cx.globalAlpha = 1; };
+  for (const [k, x, y, a, an] of V.O) {   // rings and waves lie on the floor, under everyone
+    const X = PX(x), Y = PY(y);
+    if (k === 'g') { cx.globalAlpha = 1 - a; cx.lineWidth = 3; cx.strokeStyle = '#ffd0dc'; cx.beginPath(); cx.ellipse(X, Y, 8 + a * 62, 5 + a * 36, 0, 0, 7); cx.stroke(); cx.globalAlpha = 1; }
+    else if (k === 'h') for (let i = 0; i < 3; i++) { const d = 16 + (a * 1.2 + i * 0.22) * 62; cx.globalAlpha = Math.max(0, 1 - a); cx.lineWidth = 3; cx.strokeStyle = i % 2 ? '#ffe68a' : '#c99af0'; cx.beginPath(); for (let j = -5; j <= 5; j++) { const q = an + j * 0.18; cx.lineTo(X + Math.cos(q) * d, Y - 14 + Math.sin(q) * d * 0.58); } cx.stroke(); cx.globalAlpha = 1; }
+  }
+  for (const p of V.P) if (p[5] !== 1) { const X = PX(p[1]), Y = PY(p[2]), s = p[7] === 1 ? 1.6 : p[7] === 2 ? 0.65 : 1, up = p[5] === 5 ? 0.7 : 1; dim(0.5, () => circ(cx, '#000', X, Y + 1, 13 * s * up, 5 * s * up)); cx.lineWidth = p[0] === mine ? 2.5 : 1.5; cx.strokeStyle = colOf(p[0]); cx.beginPath(); cx.ellipse(X, Y, 13 * s * up, 5.4 * s * up, 0, 0, 7); cx.stroke(); }
+  const best = Math.max(1, ...V.P.map(p => p[9])), L = [];
+  for (const [x, y] of BLOCKS) L.push([y + 5, () => { dim(0.4, () => circ(cx, '#000', PX(x), PY(y) + 3, 18, 7)); putThing('x' + V.stg, PX(x), PY(y) + 5); }]);
+  for (const o of V.O) { const [k, x, y, a] = o, X = PX(x), Y = PY(y);
+    if ('bcsw'.includes(k)) { if (a < 3 && (clock >> 3) & 1) continue; L.push([y, () => { dim(0.35, () => circ(cx, '#000', X, Y, 9, 3)); putThing(k, X, Y - 1 - Math.abs(Math.sin(clock * 0.06 + x)) * 3, 0.9); }]); }
+    else if (k === 't') L.push([y, () => { dim(0.4, () => circ(cx, '#000', X, Y, 6, 2)); cx.globalCompositeOperation = 'lighter'; glow(cx, '#3cf08a77', X, Y - 20, 16); cx.globalCompositeOperation = 'source-over'; tx('</>', X, Y - 16, 8, '#b8ffd2'); }]);
+    else if (k === 'l') L.push([y, () => { const h = Math.abs(Math.sin(a * 7)) * 12; dim(0.4, () => circ(cx, '#000', X, Y, 6, 2)); cx.save(); cx.translate(X, Math.round(Y - 7 - h)); sphere(7, '#e8e8ee'); cx.rotate(a * 9); g = cx; ell(0, 0, 2.4, 2.4, INK); for (let i = 0; i < 5; i++) ell(Math.cos(i * 1.257) * 6, Math.sin(i * 1.257) * 6, 1.4, 1.4, INK); cx.restore(); }]);
+    else if (k === 'f') L.push([y + 20, () => { for (let i = 0; i < 6; i++) { cx.globalAlpha = 0.5 * (1 - a); circ(cx, i % 2 ? '#9fc24a' : '#7a9a38', X + Math.sin(i * 2.1) * (14 + a * 34), Y - 8 + Math.cos(i * 2.1) * (6 + a * 16) - a * 14, 8 + a * 10, 6 + a * 7); } cx.globalAlpha = 1; }]);
+  }
+  for (const p of V.P) { const [n, x, y, fx, hp, st, k, sz, fl, sc, aim] = p, r = R.get(n); if (!r) continue; L.push([y, () => {
+    const ch = r[1], s = sz === 1 ? 1.55 : sz === 2 ? 0.62 : 1, X = PX(x), Y = PY(y); let h = 0;
+    if (st === 1) { const q = k / 100; if (q >= 1) return; return void putSmall(ch, look(r), r[3], 'fall||0|ko|', X + fx * -60 * q, Y - 150 * q - 60 * Math.sin(q * 3.1), fx, 1 - q * 0.4, fx * -q * 9); }
+    if (st === 5) h = Math.sin(k / 100 * Math.PI) * 34;
+    if (fl & 1 && (clock >> 2) & 1) cx.globalAlpha = 0.35;
+    const top = Math.min(ch === 'gus' ? 44 * s : 70, putSmall(ch, look(r), r[3], partyFrame(ch, st, fl), X, Y - h, fx, s, st === 3 ? Math.sin(clock * 0.3) * 0.5 : 0)) + h; cx.globalAlpha = 1;
+    if (fl & 2) { const a = aim, d = 18 * s; cx.lineWidth = 2; cx.strokeStyle = '#fff3c8'; cx.beginPath(); for (let i = -4; i <= 4; i++) { const q = a + i * 0.2; cx.lineTo(X + Math.cos(q) * (d + 8), Y - 20 * s + Math.sin(q) * (d + 4) * 0.7); } cx.stroke(); }
+    if (fl & 4) putThing('c', X + fx * 19 * s, Y - 18 * s + (fl & 2 ? 6 : 0), 0.7);
+    if (st === 2 || st === 3) for (let i = 0; i < 3; i++) { const q = clock * 0.15 + i * 2.1; rect(cx, '#f0c45a', Math.round(X + Math.cos(q) * 10), Math.round(Y - top - 1 + Math.sin(q) * 3), 2, 2); }
+    // Number and hearts over the head; the leader's crown; an arrow over your own.
+    const ty = Math.round(Y - Math.min(top, 82) - 5), tw = 26; rect(cx, 'rgba(6,3,12,0.62)', Math.round(X) - 14, ty - 8, 28, 9); tx(String(n), Math.round(X) - 8, ty, 8, colOf(n)); for (let i = 0; i < 3; i++) { const a = Math.round(X) - 2 + i * 5; rect(cx, i < hp ? '#ff5a4a' : '#4a3a44', a, ty - 6, 4, 3); rect(cx, i < hp ? '#ff5a4a' : '#4a3a44', a + 1, ty - 3, 2, 1); }
+    if (sc === best) putThing('crown', X, ty + 18, 0.8); if (n === mine) { g = cx; const a = ty - 13 - (sc === best ? 8 : 0) - Math.round(Math.abs(Math.sin(clock * 0.1)) * 3); poly('#ffffff', X - 5, a - 5, X + 5, a - 5, X, a + 2); }
+  }]); }
+  L.sort((a, b) => a[0] - b[0]); for (const l of L) l[1]();
+  G.fx.forEach(e => { if (e.k !== 'pw') return drawFx(e); const q = e.t / e.n, z = e.t < 5 ? 1.5 - e.t * 0.1 : 1; cx.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; cx.save(); cx.translate(Math.round(e.x), Math.round(e.y - (e.big ? 0 : e.t * 0.35))); cx.scale(z, z); tx(e.txt, 0, 0, e.big ? 40 : 14, e.big ? 'red' : 'gold'); cx.restore(); cx.globalAlpha = 1; });
+  cx.restore(); if (V.stg === 2) rainFx();
+  V.P.forEach((p, i) => { const r = R.get(p[0]), x = 5 + i * 42 + (i > 3 ? 40 : 0); if (!r) return; bevel(x, 5, 40, 17, p[0] === mine ? '#c9b070' : '#5d6170'); rect(cx, INK, x + 2, 7, 36, 13); rect(cx, '#5a5470', x + 12, 7, 14, 13); rect(cx, colOf(p[0]), x + 2, 7, 10, 13); tx(String(p[0]), x + 7, 18, 8, '#ffffff'); const q = small(r[1], look(r), r[3], 'idle|b|0||').c, a = r[1] === 'gus' ? Math.max(0, q.width - 17) : Math.max(0, (q.width >> 1) - 7), w = Math.min(14, q.width - a), h = Math.min(13, q.height); cx.globalAlpha = p[5] === 1 ? 0.3 : 1; cx.drawImage(q, a, 0, w, h, x + 12, 7, w, h); cx.globalAlpha = 1; tx(String(p[9]), x + 32, 18, 8, p[9] === best ? '#ffcf4a' : BONE); });
+  bevel(173, 5, 38, 24); rect(cx, '#0c0a14', 176, 8, 32, 18); const t = V.ph === 'pplay' ? V.tl : V.ph === 'pcount' ? V.ln || 0 : 0; String(Math.min(999, t)).padStart(2, '0').split('').forEach((d, i, a) => a.length > 2 ? tx(d, 182 + i * 10, 22, 8, '#f0b53a') : txt(d, 185 + i * 16, 26, 16, t < 10 ? '#ff4a2e' : '#f0b53a', 'center', true));
+  if (ticker && clock - tickAt < 150 && V.ph !== 'pend') { rect(cx, 'rgba(6,3,12,0.78)', 0, 205, VW, 11); letters(ticker, VW / 2, 214); }
+  if (V.ph === 'pcount') { tx(String(V.tl), VW / 2, 124, 56, 'gold'); if (mine) tx('YOU ARE NUMBER ' + mine, VW / 2, 142, 8); }
+  if (V.ph === 'pend' && V.A) drawAwards(V, R, look, mine);
+}
+function drawAwards(V, R, look, mine) {
+  rect(cx, 'rgba(8,3,14,0.8)', 0, 0, VW, VH); embers(); txt(V.A[0][0], VW / 2, 34, 24, 'gold'); const w = R.get(V.A[0][1]); if (w) { circ(cx, shade(colOf(w[0]), -0.5), 78, 180, 46, 10); putSmall(w[1], look(w), w[3], 'idle|b|' + (clock >> 4 & 3) + '||', 78, 180, 1, 2.2); } else txt('?', 78, 160, 60, 'red');
+  V.A.forEach((a, i) => { const y = 62 + i * 30; if (i) txt(a[0], 150, y, 8, '#f0b53a', 'left'); txt(a[2], 150, y + (i ? 12 : 4), 8, BONE, 'left'); }); if (!mine && clock % 60 < 40) txt('PRESS ANY BUTTON', VW / 2, 208, 8, '#f0b53a');
+}
+// Everyone in a row, while the small sprites are made, with a few words on how it goes.
+function drawLineup(V, mine) {
+  rect(cx, '#1a0a10', 0, 0, VW, VH); embers(); txt('PARTY BRAWL', VW / 2, 40, 38, 'red'); txt('EVERYONE FOR THEMSELVES', VW / 2, 56, 8); const n = V.R.length;
+  V.R.forEach((r, i) => { const x = Math.round(VW / 2 + (i - (n - 1) / 2) * Math.min(60, 372 / n)); circ(cx, shade(colOf(r[0]), -0.35), x, 128, 18, 5); putSmall(r[1], lookList(r[2]), r[3], 'idle|b|' + (clock >> 4 & 3) + '||', x, 128, i < n / 2 ? 1 : -1); txt(String(r[0]), x, 144, 8, colOf(r[0])); if (r[0] === mine || r[4]) txt(r[4] ? 'CPU' : 'YOU', x, 74, 8, r[4] ? '#8f93a6' : '#ffffff'); txt(CH[r[1]].name.toUpperCase(), x, 155 + (i % 2) * 10, 8, r[4] ? '#8f93a6' : BONE); });
+  txt('Three hearts each. A knockout is a point.', VW / 2, 188, 8, '#f0c45a'); txt('Watch out for bananas. Grab the chicken.', VW / 2, 202, 8, '#cfc4e6');
+}
+// The TV, between rounds: who is in, and the code in the middle.
+function drawPartySelect() {
+  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); rect(cx, 'rgba(8,3,14,0.76)', 0, 0, VW, VH); embers(); txt('PARTY BRAWL', VW / 2, 40, 36, 'red'); const q = seats(), n = botCount(); warmParty(q.map((p, i) => [p.sel, lookOf(p.look, DEF[p.sel]), !!(q.slice(0, i).filter(o => o.sel === p.sel).length & 1)]), '');
+  for (let i = 0; i < PMAX; i++) { const p = q[i], x = [36, 100, 284, 348][i % 4], y = i < 4 ? 106 : 176, rd = p && p.rd === G.mn, cpu = !p && i < q.length + n; circ(cx, p ? shade(PCOL[i], -0.35) : '#2a2130', x, y, 20, 5);
+    if (p) { putSmall(p.sel, lookOf(p.look, DEF[p.sel]), !!(q.slice(0, i).filter(o => o.sel === p.sel).length & 1), 'idle|b|' + (clock >> 4 & 3) + '||', x, y, x < VW / 2 ? 1 : -1); txt(`${i + 1} ${CH[p.sel].name.toUpperCase()}`, x, y + 14, 8, PCOL[i]); txt(rd ? 'READY' : 'CHOOSING', x, y + 24, 8, rd ? '#ffcf4a' : '#8f93a6'); } else txt(cpu ? 'CPU' : 'JOIN IN', x, y + 14, 8, cpu ? '#8f93a6' : '#5f5a70'); }
+  if (G.wait > 30) txt('STARTING IN ' + Math.ceil((1200 - G.wait) / 60), VW / 2, 212, 8, '#ffcf4a'); else if (q.length) txt(`${G.len} SECONDS`, VW / 2, 212, 8, '#8f93a6'); if (G.err) txt(G.err, VW / 2, 120, 8);
+}
+function drawPartyTv() { const V = pview(); V.ln = G.len; if (!gpu) { showGpu(false); return drawParty(V, 0); } showGpu(true); cx = gpu; gpu.begin(); try { drawParty(V, 0); } finally { if (gpu) gpu.end(); cx = mainCx; } }
+
+// ── With no TV: the picture on each phone, from what the host's phone sends. ──
+// Drawn a moment in the past, blending the two views either side, so a late one does not show.
+let pics = [], picSid = '', picOff = null, picSeq = -1, picT = 0, picAcc = 0, picOn = false, picFor = 0;
+function clearPic() { pics = []; picSid = ''; picOff = null; picSeq = -1; ticker = ''; G.fx = []; picFor = 0; }
+const picLag = () => box0 ? 50 : mode === 'direct' ? 90 : 420;
+function onPic(v) {
+  const now = performance.now(), off = now - v.ht; if (v.sid !== picSid) { clearPic(); picSid = v.sid; } const old = pics[pics.length - 1]; if (old && v.ht <= old.ht) return;
+  picOff = picOff === null || off < picOff ? off : picOff + 0.3; pics.push(v); if (pics.length > 40) pics.shift();
+  const top = v.E.length ? v.E[v.E.length - 1][0] : 0; if (picSeq < 0) { picSeq = top; } for (const e of v.E) if (e[0] > picSeq) setTimeout(() => joined && onPev(e), picLag()); picSeq = Math.max(picSeq, top);
+  if (!picOn) { picOn = true; picT = now; requestAnimationFrame(picFrame); }
+}
+function picAtNow(now) {
+  const t = now - picOff - picLag(); let i = pics.length - 1; while (i > 0 && pics[i].ht > t) i--; const a = pics[i], b = pics[i + 1]; if (!b || a.ht > t || a.ph !== b.ph) return a;
+  const f = (t - a.ht) / (b.ht - a.ht), was = new Map(a.P.map(p => [p[0], p])); return Object.assign({}, a, { P: b.P.map(q => { const p = was.get(q[0]); if (!p || Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 60 || p[5] !== q[5]) return p || q; const o = p.slice(); for (const k of [1, 2, 6]) o[k] = lerp(p[k], q[k], f); return o; }), O: a.O.map((o, j) => { const q = b.O[j]; if (!q || q[0] !== o[0] || Math.abs(q[1] - o[1]) + Math.abs(q[2] - o[2]) > 40) return o; const c = o.slice(); c[1] = lerp(o[1], q[1], f); c[2] = lerp(o[2], q[2], f); return c; }) });
+}
+function picFrame(now) {
+  if (!joined || !last || !last.nt || last.ph === 'select') { picOn = false; if (joined && last && last.ph === 'select') clearPic(); return; }
+  requestAnimationFrame(picFrame); picAcc += Math.min(100, now - picT); picT = now; while (picAcc >= STEP - 5) { picAcc -= STEP; clock++; stepFx(); } if (!pics.length) return;
+  const v = picAtNow(now), z = (last.z || []).find(z => z[0] === net.pid); v.ln = last.ln; if (v.ph === 'pvs' || picFor !== v.mn) { picFor = v.mn; warmParty(v.R.map(r => [r[1], lookList(r[2]), r[3]]), v.stg); } if (queue.length) warmStep(v.ph === 'pvs' ? 9 : 4);
+  try { cx.setTransform(1, 0, 0, 1, 0, 0); drawParty(v, z ? z[1] : 0); } catch (e) { oops(e); }
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -1184,7 +1551,7 @@ function lettering(s, size, c = BONE, big16) {
     const k = mk(w + pad * 2, up + pad), g2 = k.getContext('2d'); g2.font = font; g2.translate(pad, up);
     if (small) { g2.fillStyle = INK; if (!big16) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 2]]) g2.fillText(s, a, b); g2.fillStyle = c; g2.fillText(s, 0, 0); }
     else { g2.lineJoin = 'miter'; g2.miterLimit = 3; g2.transform(1, 0, -0.14, 1, 0, 0); g2.strokeStyle = INK; g2.lineWidth = Math.max(3, size * 0.2); g2.strokeText(s, 1, size * 0.05); const m = METAL[c]; if (m) { const q = g2.createLinearGradient(0, -size * 0.75, 0, 0); q.addColorStop(0, m[0]); q.addColorStop(0.45, m[1]); q.addColorStop(0.54, m[2]); q.addColorStop(1, m[3]); g2.fillStyle = q; } else g2.fillStyle = c; g2.fillText(s, 0, 0); }
-    if (TX.size > 200) TX.clear(); t = { k: freeze(k), w, pad, up }; TX.set(key, t);
+    if (TX.size > 400) TX.clear(); t = { k: freeze(k), w, pad, up }; TX.set(key, t);
   }
   return t;
 }
@@ -1220,7 +1587,7 @@ function sprite(ch, look, alt, name, s) {
   if (dog && kind === 'r') t = n / 6 * Math.PI * 2 / 0.55; if (kind === 'g') t = a4 / 0.7;
   if (kind === 'd') { if (dog) t = a4 / 0.1; else { p[2] += Math.sin(a4) * 12; p[3] += Math.cos(a4) * 14; } }
   if (kind === 's') p[12] = n * 45;
-  const big = s > 1.35, w = big ? 270 : 210, h = big ? 230 : 180, ox = w / 2, oy = big ? 206 : 150, t0 = figure(scratch(w, h), ch, p, look, { face, alt, chair: !!chair, t, prop: want }, ox, oy, s, 1);
+  const big = s > 1.35, wee = s < 0.8, w = big ? 270 : wee ? 130 : 210, h = big ? 230 : wee ? 110 : 180, ox = w / 2, oy = big ? 206 : wee ? 84 : 150, t0 = figure(scratch(w, h), ch, p, look, { face, alt, chair: !!chair, t, prop: want }, ox, oy, s, 1);
   const [x0, y0, x1, y1] = box, c = mk(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1)); c.getContext('2d').drawImage(t0, -x0, -y0);
   q = { c: freeze(c), x: x0 - ox, y: y0 - oy }; SPR.set(key, q); return q;
 }
@@ -1338,7 +1705,7 @@ function drawHud() {
 const still = (ch, i, look, st, face) => ({ ch, i, ps: POSES(ch)[st === 'win' ? 'win' : 'idle'], want: st === 'win' ? '' : 'idle', st, face, hp: 100, look: lookOf(look, DEF[ch]) });
 const embers = () => { for (let i = 0; i < 26; i++) { const y = (i * 53 + clock * (0.4 + i % 4 * 0.2)) % 226; rect(cx, i % 3 ? '#a8380f' : '#ffb02e', Math.round((i * 89 + Math.sin(clock * 0.02 + i) * 9) % VW), Math.round(VH - y), 1 + (i % 5 === 0), 1 + (i % 5 === 0)); } };
 function drawSelect() {
-  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); const q = upNext(); warm(q.slice(0, 2).map(p => [p.sel, lookOf(p.look, DEF[p.sel]), false]));
+  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); txt('1 V 1', VW / 2, 58, 8, '#f0c45a'); const q = upNext(); warm(q.slice(0, 2).map(p => [p.sel, lookOf(p.look, DEF[p.sel]), false]));
   [0, 1].forEach(i => { const p = q[i], x = i ? 322 : 62, rd = p && p.rd === G.mn, c = i ? '#3aa0c0' : '#e0602a'; cx.globalCompositeOperation = 'lighter'; glow(cx, c + '55', x, 130, 74); cx.globalCompositeOperation = 'source-over'; circ(cx, INK, x, 185, 52, 9); circ(cx, shade(c, -0.55), x, 183, 48, 7); circ(cx, shade(c, -0.75), x, 183, 42, 5);
     if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184 + (rd ? 0 : clock >> 5 & 1), { name: rd ? 'win||0|win|' : 'idle||0||', s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
     else { txt('?', x, 160, 64, i ? 'ice' : 'red'); txt(i && q.length ? 'OR FIGHT CPU' : 'JOIN IN', x, 205, 8, clock % 60 < 40 ? BONE : '#8f93a6'); } });
@@ -1362,24 +1729,30 @@ function frame(t) {
   // without the slack some pictures would move twice and the next not at all.
   while (acc >= STEP - 5) { acc -= STEP; stepGame(); }
   // Sprites are made between fights; what is left is made a few at a time.
-  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs') { warmStep(10); fN = fT = 0; } }
-  else if (G.ph === 'fight') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); fN = fT = 0; if (fps < 47 && rough < 2) { rough++; $('crt').hidden = true; } } }
+  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs' || G.ph === 'pvs') { warmStep(10); fN = fT = 0; } }
+  else if (G.ph === 'fight' || G.ph === 'pplay') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); fN = fT = 0; if (fps < 47 && rough < 2) { rough++; $('crt').hidden = true; } } }
   $('join').hidden = G.ph !== 'select' || !net.code; broadcast(t); music();
   // Too slow for 60 pictures a second? First the scanlines go (rough 1). If that is
   // not enough, an even 30 looks better than an uneven 45 (rough 2).
   if (rough > 1 && (odd = !odd)) return;
-  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.ph === 'select') drawSelect(); else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); }
+  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.p) { if (G.ph === 'pvs') warmParty(G.p.pl.map(f => [f.ch, f.look, f.alt]), G.stage); drawPartyTv(); } else if (G.ph === 'select') { if (G.mode === 'party') drawPartySelect(); else drawSelect(); } else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); }
 }
-if (TV) {
+// Out of sight, for phones with no TV: no picture, no sound, just the game and the room.
+if (HL) {
+  addEventListener('message', e => { if (e.origin !== location.origin || e.source !== parent || !e.data || !e.data.phone) return; let m; try { m = JSON.parse(e.data.phone); } catch (x) { return; }
+    if (m.bye) { if (net.token) fetch(`${API}?action=bk_leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-BK-Token': net.token }, body: '{}' }).catch(() => {}); return; } if (!P.has(-2)) addPhone(-2); fromPhone(P.get(-2), m); });
+  let t0 = performance.now(), left = 0; openRoom(); setInterval(() => { const t = performance.now(); left += Math.min(200, t - t0); t0 = t; while (left >= STEP) { left -= STEP; queue.length = 0; stepGame(); } broadcast(t); }, 16);
+} else if (TV) {
   document.body.classList.add('tv'); $('tv').hidden = false;
   if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; TX.clear(); hudSig = ''; }).catch(() => {});
   addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.rumpus) { audio(); tellCast(); } });
   if (parent !== window) parent.postMessage('rumpus-ready', location.origin);
   // A computer's keyboard can play too, as phone -1: arrows or WASD, then
   // J punch, K kick, L special, I super, Shift block, and Enter for ready.
+  // M goes between 1v1 and Party Brawl.
   const KEY = { ArrowLeft: L, KeyA: L, ArrowRight: RT, KeyD: RT, ArrowUp: UP, KeyW: UP, ArrowDown: DN, KeyS: DN, ShiftLeft: BL, ShiftRight: BL }, HIT = { KeyJ: 0, KeyK: 1, KeyL: 2, KeyI: 3 };
   const kb = { h: 0, c: [0, 0, 0, 0], s: 'davenn', rd: 0 };
-  addEventListener('keydown', e => { if (e.repeat || !(e.code in KEY || e.code in HIT || e.code === 'Enter')) return; e.preventDefault(); audio(); if (!P.has(-1)) { addPhone(-1); P.get(-1).sel = kb.s; fromPhone(P.get(-1), kb); return; }
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) return orders(G.mode === 'party' ? 'duel' : 'party'); if (e.repeat || !(e.code in KEY || e.code in HIT || e.code === 'Enter')) return; e.preventDefault(); audio(); if (!P.has(-1)) { addPhone(-1); P.get(-1).sel = kb.s; fromPhone(P.get(-1), kb); return; }
     if (e.code in KEY) { kb.h |= KEY[e.code]; if (G.ph === 'select' && KEY[e.code] < 4) kb.s = IDS[(IDS.indexOf(kb.s) + (KEY[e.code] === RT ? 1 : IDS.length - 1)) % IDS.length]; } if (e.code in HIT) kb.c[HIT[e.code]]++; if (e.code === 'Enter' && G.ph === 'select') kb.rd = kb.rd === G.mn ? 0 : G.mn; fromPhone(P.get(-1), kb); });
   addEventListener('keyup', e => { if (e.code in KEY && P.has(-1)) { kb.h &= ~KEY[e.code]; fromPhone(P.get(-1), kb); } });
   addEventListener('pointerdown', () => audio());
@@ -1394,17 +1767,20 @@ if (TV) {
 const homeErr = s => { $('homeErr').textContent = s; };
 function portrait(c, ch, look) { figure(c, ch, POSES(ch).idle, lookOf(look, DEF[ch]), { face: 'mad' }, c.width * 0.47, c.height * 0.95, ch === 'gus' ? 1.05 : 1.12, 1); }
 function paintHome() { const c = $('cast4'), x = c.getContext('2d'), t = mk(220, 140); x.clearRect(0, 0, c.width, c.height); [['cali', 128, 'throwW', 1], ['levi', 300, 'win', -1], ['mandi', 48, 'jab', 1], ['cory', 186, 'win', 1], ['davenn', 372, 'kick', -1], ['gus', 244, 'jab', -1]].forEach(([ch, px, pose, d]) => { figure(t, ch, POSES(ch)[pose], lookOf(myLook(ch), DEF[ch]), { face: pose === 'win' ? 'win' : 'mad' }, 110, 125, 1.18, d); x.drawImage(t, px - 110, 0); }); }
-let shown = '';
+let shown = '', paintedMode = '';
 function paint() {
   $('stat').textContent = last && last.s && last.s[0] ? `TV: ${last.s[0]} pictures a second${last.s[1] ? ', slow mode ' + last.s[1] : ''}${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms` : 'Buttons: slow link'}.` : '';
-  if (TV) return; const v = last, seat = mySeat(v), q = v ? v.q : [], at = q.findIndex(p => p[0] === net.pid);
+  if (TV) return; const v = last, party = !!v && v.md === 'party'; if (v && v.ph === 'select' && v.md !== paintedMode) { paintedMode = v.md; if (shown === 'pick') paintPick(); }
+  $('pad').classList.toggle('party', party); $('pad').classList.toggle('pic', !!v && !!v.nt); $('pic').hidden = !(v && v.nt); if (v && v.nt && $('cv').parentNode !== $('pic')) { $('pic').appendChild($('cv')); $('cv').style.display = 'block'; }
+  const seat = mySeat(v), q = v ? v.q : [], at = q.findIndex(p => p[0] === net.pid);
   const scr = !joined ? 'home' : v && v.ph !== 'select' ? 'pad' : 'pick';
   if (scr !== shown) { shown = scr; for (const s of ['home', 'pick', 'pad']) $(s).hidden = s !== scr; inp.h = 0; if (scr === 'home') paintHome(); if (scr === 'pick') { me.rd = 0; paintPick(); } }
   if (scr === 'pick') {
-    const rd = v && me.rd === v.mn, line = at > 1; $('pickWho').textContent = !v ? 'Connecting…' : line ? `You are number ${at - 1} in line` : `Player ${at + 1 || ''}`;
-    $('ready').textContent = rd ? 'Not ready after all' : line ? 'Ready for my turn' : q.length < 2 ? 'Fight the computer' : 'Ready'; $('ready').classList.toggle('off', !!rd); $('ready').disabled = !v;
-    $('pickMsg').textContent = rd ? (line ? 'You are up after this match.' : q.length > 1 ? 'Waiting for the other player…' : '') : v && mode === 'relay' ? 'Linking to the TV…' : '';
+    const rd = v && me.rd === v.mn, line = at > (party ? PMAX - 1 : 1); paintRoom(v, party); $('pickWho').textContent = !v ? 'Connecting…' : line ? `You are number ${at - (party ? PMAX - 1 : 1)} in line` : `Player ${at + 1 || ''}`;
+    $('ready').textContent = rd ? 'Not ready after all' : line ? 'Ready for my turn' : party ? 'Ready' : q.length < 2 ? 'Fight the computer' : 'Ready'; $('ready').classList.toggle('off', !!rd); $('ready').disabled = !v;
+    $('pickMsg').textContent = party && v.cd && q.some(p => !p[2]) ? `Starting in ${v.cd} seconds` : rd && party && !line ? (q.some(p => !p[2]) ? 'Waiting for everyone to be ready…' : '') : rd ? (line ? 'You are up after this match.' : q.length > 1 ? 'Waiting for the other player…' : '') : v && mode === 'relay' ? 'Linking to the TV…' : '';
   }
+  if (scr === 'pad' && party) return paintParty(v);
   if (scr === 'pad') {
     document.documentElement.style.setProperty('--pc', seat ? (v.f[1][0] === net.pid ? 'var(--p2)' : 'var(--p1)') : 'var(--text-muted)');
     $('padWho').textContent = seat ? CH[seat[1]].name : ''; if (seat) { $('hpBar').style.transform = `scaleX(${seat[2] / 100})`; $('mBar').style.transform = `scaleX(${seat[3] / 100})`; $('bU').classList.toggle('full', seat[3] >= 100); }
@@ -1414,11 +1790,37 @@ function paint() {
     const ag = $('again'); if (ag) ag.onclick = () => { inp.c[0]++; send(true); };
   }
 }
+// The controller in a party: hearts, points, and how ready the special is.
+function paintParty(v) {
+  const z = v.z.find(z => z[0] === net.pid), w = $('wait'), end = v.ph === 'pend', slow = z && mode === 'relay';
+  document.documentElement.style.setProperty('--pc', z ? PCOL[(z[1] - 1) % 8] : 'var(--text-muted)'); $('padWho').textContent = z ? `${z[1]} ${CH[z[6]].name}: ${z[3]}` : '';
+  if (z) { $('hpBar').style.transform = `scaleX(${z[2] / 3})`; $('mBar').style.transform = `scaleX(${z[5] / 100})`; } $('bS').classList.toggle('off', !!z && z[5] < 100);
+  $('pad').classList.toggle('over', !z || end); $('lag').textContent = slow ? (v.nt ? 'Slow link. Use the same Wi-Fi as the phone that opened the room.' : 'Slow link. Put this phone on the same Wi-Fi as the TV.') : '';
+  w.hidden = !!z && !end; if (w.hidden) return; const sig = v.ph + !!z + v.won; if (w.dataset.sig === sig && w.firstChild) return; w.dataset.sig = sig;
+  w.innerHTML = z ? `${v.nt ? '' : `<div class="disp">${v.won === z[1] ? 'You win!' : 'Good brawl.'}</div>`}<button class="big" id="again">Go again</button>` : v.nt ? '<button class="big" disabled>You’re in the next round</button>' : '<div class="disp">You’re in the next round</div><div class="hint">Watch the TV. It won’t be long.</div>';
+  const ag = $('again'); if (ag) ag.onclick = () => { inp.c[0]++; send(true); };
+}
+// Which game, how many computer fighters, and how long. Any phone may change them.
+let roomSig = '';
+function paintRoom(v, party) {
+  $('modes').hidden = !v || !!v.nt; for (const b of $('modes').children) b.setAttribute('aria-pressed', String((v ? v.md : '') === b.dataset.m));
+  const sig = JSON.stringify([v && v.nt, net.code, party, v && v.b, v && v.ln, v && v.q.length]); if (sig === roomSig) return; roomSig = sig;
+  $('room').hidden = !(v && v.nt); if (v && v.nt) $('room').innerHTML = net.code ? `<div class="qr">${qrSVG(`${location.origin}/buddybrawl.html?join=${net.code}`)}</div><div><strong>${net.code}</strong>Others scan this, or type the code. Stay on the same Wi-Fi. ${v.q.length} of ${PMAX} in.</div>` : '<div>Opening a room…</div>';
+  $('opts').hidden = !party; if (!party) return; const most = PMAX - v.q.length;
+  $('opts').innerHTML = `<div><span>Computer fighters</span><button data-b="-1" aria-label="One fewer">−</button><output>${v.b}</output><button data-b="1" aria-label="One more">+</button></div><div><span>Seconds a round</span>${LENS.map(n => `<button data-n="${n}" aria-pressed="${n === v.ln}">${n}</button>`).join('')}</div>`;
+  for (const b of $('opts').querySelectorAll('button')) b.onclick = () => { ask(b.dataset.b ? 'bots ' + clamp(v.b + +b.dataset.b, 0, Math.max(0, most)) : 'len ' + b.dataset.n); buzz(10); };
+}
+for (const b of $('modes').children) b.onclick = () => { ask(b.dataset.m); store.set('mode', me.mode = b.dataset.m); buzz(12); };
+// The main screen's two games. The choice goes to the TV with the phone that casts.
+function paintMode() { for (const b of document.querySelectorAll('#home .mode')) b.setAttribute('aria-pressed', String(b.dataset.m === me.mode)); $('hereBtn').hidden = me.mode !== 'party'; $('tvLink').href = '/buddybrawl.html?tv' + (me.mode === 'party' ? '&party' : ''); }
+for (const b of document.querySelectorAll('#home .mode')) b.onclick = () => { store.set('mode', me.mode = b.dataset.m); paintMode(); buzz(12); };
+$('hereBtn').onclick = () => { loud = true; audio(); hostHere(); };
 function paintPick() {
   const S = me.sel, c = CH[S];
   $('fighters').innerHTML = IDS.map(id => `<button class="fc" data-id="${id}" aria-pressed="${id === S}"><canvas width="80" height="106"></canvas>${CH[id].name}</button>`).join('');
   for (const b of $('fighters').children) { portrait(b.firstChild, b.dataset.id, myLook(b.dataset.id)); b.onclick = () => { me.sel = b.dataset.id; store.set('sel', me.sel); me.rd = 0; paintPick(); paint(); send(true); buzz(12); }; }
-  $('moves').innerHTML = [['Special', c.sp[0]], ['Special + toward', c.sp[1]], ['Special + down', c.sp[2]], ['Super', c.su]].map(([k, m]) => `<div><b>${k}</b><span><strong>${m[0]}</strong>: ${m[1]}</span></div>`).join('') + '<div><b>Down + punch</b><span>launches them</span></div><div><b>Down + kick</b><span>trips them</span></div>';
+  const [sn, sd] = PSP[S]; if (last && last.md === 'party') $('moves').innerHTML = `<div><b>Punch</b><span>hold it to keep punching</span></div><div><b>Special</b><span><strong>${sn}</strong>: ${sd}</span></div><div><b>Winning</b><span>three hearts each; every knockout is a point</span></div>`;
+  else $('moves').innerHTML = [['Special', c.sp[0]], ['Special + toward', c.sp[1]], ['Special + down', c.sp[2]], ['Super', c.su]].map(([k, m]) => `<div><b>${k}</b><span><strong>${m[0]}</strong>: ${m[1]}</span></div>`).join('') + '<div><b>Down + punch</b><span>launches them</span></div><div><b>Down + kick</b><span>trips them</span></div>';
   $('looks').hidden = S === 'gus';
   if (S !== 'gus') { const q = lookOf(myLook(S), DEF[S]); $('looks').innerHTML = LK.map((k, i) => `<button data-i="${i}"><small>${k}</small>${LOOK[k][q[i]][0]}</button>`).join(''); for (const b of $('looks').children) b.onclick = () => { const i = +b.dataset.i; q[i] = (q[i] + 1) % LOOK[LK[i]].length; store.set('look_' + S, q.join('')); paintPick(); $('looks').children[i].focus({ preventScroll: true }); send(true); }; }
 }
@@ -1443,16 +1845,16 @@ dz.addEventListener('pointerdown', e => { e.preventDefault(); if (stickId !== nu
 dz.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) dz.addEventListener(t, e => { if (e.pointerId === stickId) { stickId = null; nub.style.transform = 'translate(-50%, -50%)'; setHeld(15, 0); } });
 [['bP', 0], ['bK', 1], ['bS', 2], ['bU', 3], ['bB', -1]].forEach(([id, n]) => { const el = $(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {} el.classList.add('down'); if (n < 0) setHeld(BL, BL); else { inp.c[n]++; send(true); } buzz(8); });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { el.classList.remove('down'); if (n < 0) setHeld(BL, 0); }); });
+  el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {} el.classList.add('down'); if (n < 0) setHeld(BL, BL); else { inp.c[n]++; if (!n) inp.h |= 32; send(true); } buzz(8); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { el.classList.remove('down'); if (n < 0) setHeld(BL, 0); if (!n) setHeld(32, 0); }); });
 if (!TV) {
   for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   $('play').addEventListener('touchstart', e => { if (!e.target.closest('#wait')) e.preventDefault(); }, { passive: false });
   $('pad').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   addEventListener('contextmenu', e => { if (joined) e.preventDefault(); });
-  addEventListener('blur', () => setHeld(31, 0));
+  addEventListener('blur', () => setHeld(63, 0));
   // Nothing heard for a while: the TV is off, or was switched to something else.
-  setInterval(() => { if (joined && performance.now() - lastAt > 30000) closed('The TV has gone quiet. Join again when it is back.'); }, 2000);
+  setInterval(() => { if (joined && performance.now() - lastAt > 30000) closed(last && last.nt ? 'The phone running the game has gone quiet.' : 'The TV has gone quiet. Join again when it is back.'); }, 2000);
 }
 
 // ── Casting. The site's one registered Cast app is Sheepshead's page, which
@@ -1463,7 +1865,7 @@ const curCast = () => { try { return castCtx && castCtx.getCurrentSession() || n
 let castAsk = 0;
 function onCast(ses) {
   if (!ses) return; let got = false; const mine = ++castAsk;
-  if (ses !== heardSes) { heardSes = ses; ses.addMessageListener(CAST_NS, (_, j) => { try { const m = typeof j === 'string' ? JSON.parse(j) : j; if (m.rumpusBack && m.rumpusBack.code) { got = true; castAsk++; if (!joined) join(m.rumpusBack.code); } } catch (e) {} }); }
+  if (ses !== heardSes) { heardSes = ses; ses.addMessageListener(CAST_NS, (_, j) => { try { const m = typeof j === 'string' ? JSON.parse(j) : j; if (m.rumpusBack && m.rumpusBack.code) { got = true; castAsk++; if (!joined) join(m.rumpusBack.code).then(() => joined && ask(me.mode)); } } catch (e) {} }); }
   homeErr('Starting the TV…'); let n = 0;
   const ask = () => {
     if (got || joined || mine !== castAsk) return;
@@ -1504,7 +1906,10 @@ if (!TV && !IOS && window.chrome) addEventListener('pointerdown', () => { loadCa
 if (!TV && !IOS && window.chrome && store.get('cast', '')) loadCast().catch(() => {});
 
 if (!TV) {
-  paint(); if (document.fonts) document.fonts.ready.then(() => shown === 'home' && paintHome());
+  // The headless frame gives this phone its room code and everything the others hear.
+  addEventListener('message', e => { if (e.origin !== location.origin || !box0 || e.source !== box0.contentWindow || !e.data) return; if (e.data.rumpusBack) { net.code = e.data.rumpusBack.code; paint(); } else if (e.data.brawl && joined) { let v; try { v = JSON.parse(e.data.brawl); } catch (x) { return; } heard(v); } });
+  if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => TX.clear()).catch(() => {});
+  paintMode(); paint(); if (document.fonts) document.fonts.ready.then(() => shown === 'home' && paintHome());
   let old = null; try { old = JSON.parse(sessionStorage.getItem('rumpus_net')); } catch (e) {}
   const code = new URLSearchParams(location.search).get('join');
   if (code) history.replaceState(null, '', location.pathname);

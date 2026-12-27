@@ -80,7 +80,7 @@ one every five seconds, so any difference corrects itself.
 
 Cast messages carry the first moments and a WebRTC handshake. Once that
 connects, the buttons go **straight from phone to TV over the Wi-Fi** and Cast
-is only the fallback (`goDirect`, `newRoad`). No STUN server, as in Bonk Arena.
+is only the fallback (`goDirect`, `newRoad`). No STUN server, as in Buddy Brawl.
 The words by the cast button show the TV's frame rate, and "DIRECT" when the
 direct link is in use.
 

@@ -4,13 +4,20 @@ It was first called Rumpus. `rumpus.html` redirects here, and the name lives on
 inside the code: `g: 'rumpus'`, the `{ rumpus }` Cast message and the
 `rumpus_` storage keys, kept so pages from before and after still agree.
 
-A two-player fighting game for the living room. The fight is on the TV, and
-each phone is a controller. The fighters are Gus (the dog), Mandi, Davenn,
-Cory, Cali and Levi. Best of three rounds, sixty seconds each.
+A fighting game for the living room. The fight is on the TV, and each phone is
+a controller. The fighters are Gus (the dog), Mandi, Davenn, Cory, Cali and
+Levi. There are two games, chosen on the main screen or the fighter picker:
+
+- **1v1**: best of three rounds, sixty seconds each. The winner stays on.
+- **Party Brawl**: up to eight at once in one arena, for 60, 90 or 120 seconds.
+  It grew out of Bonk Arena, a separate game whose page, `bonk.html`, now
+  redirects here with `?party`. It can also be played with no TV.
 
 **File:** [`buddybrawl.html`](../../buddybrawl.html)
-**Tables:** none of its own; it borrows Bonk Arena's rooms (`bk_*`)
-**Auth:** the per-phone `X-BK-Token`, as in [Bonk Arena](bonk.md)
+**Tables:** `bk_rooms` `bk_players` `bk_msgs` `bk_log`
+**Auth:** a random per-phone token in `X-BK-Token`, handed out by `bk_new` and
+`bk_join`. No accounts; making and joining rooms is capped per address in
+`bk_log`.
 
 It is on the home grid but `noindex`, because its fighters are real people, by
 first name only. The game, its moves, art and tunes are original and must stay
@@ -30,10 +37,12 @@ that way: nothing from any existing fighting game.
 
 ## Connecting
 
-The TV is pid 0, the host, of an ordinary Bonk Arena room, so there is no PHP
-of its own. Offers and snapshots carry `g: 'rumpus'`, so a phone that types a
-code for the wrong game is told so. The direct link is WebRTC with no STUN or
-TURN server. Until it opens, or if it cannot, controls go through `bk_relay`
+The TV is pid 0, the host, of a room with up to eight phones. A phone makes a
+WebRTC offer, waits for its candidates (`iceDone`) and leaves it for pid 0 with
+`bk_send`; the TV's heartbeat, `bk_host` every second, picks it up and leaves
+the answer, which the phone polls for with `bk_poll`. The channel is unordered
+with no retransmits, since each message replaces the last. There is no STUN or
+TURN server, so a direct link forms only on one network. Until it opens, or if it cannot, controls go through `bk_relay`
 about four times a second: fine for picking, too slow for fighting, and the
 controller says "Slow link".
 
@@ -48,12 +57,48 @@ phone joins by itself. Only Chrome can start a cast; iPhones join by the code.
 
 ## Who plays
 
-The first two phones in `order` fight; the rest wait. After a match the loser
+In 1v1, the first two phones in `order` fight; the rest wait. After a match the loser
 goes to the back if anyone is waiting. One phone alone fights the computer
 (`think`). On a computer the keyboard can play too: arrows or WASD, J punch,
-K kick, L special, I super, Shift block, Enter for ready.
+K kick, L special, I super, Shift block, Enter for ready, and M to
+swap between 1v1 and Party Brawl.
 
-## The fight
+## Party Brawl
+
+The rules are `stepParty` and what follows it, in the same 60 steps a second.
+Everyone has three hearts; knocking someone out scores a point, and they are
+back in under three seconds. Only punch, special and the stick are used, and
+holding punch keeps punching. Each fighter has one special (`PSP`).
+
+- **Items** (`dropItem`, at most four): banana peels (slide), rubber chickens
+  (three huge bonks), suspicious sandwiches (heal, giant or tiny), whoopee
+  cushions (stun everyone close).
+- **Starting**: when everyone is ready, or 20 seconds after the first is.
+  Computer fighters (`botMind`) fill up to four unless a phone sets a number.
+  Someone who joins mid-round waits for the next; if a player goes quiet the
+  computer plays for them until they are back.
+- **Two of the same fighter** are fine: every player has a number and a colour,
+  and the second one's clothes change. The results hand out joke awards.
+- **Drawing** (`drawParty`) works only from a view (`pview`), never the rules'
+  own state, so the same code draws on the TV and on a phone. Sprites are the
+  same figures made smaller (`PS`), made ahead by `warmParty`; a new pose must
+  be added to `PSET`. The six signature specials were evened out by playing the
+  computer against itself.
+
+**With no TV** (`hostHere`), the phone that opens the room runs
+`?tv&phones` in a frame nobody sees: rules and room, no picture or sound (`HL`).
+That phone talks to the frame by `postMessage` and everyone else over the usual
+links, and all of them, the host included, draw the views it sends about 25
+times a second, a moment in the past and blended (`picAtNow`). Events (`pev`)
+repeat for 1.5 seconds and are used once, by number, so a lost packet loses
+nothing. If the host's phone sleeps, the game stops for everyone, so it asks for
+a wake lock. 1v1 needs the TV.
+
+A phone changes the game, the number of computer fighters or the round length
+with an order (`ask`), a numbered message the host obeys once, and only while
+fighters are being picked.
+
+## The 1v1 fight
 
 - `MV` holds the shared moves, `SP` each fighter's three specials (alone, with
   toward, with down) and `SU` the supers, which need a full yellow bar.

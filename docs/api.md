@@ -118,13 +118,13 @@ GET|POST|DELETE  /api.php?action=<action>
 | [`cr_push`](#post-actioncr_push) | POST | Cribbage | Cribbage seat token — `X-CR-Token` |
 | [`cr_push_key`](#get-actioncr_push_key) | GET | Cribbage | None |
 | [`cr_state`](#get-actioncr_state) | GET | Cribbage | Cribbage seat token — `X-CR-Token` |
-| [`bk_host`](#post-actionbk_host) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_join`](#post-actionbk_join) | POST | Bonk Arena | None |
-| [`bk_leave`](#post-actionbk_leave) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_new`](#post-actionbk_new) | POST | Bonk Arena | None |
-| [`bk_poll`](#get-actionbk_poll) | GET | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_relay`](#post-actionbk_relay) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
-| [`bk_send`](#post-actionbk_send) | POST | Bonk Arena | Bonk Arena room token — `X-BK-Token` |
+| [`bk_host`](#post-actionbk_host) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_join`](#post-actionbk_join) | POST | Buddy Brawl | None |
+| [`bk_leave`](#post-actionbk_leave) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_new`](#post-actionbk_new) | POST | Buddy Brawl | None |
+| [`bk_poll`](#get-actionbk_poll) | GET | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_relay`](#post-actionbk_relay) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bk_send`](#post-actionbk_send) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
 | [`sh_join`](#post-actionsh_join) | POST | Sheepshead | None |
 | [`sh_move`](#post-actionsh_move) | POST | Sheepshead | None |
 | [`sh_new`](#post-actionsh_new) | POST | Sheepshead | None |
@@ -1118,7 +1118,7 @@ which polling would otherwise swamp.
 - **Query parameters:** `code`, `v`
 - **Source:** [`api.php:5936`](../api.php#L5936)
 
-## Bonk Arena
+## Buddy Brawl
 
 ### POST `?action=bk_host`
 
@@ -1129,7 +1129,7 @@ every phone in the room: pid, name, critter, its latest controls, and
 whether it is relayed (sent controls through bk_relay in the last ten
 seconds). Beats with no messages are left out of the an_api counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { after, snap? }  header: X-BK-Token (host only)
 - **Source:** [`api.php:8357`](../api.php#L8357)
 
@@ -1137,7 +1137,7 @@ seconds). Beats with no messages are left out of the an_api counts.
 
 Joins a room from its code, as the next pid. Answers the pid and a token
 for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
-A room with eight phones answers 409. Capped at 60 tries per address per
+A full room, eight phones and the host, answers 409. Capped at 60 tries per address per
 hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
@@ -1148,7 +1148,7 @@ hour, so codes cannot be guessed at speed.
 
 Leaves the room. When the host leaves, the room closes for everyone.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** header: X-BK-Token
 - **Source:** [`api.php:8398`](../api.php#L8398)
 
@@ -1168,7 +1168,7 @@ Handshake messages for this phone with an id above N. A joining phone polls
 this until the host answers its offer, then stops. An empty poll is left
 out of the an_api request counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** &after=N  header: X-BK-Token
 - **Query parameters:** `after`
 - **Source:** [`api.php:8340`](../api.php#L8340)
@@ -1179,7 +1179,7 @@ For a phone that could not connect to the host directly: stores its
 controls (a short JSON string) and answers the host's latest snapshot.
 Sent a few times a second, so it is left out of the an_api counts.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { input }  header: X-BK-Token
 - **Source:** [`api.php:8384`](../api.php#L8384)
 
@@ -1189,7 +1189,7 @@ Leaves one handshake message (a WebRTC offer or answer, as JSON text) for
 another phone in the same room, which picks it up with bk_poll or bk_host.
 At most 30 a minute per phone; messages are kept ten minutes.
 
-- **Auth:** Bonk Arena room token — `X-BK-Token`
+- **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { to, body }  header: X-BK-Token
 - **Source:** [`api.php:8321`](../api.php#L8321)
 
@@ -2166,7 +2166,7 @@ pem        TEXT     NOT NULL
 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-### Bonk Arena
+### Buddy Brawl
 
 #### `bk_rooms`
 

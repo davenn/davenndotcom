@@ -1,7 +1,7 @@
 {
   "name": "Buddy Brawl",
   "short_name": "Buddy Brawl",
-  "description": "A living-room fighting game: the fight is on the TV, and the phones are the controllers",
+  "description": "A living-room fighting game, one on one or a party of up to eight: the fight is on the TV, and the phones are the controllers",
   "id": "/buddybrawl.html",
   "scope": "/buddybrawl.html",
   "start_url": "/buddybrawl.html",

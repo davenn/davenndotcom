@@ -484,9 +484,9 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sh_push (
     PRIMARY KEY (game_id, seat)
 )");
 
-// Bonk Arena rooms, one row per room. A room is one phone hosting a battle
-// for up to eight phones. The game itself runs on the host's phone and goes
-// straight from phone to phone (WebRTC), so the server only introduces the
+// Buddy Brawl rooms, one row per room. A room is a TV, or one phone, hosting a
+// game for up to eight phones. The game itself runs on the host and goes
+// straight between it and the phones (WebRTC), so the server only introduces the
 // phones to each other and, for a phone that cannot connect directly, relays:
 // snap is the host's latest game snapshot, which such a phone reads instead.
 // next_pid numbers the players, so a pid is never reused within a room. Rooms
@@ -500,7 +500,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_rooms (
     updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 )");
 
-// One row per phone in a Bonk Arena room; pid 0 is the host. tok is the
+// One row per phone in a Buddy Brawl room; pid 0 is the host. tok is the
 // SHA-256 of the random token the phone sends as X-BK-Token: there are no
 // accounts. input is the phone's latest controller state, and relay_at when
 // it last sent one through the server, for phones that could not connect
@@ -518,7 +518,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_players (
     UNIQUE KEY uq_tok (tok)
 )");
 
-// The connection handshake between two phones of a Bonk Arena room: each
+// The connection handshake between two phones of a Buddy Brawl room: each
 // row is one WebRTC offer or answer, addressed to a pid. Kept ten minutes.
 $pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -530,7 +530,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_msgs (
     KEY idx_to (room_id, to_pid, id)
 )");
 
-// One row per attempt to make or join a Bonk Arena room, kept for a day, so
+// One row per attempt to make or join a Buddy Brawl room, kept for a day, so
 // one address cannot mint rooms or guess codes without limit.
 $pdo->exec("CREATE TABLE IF NOT EXISTS bk_log (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -8214,11 +8214,11 @@ if ($method === 'POST' && $action === 'ss_notice') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// BONK ARENA (real-time battle for up to eight phones)
+// BUDDY BRAWL (rooms for a TV and up to eight phones)
 // ══════════════════════════════════════════════════════════════
 
-// The game runs on the host's phone. The other phones connect to it directly
-// with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
+// The game (buddybrawl.html) runs on the host: the TV, or one phone when there is
+// no TV. The phones connect to it directly with WebRTC, which on one Wi-Fi network or hotspot needs no server at all
 // once connected, so these endpoints are only the introductions (bk_new,
 // bk_join, and offers and answers through bk_send / bk_poll / bk_host) and a
 // slow fallback: a phone that cannot connect directly sends its controls with
@@ -8226,8 +8226,8 @@ if ($method === 'POST' && $action === 'ss_notice') {
 // which the host writes through bk_host. No STUN or TURN server is used, so
 // no third party learns anyone's address; a direct connection only forms
 // between phones that can reach each other on their own network.
-// Buddy Brawl (buddybrawl.html) uses the same rooms, with the TV as the host. Its
-// offers and snapshots carry g: 'rumpus' so neither game answers the other's.
+// The bk_ prefix is from Bonk Arena, the game that became Party Brawl. Offers
+// and snapshots carry g: 'rumpus', Buddy Brawl's first name.
 
 function bkName($s): string {
     $n = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s)), 0, 12);
@@ -8293,7 +8293,7 @@ if ($method === 'POST' && $action === 'bk_new') {
 // POST ?action=bk_join  body: { code, name, critter }
 // Joins a room from its code, as the next pid. Answers the pid and a token
 // for X-BK-Token; the phone then sends the host a WebRTC offer with bk_send.
-// A room with eight phones answers 409. Capped at 60 tries per address per
+// A full room, eight phones and the host, answers 409. Capped at 60 tries per address per
 // hour, so codes cannot be guessed at speed.
 if ($method === 'POST' && $action === 'bk_join') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -8305,7 +8305,7 @@ if ($method === 'POST' && $action === 'bk_join') {
     if (!$room) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No room with that code.']); exit; }
     $n = $pdo->prepare("SELECT COUNT(*) FROM bk_players WHERE room_id = ?");
     $n->execute([$room['id']]);
-    if ((int)$n->fetchColumn() >= 8) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
+    if ((int)$n->fetchColumn() >= 9) { $pdo->rollBack(); http_response_code(409); echo json_encode(['error' => 'That room is full (eight is plenty of chaos).']); exit; }
     $pid = (int)$room['next_pid'];
     $pdo->prepare("UPDATE bk_rooms SET next_pid = next_pid + 1 WHERE id = ?")->execute([$room['id']]);
     $token = bkAddPlayer($pdo, (int)$room['id'], $pid, $b);
