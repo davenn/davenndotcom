@@ -124,6 +124,16 @@ main.big .strip[data-digits="3"] .chip b { font-size: min(calc(var(--u) * 17), 2
 main.big .strip.three { width: min(100%, calc(var(--u) * 110)); gap: calc(var(--u) * 3); }
 main.big .togo { font-size: calc(var(--u) * 2.4); }
 main.big .msg { font-size: calc(var(--u) * 3); color: var(--text-primary); }
+/* An online game waiting for players: a QR code to join, beside its code.
+   The scores are all nought then, so the strip steps aside for it. */
+main.joining .strip { display: none; }
+.join { display: flex; align-items: center; gap: calc(var(--u) * 4); max-height: 100%; }
+.join .qr { background: #fff; border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * 1); width: min(calc(var(--u) * 32), 58vh); flex: none; box-sizing: border-box; }
+.join .qr svg { display: block; width: 100%; height: auto; }
+.join .txt { display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); width: calc(var(--u) * 42); }
+.join .lbl { font-size: calc(var(--u) * 1.9); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.12em; }
+.join .code { font-family: var(--font-disp); font-weight: 800; font-size: calc(var(--u) * 6); letter-spacing: 0.04em; color: var(--text-primary); line-height: 1; white-space: nowrap; }
+.join .hint { font-size: calc(var(--u) * 2); line-height: 1.45; color: var(--text-secondary); }
 @media (prefers-reduced-motion: reduce) { .new { animation: none; } .peg-halo { transition: none; } }
 </style>
 </head>
@@ -134,6 +144,114 @@ main.big .msg { font-size: calc(var(--u) * 3); color: var(--text-primary); }
   <div class="mid" id="mid"><div class="idle"><b>Cribbage</b>Waiting for the phone…</div></div>
   <div class="msg" id="msg" aria-live="polite"></div>
 </main>
+<script>
+// ── QR code (byte mode, error correction level M, versions 1-10) ──
+// Written out here rather than loaded from a library, like everything on
+// this site. Follows ISO/IEC 18004: Reed-Solomon over GF(256), the function
+// patterns, format and version bits, and the zigzag data placement. Mask 0
+// is used every time, which the standard allows; scanners read any mask.
+const QR = (() => {
+  const ECC = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];   // per block, level M
+  const BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const rawModules = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCodewords = v => Math.floor(rawModules(v) / 8) - ECC[v - 1] * BLOCKS[v - 1];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  function divisor(deg) {
+    const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1;
+    for (let i = 0; i < deg; i++) {
+      for (let j = 0; j < deg; j++) { r[j] = mul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; }
+      root = mul(root, 2);
+    }
+    return r;
+  }
+  function remainder(data, div) {
+    const r = div.map(() => 0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); }
+    return r;
+  }
+  function alignPositions(v) {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, r = [6];
+    for (let p = v * 4 + 10; r.length < n; p -= step) r.splice(1, 0, p);
+    return r;
+  }
+  return function encode(text) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let v = 1;
+    while (v <= 10 && 4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8) v++;
+    if (v > 10) throw new Error('Too long for a QR code here');
+    // Bits: mode, length, data, terminator, padding.
+    const bits = [];
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCodewords(v) * 8;
+    put(0, Math.min(4, cap - bits.length));
+    put(0, (8 - bits.length % 8) % 8);
+    for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    // Blocks, error correction, interleaving.
+    const nb = BLOCKS[v - 1], ecl = ECC[v - 1], raw = Math.floor(rawModules(v) / 8);
+    const nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), div = divisor(ecl);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const d = data.slice(k, k + shortLen - ecl + (i < nShort ? 0 : 1)); k += d.length;
+      const e = remainder(d, div);
+      if (i < nShort) d.push(0);
+      blocks.push(d.concat(e));
+    }
+    const words = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - ecl || j >= nShort) words.push(b[i]); });
+    // The grid.
+    const size = v * 4 + 17;
+    const m = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, dark) => { m[y][x] = dark; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+    } };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const al = alignPositions(v), last = al.length - 1;
+    al.forEach((ax, i) => al.forEach((ay, j) => {
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    // Format bits: level M (00) and mask 0.
+    const fdata = (0 << 3) | 0; let rem = fdata;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const fb = ((fdata << 10) | rem) ^ 0x5412, bit = (x, i) => ((x >>> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(fb, i));
+    set(8, 7, bit(fb, 6)); set(8, 8, bit(fb, 7)); set(7, 8, bit(fb, 8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(fb, i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(fb, i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(fb, i));
+    set(8, size - 8, true);
+    if (v >= 7) {
+      let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+      const vb = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const a = size - 11 + i % 3, b = Math.floor(i / 3); set(a, b, bit(vb, i)); set(b, a, bit(vb, i)); }
+    }
+    // Data, zigzag from the bottom right, then mask 0 on everything else.
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < words.length * 8) { m[y][x] = bit(words[i >>> 3], 7 - (i & 7)); i++; }
+      }
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+    return m;
+  };
+})();
+function qrSVG(text) {
+  const m = QR(text), n = m.length, q = 2;     // a quiet zone of 2 inside the white panel's own padding
+  let d = '';
+  m.forEach((row, y) => row.forEach((dark, x) => { if (dark) d += `M${x + q},${y + q}h1v1h-1z`; }));
+  return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><path d="${d}" fill="#000"/></svg>`;
+}
+</script>
 <script>
 const WIN = 121, SKUNK = 91, DBL_SKUNK = 61;
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -243,7 +361,7 @@ const board = (() => {
 
 // ── DRAWING ──
 function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
-let lastPile = [];
+let lastPile = [], qrFor = '', qrHTML = '';
 
 function show(v) {
   if (!v || typeof v !== 'object' || !Array.isArray(v.scores)) return;
@@ -252,7 +370,9 @@ function show(v) {
   const names = seats.map(i => String((v.names || [])[i] || `Player ${i + 1}`).slice(0, 40));
   const turn = seats.includes(v.turn) ? v.turn : -1;
   board.show(scores, turn);
+  const join = typeof v.join === 'string' && /^[A-Z0-9]{6}$/.test(v.join) ? v.join : '';
   document.getElementById('app').classList.toggle('big', v.kind === 'score');
+  document.getElementById('app').classList.toggle('joining', !!join);
   document.getElementById('strip').classList.toggle('three', seats.length === 3);
   document.getElementById('strip').dataset.digits = Math.max(...scores.map(n => String(n).length));
 
@@ -263,7 +383,15 @@ function show(v) {
     </div>`).join(''));
 
   const mid = document.getElementById('mid');
-  if (v.count && typeof v.count === 'object') {
+  // An online game still waiting for players sends only its code; the link
+  // is built here, so a message can never put another address in the QR.
+  if (join) {
+    if (qrFor !== join) { qrFor = join; qrHTML = qrSVG(`${location.origin}/cribbage.html?join=${join}`); }
+    setHTML(mid, `<div class="join"><div class="qr">${qrHTML}</div><div class="txt">
+      <span class="lbl">Join the game</span><span class="code">${join}</span>
+      <span class="hint">Scan with your phone’s camera, or open davenn.com/cribbage.html and enter the code under Multiplayer.</span></div></div>`);
+    lastPile = [];
+  } else if (v.count && typeof v.count === 'object') {
     const k = v.count, cards = (Array.isArray(k.cards) ? k.cards : []).filter(isCard), items = Array.isArray(k.items) ? k.items : [];
     setHTML(mid, `<div class="count-panel">
       <div class="cp-title">${esc(k.title)}<b>${Number(k.total) | 0}</b></div>
@@ -274,7 +402,7 @@ function show(v) {
     const t = v.table, pile = (Array.isArray(t.pile) ? t.pile : []).filter(isCard);
     const crib = t.crib === 'back' ? back() : '<span class="slot"></span>';
     const cut = isCard(t.cut) ? face(t.cut) : t.cut === 'back' ? back() : '<span class="slot"></span>';
-    const dot = t.cribOwner === 0 || t.cribOwner === 1 ? `<span class="dot" style="--c:var(--p${t.cribOwner})"></span>` : '';
+    const dot = [0, 1, 2].includes(t.cribOwner) && t.cribOwner < seats.length ? `<span class="dot" style="--c:var(--p${t.cribOwner})"></span>` : '';
     // A card just played drops in; the rest stay still.
     const fresh = pile.length > lastPile.length && pile.slice(0, lastPile.length).every((c, i) => c === lastPile[i]) ? lastPile.length : pile.length;
     lastPile = pile;

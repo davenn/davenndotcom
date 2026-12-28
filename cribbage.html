@@ -1880,7 +1880,10 @@ function onlineModel() {
     const seated = v.seated || [true, false];
     const missing = seated.filter(x => !x).length;
     const joined = others.filter(p => seated[p]).map(nm);
-    M.table = { cls: 'lobby', html: `
+    // On a TV: a QR code to join (cribbage-cast.html builds the link from the code).
+    const tvMsg = three ? (missing === 2 ? 'Waiting for two players to join.' : `${andList(joined.map(plainText))} ${joined.length > 1 ? 'are' : 'is'} in. Waiting for one more.`)
+      : 'Waiting for a player to join.';
+    M.table = { cls: 'lobby', tv: { join: v.code, msg: tvMsg }, html: `
       <div class="lb-code">${esc(v.code)}</div>
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
     const ask = three

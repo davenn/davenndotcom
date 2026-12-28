@@ -365,6 +365,14 @@ the TV is for the whole room to see, so a hand stays on its own phone.
   when it differs from the last one. The TV page draws it with its own copy of
   the peg board, sized from the screen, and checks every field, so the page
   draws only cards and numbers whatever arrives.
+- **Joining from the TV.** While an online game waits for players, the
+  phone sends its code as `join` (from `onlineModel`'s `M.table.tv`), and the
+  TV hides the all-nought scores and shows a QR code for
+  `cribbage.html?join=CODE` beside the code, with its own copy of
+  Sheepshead's QR encoder. Only the code travels: the TV builds the link from
+  its own origin and draws nothing unless the code is six letters and
+  numbers, so a message cannot put another address in the QR. Once everyone
+  has joined the game starts and the QR gives way to the table.
 - **Google's script** (`cast_sender.js`) loads on the first tap of the
   button, so nobody who never casts talks to Google, and at page load once
   this phone has cast before (`localStorage['cribbage_cast']`). Chrome opens
