@@ -239,7 +239,7 @@ function qrSVG(text) {
 const API = '/api.php';
 const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 let code = cleanCode(new URLSearchParams(location.search).get('g'));
-const joinURL = () => `${location.origin}/sheepshead.html?join=${code}`;
+const joinURL = () => `${location.origin}/join?${code}`;   // join/index.html finds the game from its code
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const SUIT = { C: '♣', S: '♠', H: '♥', D: '♦' };
@@ -498,7 +498,7 @@ function lobby() {
   }
   $('app').innerHTML = `<div class="lobby">
     <div><h1>Sheepshead</h1><p class="tag">${v.n} players. Scan the code to join; ${esc(v.seats[v.host] ? v.seats[v.host].name : 'the host')} starts the game, and bots fill any empty seats.</p><ul>${rows.join('')}</ul></div>
-    <div class="join"><div class="qr">${qr}</div><div class="lbl" style="margin-top:calc(var(--u) * 2)">or enter the code at davenn.com/sheepshead.html</div><div class="code">${esc(v.code)}</div></div>
+    <div class="join"><div class="qr">${qr}</div><div class="lbl" style="margin-top:calc(var(--u) * 2)">or enter the code at davenn.com/join</div><div class="code">${esc(v.code)}</div></div>
   </div>`;
 }
 

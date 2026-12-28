@@ -5520,6 +5520,60 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 }
 
 // ══════════════════════════════════════════════════════════════
+// JOIN CODES (Cribbage, Sheepshead, Buddy Brawl)
+// ══════════════════════════════════════════════════════════════
+// Every game on the site that others join by code gets a four-digit one,
+// 1000-9999, unique across all three games' tables, so one code names one
+// game and davenn.com/join?1234 (join/index.html, through join_find) can send
+// a phone to the right one. Codes made before this (letters and digits, five
+// or six long) still work in their own game.
+// A code held by a game nobody has touched for 14 days is taken back: that
+// game is deleted when its code comes up again. Buddy Brawl's rooms are
+// already gone after a day.
+function siteCodeTaken(PDO $pdo, string $code): bool {
+    foreach ([['cr_games', 'cr_push'], ['sh_games', 'sh_push']] as [$t, $push]) {
+        $st = $pdo->prepare("SELECT id, updated_at < NOW() - INTERVAL 14 DAY AS stale FROM $t WHERE code = ?");
+        $st->execute([$code]);
+        $r = $st->fetch();
+        if (!$r) continue;
+        if (!$r['stale']) return true;
+        $pdo->prepare("DELETE FROM $push WHERE game_id = ?")->execute([$r['id']]);
+        $pdo->prepare("DELETE FROM $t WHERE id = ?")->execute([$r['id']]);
+    }
+    $st = $pdo->prepare("SELECT 1 FROM bk_rooms WHERE code = ?");
+    $st->execute([$code]);
+    return (bool)$st->fetchColumn();
+}
+
+// A free code, or answer 503 when (most unlikely) none turns up.
+function siteCode(PDO $pdo): string {
+    for ($try = 0; $try < 40; $try++) {
+        $code = (string)random_int(1000, 9999);
+        if (!siteCodeTaken($pdo, $code)) return $code;
+    }
+    http_response_code(503); echo json_encode(['error' => 'Every game code is in use. Try again in a minute.']); exit;
+}
+
+// GET ?action=join_find&code=1234
+// Which game a code belongs to, for davenn.com/join: answers { app, url },
+// the game's own join link, or 404. It says only which game, never anything
+// in it; joining is still each game's own call, with its own cap. Capped at
+// 60 lookups per address per hour (logged in cr_log as kind 'find'), so live
+// codes cannot be listed at speed.
+if ($method === 'GET' && $action === 'join_find') {
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['code'] ?? '')));
+    if ($code === '' || strlen($code) > 6) { http_response_code(400); echo json_encode(['error' => 'A game code is four digits.']); exit; }
+    crLimit($pdo, 'find', 60);
+    foreach ([['cr_games', 'cribbage'], ['sh_games', 'sheepshead'], ['bk_rooms', 'buddybrawl']] as [$t, $app]) {
+        $st = $pdo->prepare("SELECT 1 FROM $t WHERE code = ?");
+        $st->execute([$code]);
+        if ($st->fetchColumn()) { echo json_encode(['app' => $app, 'url' => "/$app.html?join=$code"]); exit; }
+    }
+    http_response_code(404); echo json_encode(['error' => 'No game has that code. Check it on the screen of whoever started it.']);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
 // CRIBBAGE (online, two or three players)
 // ══════════════════════════════════════════════════════════════
 // The server runs the game: it shuffles, deals, checks every move and scores
@@ -5914,8 +5968,8 @@ function crCode($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '
 
 // POST ?action=cr_new  body: { name, players? }
 // Starts an online cribbage game for two players, or three with players: 3,
-// and takes the first seat. Answers the game's six-character code, which the
-// player sends to their friends, and a seat token the page keeps and sends as
+// and takes the first seat. Answers the game's four-digit code (siteCode),
+// which the player sends to their friends, and a seat token the page keeps and sends as
 // X-CR-Token from then on. No account: losing the token means losing the
 // seat. Capped at 20 games per address per hour.
 if ($method === 'POST' && $action === 'cr_new') {
@@ -5925,10 +5979,8 @@ if ($method === 'POST' && $action === 'cr_new') {
     $pdo->exec("DELETE FROM cr_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
     $pdo->exec("DELETE FROM cr_push WHERE game_id NOT IN (SELECT id FROM cr_games)");
     $token = bin2hex(random_bytes(16));
-    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
     for ($try = 0; ; $try++) {
-        $code = '';
-        for ($i = 0; $i < 6; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        $code = siteCode($pdo);
         try {
             $pdo->prepare("INSERT INTO cr_games (code, tok0, name0, state) VALUES (?, ?, ?, ?)")
                 ->execute([$code, hash('sha256', $token), crName($b['name'] ?? ''), json_encode(crNewState($n))]);
@@ -6952,7 +7004,7 @@ function shNotify(PDO $pdo, array $row, array $before, array $S): void {
 
 // POST ?action=sh_new  body: { name, n }
 // Starts a Sheepshead game for n players (4-6) and takes the first seat, as
-// host. Answers the game's five-character code, which others join with, and
+// host. Answers the game's four-digit code (siteCode), which others join with, and
 // a seat token the page keeps and sends as X-SH-Token from then on. No
 // account: losing the token means losing the seat (a bot keeps it warm, and
 // joining again takes it back). Capped at 20 games per address per hour.
@@ -6965,10 +7017,8 @@ if ($method === 'POST' && $action === 'sh_new') {
     $pdo->exec("DELETE FROM sh_push WHERE game_id NOT IN (SELECT id FROM sh_games)");
     $token = bin2hex(random_bytes(16));
     $S = shNewState($name, hash('sha256', $token), (int)($b['n'] ?? 5));
-    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I/L
     for ($try = 0; ; $try++) {
-        $code = '';
-        for ($i = 0; $i < 5; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        $code = siteCode($pdo);
         try {
             $pdo->prepare("INSERT INTO sh_games (code, state) VALUES (?, ?)")->execute([$code, json_encode($S, JSON_UNESCAPED_UNICODE)]);
             break;
@@ -8330,8 +8380,8 @@ function bkAddPlayer(PDO $pdo, int $roomId, int $pid, array $b): string {
 }
 
 // POST ?action=bk_new  body: { name, critter }
-// Opens a room with this phone as its host (pid 0). Answers the four-letter
-// code the others type to join, and the token this phone sends as
+// Opens a room with this phone as its host (pid 0). Answers the four-digit
+// code (siteCode) the others type to join, and the token this phone sends as
 // X-BK-Token from then on. Capped at 30 rooms per address per hour.
 if ($method === 'POST' && $action === 'bk_new') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -8339,10 +8389,8 @@ if ($method === 'POST' && $action === 'bk_new') {
     $pdo->exec("DELETE FROM bk_rooms WHERE updated_at < NOW() - INTERVAL 1 DAY");
     $pdo->exec("DELETE FROM bk_players WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
     $pdo->exec("DELETE FROM bk_msgs WHERE room_id NOT IN (SELECT id FROM bk_rooms)");
-    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ';  // letters only, no I, L or O
     for ($try = 0; ; $try++) {
-        $code = '';
-        for ($i = 0; $i < 4; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        $code = siteCode($pdo);
         try {
             $pdo->prepare("INSERT INTO bk_rooms (code) VALUES (?)")->execute([$code]);
             break;
@@ -8365,7 +8413,7 @@ if ($method === 'POST' && $action === 'bk_join') {
     bkLimit($pdo, 'join', 60);
     $pdo->beginTransaction();
     $st = $pdo->prepare("SELECT * FROM bk_rooms WHERE code = ? FOR UPDATE");
-    $st->execute([strtoupper(preg_replace('/[^A-Za-z]/', '', (string)($b['code'] ?? '')))]);
+    $st->execute([strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')))]);
     $room = $st->fetch();
     if (!$room) { $pdo->rollBack(); http_response_code(404); echo json_encode(['error' => 'No room with that code.']); exit; }
     $n = $pdo->prepare("SELECT COUNT(*) FROM bk_players WHERE room_id = ?");

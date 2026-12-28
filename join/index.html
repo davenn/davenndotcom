@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Join a game — davenn.com</title>
+<meta name="description" content="Enter the four-digit code from a friend's game of Cribbage, Sheepshead or Buddy Brawl.">
+<meta name="theme-color" content="#0f0f0f">
+<!-- davenn.com/join?1234 lands here (Apache adds the slash). It asks api.php
+     which game owns the code (join_find) and goes on to that game's own join
+     link. With no code, or a wrong one, it asks for the code. -->
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('join_theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root, [data-theme="light"] {
+  --page: #f5f4f0; --surface: #ffffff; --surface-2: #efede7; --border: #dedbd2;
+  --text-primary: #111110; --text-secondary: #4a4944; --text-muted: #85827a;
+}
+[data-theme="dark"] {
+  --page: #0f0f0f; --surface: #1a1a19; --surface-2: #232321; --border: #2e2e2b;
+  --text-primary: #f2f1ec; --text-secondary: #b9b7ae; --text-muted: #7c7a72;
+}
+html, body { height: 100%; }
+body {
+  font-family: 'DM Mono', monospace; background: var(--page); color: var(--text-primary);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px max(20px, env(safe-area-inset-left)) 40px;
+}
+.logo { position: fixed; top: 16px; left: 20px; font-size: 15px; font-weight: 500; color: var(--text-primary); text-decoration: none; letter-spacing: -0.02em; }
+.logo span { color: var(--text-muted); }
+.card { width: min(100%, 360px); text-align: center; }
+h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -0.01em; margin-bottom: 8px; }
+.sub { font-size: 13px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 26px; }
+form { display: flex; flex-direction: column; gap: 12px; }
+input {
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 44px; letter-spacing: 0.3em; text-indent: 0.3em;
+  text-align: center; width: 100%; padding: 14px 8px; border-radius: 14px;
+  background: var(--surface); color: var(--text-primary); border: 1.5px solid var(--border); outline: none;
+}
+input:focus { border-color: var(--text-secondary); }
+input::placeholder { color: var(--border); }
+button {
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 17px; padding: 15px; border-radius: 14px; border: 0;
+  background: var(--text-primary); color: var(--page); cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+.msg { min-height: 3.2em; margin-top: 16px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.games { margin-top: 18px; font-size: 12px; color: var(--text-muted); line-height: 1.8; }
+.games a { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<a class="logo" href="/">davenn<span>dotcom</span></a>
+<main class="card">
+  <h1>Join a game</h1>
+  <p class="sub">Enter the four-digit code on the screen of whoever started it.</p>
+  <form id="f" autocomplete="off">
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="0000" aria-label="Game code" autocapitalize="characters" spellcheck="false">
+    <button id="go" type="submit">Join</button>
+  </form>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <p class="games">Codes come from <a href="/cribbage.html">Cribbage</a>, <a href="/sheepshead.html">Sheepshead</a> and <a href="/buddybrawl.html">Buddy Brawl</a>.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const clean = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+
+// The code from the address: /join?1234, or ?code=, ?join= or ?c=.
+function fromURL() {
+  const raw = decodeURIComponent(location.search.slice(1));
+  if (/^[A-Za-z0-9]{4,6}$/.test(raw)) return clean(raw);
+  const q = new URLSearchParams(location.search);
+  return clean(q.get('code') || q.get('join') || q.get('c'));
+}
+
+let busy = false;
+async function find(code) {
+  if (busy) return;
+  if (code.length < 4) { $('msg').textContent = 'A game code is four digits.'; return; }
+  busy = true; $('go').disabled = true;
+  $('msg').textContent = `Finding game ${code}…`;
+  try {
+    const r = await fetch(`/api.php?action=join_find&code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => null);
+    // Only ever on to one of the games' own join links.
+    if (r.ok && j && /^\/(cribbage|sheepshead|buddybrawl)\.html\?join=[A-Z0-9]{4,6}$/.test(j.url)) { location.replace(j.url); return; }
+    $('msg').textContent = (j && j.error) || 'The server did not answer. Try again.';
+  } catch (e) {
+    $('msg').textContent = 'Can’t reach davenn.com. Check your connection and try again.';
+  }
+  busy = false; $('go').disabled = false;
+  $('code').focus(); $('code').select();
+}
+
+$('f').addEventListener('submit', e => { e.preventDefault(); find(clean($('code').value)); });
+$('code').addEventListener('input', () => {
+  const v = $('code').value, c = clean(v);
+  if (v !== c) $('code').value = c;
+  if (/^\d{4}$/.test(c)) find(c);           // four digits: go straight on
+});
+
+const start = fromURL();
+if (start) { $('code').value = start; find(start); }
+else $('code').focus();
+</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+</body>
+</html>

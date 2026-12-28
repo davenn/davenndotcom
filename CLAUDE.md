@@ -28,6 +28,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Path | What it is |
 |---|---|
 | `index.html` | Home page — the app grid, in four categories (Games, Friends & Family, Sports, Everyday Tools) with buttons that jump to each. A new app's card goes in one of them. "Get updates" links to `notify.html` |
+| `join/index.html` | `davenn.com/join?1234`: the one join link for every game joined by code (Cribbage, Sheepshead, Buddy Brawl). Asks `join_find` which game owns the code and goes on to that game's `?join=` link. The codes are four digits, unique across the three games' tables (`siteCode()`), so a new game that others join by code must take its code from `siteCode()` and be added to `join_find` |
 | `notify.html` | The **only** update-notification signup. It is the opt-in page filed with the A2P campaign (`docs/a2p-campaign.md`), so do not add a second signup form anywhere |
 | `<app>.html` | One file per app; see the inventory below |
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |

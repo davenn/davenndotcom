@@ -26,8 +26,9 @@ that way: nothing from any existing fighting game.
 ## One page, two lives
 
 - **`buddybrawl.html?tv` is the big screen.** It runs the whole game
-  (`stepGame`, 60 fixed steps a second), opens a room and shows its code and
-  QR code. It can be cast, or just opened on a computer plugged into a TV.
+  (`stepGame`, 60 fixed steps a second), opens a room and shows its
+  four-digit code and a QR code for `davenn.com/join?CODE`, which goes on to
+  `buddybrawl.html?join=CODE`. It can be cast, or just opened on a computer plugged into a TV.
 - **`buddybrawl.html` is a phone**: fighter picker, then controller. It never sees
   the fight. It sends the controls held, a running count of presses of each
   button, the fighter and look, and the match it is ready for (`myMsg`). Counts

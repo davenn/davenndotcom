@@ -2,8 +2,8 @@
 
 The Wisconsin card game for 4, 5 or 6 phones, played to the owner's house
 rules, with play money. One person starts a game and picks how many play;
-the rest join with a five-character code or by scanning the QR code on the
-TV. When the host presses Start, bots fill whatever seats are still empty.
+the rest join with a four-digit code (at davenn.com/join, or in the app) or
+by scanning the QR code on the TV. When the host presses Start, bots fill whatever seats are still empty.
 Hands are dealt one after another until people quit or the host ends it.
 
 **Files:** [`sheepshead.html`](../../sheepshead.html) (the phone),
@@ -97,7 +97,7 @@ without waiting.
 `sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table, shaped like the phones' (square, pentagon or hexagon, blue felt, leather rail; `tableGeo`), with name tags for seats,
 the cards played in front of each player, whose turn it is, the dice, the
 result of each hand, the money, and a QR code linking to
-`sheepshead.html?join=CODE`. The QR code is drawn by an encoder in the page
+`davenn.com/join?CODE`, which goes on to `sheepshead.html?join=CODE`. The QR code is drawn by an encoder in the page
 itself (byte mode, level M, versions 1–10).
 
 **Chromecast** goes through Google's Cast SDK and a Cast app registered in

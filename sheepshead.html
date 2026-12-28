@@ -465,7 +465,7 @@ async function joinGame(code) {
   const name = myName();
   code = (code || ($('code') ? $('code').value : '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!name) { err = 'Pick a name first.'; return render(); }
-  if (code.length !== 5) { err = 'Game codes are five letters and numbers.'; return render(); }
+  if (code.length < 4) { err = 'Game codes are four digits.'; return render(); }
   try {
     const r = await call('sh_join', { code, name });
     net = { code, token: r.token }; saveNet(); err = '';
@@ -536,7 +536,7 @@ function homeHTML() {
       <button class="btn go wide" style="margin-top:12px" onclick="newGame()">Start a game</button>
     </div>
     <div class="box"><label class="f" for="code">Or join a game</label>
-      <div class="row"><input class="t code" id="code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" onkeydown="if (event.key === 'Enter') joinGame()">
+      <div class="row"><input class="t code" id="code" maxlength="5" inputmode="numeric" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" onkeydown="if (event.key === 'Enter') joinGame()">
       <button class="btn" style="flex:0 0 auto" onclick="joinGame()">Join</button></div>
     </div>
     ${rulesHTML()}`;
@@ -878,7 +878,7 @@ let toastT = null;
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 3200); }
 
 // ── Sharing and the TV ──
-const joinURL = () => `${location.origin}/sheepshead.html?join=${view.code}`;
+const joinURL = () => `${location.origin}/join?${view.code}`;   // join/index.html finds the game from its code
 const tvURL = () => `${location.origin}/sheepshead-cast.html?g=${view.code}`;
 async function shareLink() {
   const url = joinURL();

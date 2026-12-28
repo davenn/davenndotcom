@@ -155,7 +155,7 @@ body.tv { background: #120d20; cursor: none; }
     <button class="big off" id="hereBtn">No TV? Play on the phones</button>
     <button class="big off" id="stopBtn" hidden>Stop casting and start over</button>
     <form class="row" id="joinForm">
-      <input id="codeIn" maxlength="4" placeholder="Code" aria-label="The four-letter code on the TV" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <input id="codeIn" maxlength="4" inputmode="numeric" placeholder="Code" aria-label="The four-digit code on the TV" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button class="big off" type="submit">Join</button>
     </form>
     <p class="err" id="homeErr" role="status"></p>
@@ -1038,7 +1038,7 @@ function closePeer(pid) { const p = peers.get(pid); if (p) { peers.delete(pid); 
 async function openRoom() {
   for (;;) { try { net.token = ''; net = await api('bk_new', { name: 'Brawl TV', critter: 0 }); break; } catch (e) { G.err = e.message; await sleep(4000); } }
   G.err = ''; after = 0; P.forEach((p, pid) => { if (pid > 0) dropPhone(pid); });
-  const url = `${location.origin}/buddybrawl.html?join=${net.code}`;
+  const url = `${location.origin}/join?${net.code}`;   // join/index.html finds the game from its code
   $('join').innerHTML = `<div class="qr">${qrSVG(url)}</div><div>Scan to grab a controller</div><div class="code">${net.code}</div>`;
   tellCast(); beat();
 }
@@ -1094,7 +1094,7 @@ setInterval(() => { if (joined) send(); }, 16);
 // How long a press takes to reach the TV: half of there and back.
 let rtt = 0; setInterval(() => { if (joined && dc && dc.readyState === 'open') { try { dc.send(JSON.stringify({ p: performance.now() })); } catch (e) {} } else rtt = 0; }, 700);
 async function join(code) {
-  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 4) return homeErr('The code on the TV is four letters.');
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) return homeErr('The code on the TV is four digits.');
   homeErr('Joining…'); quitRoom();
   try { net.token = ''; net = await api('bk_join', { code, name: 'Buddy Brawl', critter: 0 }); } catch (e) { return homeErr(e.status === 404 ? 'No TV has that code. Check the letters.' : e.message); }
   if (!IDS.includes(me.sel)) me.sel = IDS[(net.pid + 2) % IDS.length];
@@ -1917,7 +1917,7 @@ let roomSig = '';
 function paintRoom(v, party) {
   $('modes').hidden = !v || !!v.nt; for (const b of $('modes').children) b.setAttribute('aria-pressed', String((v ? v.md : '') === b.dataset.m));
   const sig = JSON.stringify([v && v.nt, net.code, party, v && v.b, v && v.ln, v && v.q.length]); if (sig === roomSig) return; roomSig = sig;
-  $('room').hidden = !(v && v.nt); if (v && v.nt) $('room').innerHTML = net.code ? `<div class="qr">${qrSVG(`${location.origin}/buddybrawl.html?join=${net.code}`)}</div><div><strong>${net.code}</strong>Others scan this, or type the code. Stay on the same Wi-Fi. ${v.q.length} of ${PMAX} in.</div>` : '<div>Opening a room…</div>';
+  $('room').hidden = !(v && v.nt); if (v && v.nt) $('room').innerHTML = net.code ? `<div class="qr">${qrSVG(`${location.origin}/join?${net.code}`)}</div><div><strong>${net.code}</strong>Others scan this, or type the code. Stay on the same Wi-Fi. ${v.q.length} of ${PMAX} in.</div>` : '<div>Opening a room…</div>';
   $('opts').hidden = !party; if (!party) return; const most = PMAX - v.q.length;
   $('opts').innerHTML = `<div><span>Computer fighters</span><button data-b="-1" aria-label="One fewer">−</button><output>${v.b}</output><button data-b="1" aria-label="One more">+</button></div><div><span>Seconds a round</span>${LENS.map(n => `<button data-n="${n}" aria-pressed="${n === v.ln}">${n}</button>`).join('')}</div>`;
   for (const b of $('opts').querySelectorAll('button')) b.onclick = () => { ask(b.dataset.b ? 'bots ' + clamp(v.b + +b.dataset.b, 0, Math.max(0, most)) : 'len ' + b.dataset.n); buzz(10); };

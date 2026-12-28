@@ -208,9 +208,13 @@ score reaches 100 (`data-digits` on the strip), so three digits always fit.
 ## Online
 
 Two or three players, each on their own device. The Multiplayer tab opens the lobby: an optional name, **Start a game** (with a 2P / 3P switch in the footer), or a code to join. Starting
-shows the game's six-character code and a **Send the link** button (the share
+shows the game's four-digit code and a **Send the link** button (the share
 sheet where there is one, otherwise the clipboard). The link is
-`cribbage.html?join=CODE`, which opens the lobby with the code filled in.
+`davenn.com/join?CODE`, the site's [join page](../../join/index.html), which
+finds the game and goes on to `cribbage.html?join=CODE`, opening the lobby
+with the code filled in. Codes are unique across Cribbage, Sheepshead and
+Buddy Brawl (`siteCode` in api.php); games made before keep their old
+six-character codes.
 
 ### The server runs the game
 
@@ -368,10 +372,10 @@ the TV is for the whole room to see, so a hand stays on its own phone.
 - **Joining from the TV.** While an online game waits for players, the
   phone sends its code as `join` (from `onlineModel`'s `M.table.tv`), and the
   TV hides the all-nought scores and shows a QR code for
-  `cribbage.html?join=CODE` beside the code, with its own copy of
+  `davenn.com/join?CODE` beside the code, with its own copy of
   Sheepshead's QR encoder. Only the code travels: the TV builds the link from
-  its own origin and draws nothing unless the code is six letters and
-  numbers, so a message cannot put another address in the QR. Once everyone
+  its own origin and draws nothing unless the code is four to six letters
+  and numbers, so a message cannot put another address in the QR. Once everyone
   has joined the game starts and the QR gives way to the table.
 - **Google's script** (`cast_sender.js`) loads on the first tap of the
   button, so nobody who never casts talks to Google, and at page load once

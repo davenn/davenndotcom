@@ -83,13 +83,14 @@ const EXPLICIT_GROUPS = {
   sms_diag: 'Update Notifications',
   delete_subscriber: 'Update Notifications',
   resetTestPhone: 'Update Notifications',
+  join_find: 'Join Codes',
 };
 
 // Order groups appear in the output.
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker', 'Ski Patrol',
-  'Reaction Test', 'Movie List', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
+  'Reaction Test', 'Movie List', 'Join Codes', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.

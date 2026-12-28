@@ -370,7 +370,7 @@ function show(v) {
   const names = seats.map(i => String((v.names || [])[i] || `Player ${i + 1}`).slice(0, 40));
   const turn = seats.includes(v.turn) ? v.turn : -1;
   board.show(scores, turn);
-  const join = typeof v.join === 'string' && /^[A-Z0-9]{6}$/.test(v.join) ? v.join : '';
+  const join = typeof v.join === 'string' && /^[A-Z0-9]{4,6}$/.test(v.join) ? v.join : '';
   document.getElementById('app').classList.toggle('big', v.kind === 'score');
   document.getElementById('app').classList.toggle('joining', !!join);
   document.getElementById('strip').classList.toggle('three', seats.length === 3);
@@ -386,10 +386,10 @@ function show(v) {
   // An online game still waiting for players sends only its code; the link
   // is built here, so a message can never put another address in the QR.
   if (join) {
-    if (qrFor !== join) { qrFor = join; qrHTML = qrSVG(`${location.origin}/cribbage.html?join=${join}`); }
+    if (qrFor !== join) { qrFor = join; qrHTML = qrSVG(`${location.origin}/join?${join}`); }
     setHTML(mid, `<div class="join"><div class="qr">${qrHTML}</div><div class="txt">
       <span class="lbl">Join the game</span><span class="code">${join}</span>
-      <span class="hint">Scan with your phone’s camera, or open davenn.com/cribbage.html and enter the code under Multiplayer.</span></div></div>`);
+      <span class="hint">Scan with your phone’s camera, or enter the code at davenn.com/join.</span></div></div>`);
     lastPile = [];
   } else if (v.count && typeof v.count === 'object') {
     const k = v.count, cards = (Array.isArray(k.cards) ? k.cards : []).filter(isCard), items = Array.isArray(k.items) ? k.items : [];

@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">129 endpoints · 66 tables</p>
+    <p class="counts">130 endpoints · 66 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1666,6 +1666,28 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Join Codes</h2>
+        <div class="op get" id="get-join_find" data-search="join_find get join codes which game a code belongs to, for davenn.com/join: answers { app, url },">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=join_find</span>
+                <span class="op-sum">Which game a code belongs to, for davenn.com/join: answers { app, url },</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Which game a code belongs to, for davenn.com/join: answers { app, url }, the game's own join link, or 404. It says only which game, never anything in it; joining is still each game's own call, with its own cap. Capped at 60 lookups per address per hour (logged in cr_log as kind 'find'), so live codes cannot be listed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=1234</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Cribbage</h2>
         <div class="op post" id="post-cr_join" data-search="cr_join post cribbage takes the next empty seat of a game from its code, and deals the first">
             <button class="op-head" type="button" aria-expanded="false">
@@ -1705,7 +1727,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Starts an online cribbage game for two players, or three with players: 3, and takes the first seat. Answers the game's six-character code, which the player sends to their friends, and a seat token the page keeps and sends as X-CR-Token from then on. No account: losing the token means losing the seat. Capped at 20 games per address per hour.</p>
+                <p class="op-desc">Starts an online cribbage game for two players, or three with players: 3, and takes the first seat. Answers the game's four-digit code (siteCode), which the player sends to their friends, and a seat token the page keeps and sends as X-CR-Token from then on. No account: losing the token means losing the seat. Capped at 20 games per address per hour.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
@@ -1808,15 +1830,15 @@
                 <p class="op-desc">header: X-BK-Token</p>
             </div>
         </div>
-        <div class="op post" id="post-bk_new" data-search="bk_new post buddy brawl opens a room with this phone as its host (pid 0). answers the four-letter">
+        <div class="op post" id="post-bk_new" data-search="bk_new post buddy brawl opens a room with this phone as its host (pid 0). answers the four-digit">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=bk_new</span>
-                <span class="op-sum">Opens a room with this phone as its host (pid 0). Answers the four-letter</span>
+                <span class="op-sum">Opens a room with this phone as its host (pid 0). Answers the four-digit</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Opens a room with this phone as its host (pid 0). Answers the four-letter code the others type to join, and the token this phone sends as X-BK-Token from then on. Capped at 30 rooms per address per hour.</p>
+                <p class="op-desc">Opens a room with this phone as its host (pid 0). Answers the four-digit code (siteCode) the others type to join, and the token this phone sends as X-BK-Token from then on. Capped at 30 rooms per address per hour.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
@@ -1913,7 +1935,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Starts a Sheepshead game for n players (4-6) and takes the first seat, as host. Answers the game's five-character code, which others join with, and a seat token the page keeps and sends as X-SH-Token from then on. No account: losing the token means losing the seat (a bot keeps it warm, and joining again takes it back). Capped at 20 games per address per hour.</p>
+                <p class="op-desc">Starts a Sheepshead game for n players (4-6) and takes the first seat, as host. Answers the game's four-digit code (siteCode), which others join with, and a seat token the page keeps and sends as X-SH-Token from then on. No account: losing the token means losing the seat (a bot keeps it warm, and joining again takes it back). Capped at 20 games per address per hour.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>

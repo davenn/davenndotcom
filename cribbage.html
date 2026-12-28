@@ -1568,7 +1568,8 @@ function cpuModel() {
 // The server (cr_* in api.php) runs online games: it deals, checks every move
 // and only ever sends this device its own cards, so there is nothing to cheat
 // with here. This part draws what it sends and posts your moves. A game is
-// one six-character code; the seat is a token kept in localStorage, so the
+// one four-digit code (shared with the site's other games, so davenn.com/join
+// finds it); the seat is a token kept in localStorage, so the
 // game survives closing the app but not moving to another device. While it
 // is the other player's move the page polls every two seconds (slower when it
 // is yours, or when nothing has happened for a while, and not at all while
@@ -1689,7 +1690,7 @@ async function onlineStart(joinCode) {
   const name = lb.name.trim();
   try { localStorage.setItem(NAME_KEY, name); } catch {}
   const code = (joinCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (joinCode !== undefined && code.length !== 6) { oNote = 'A game code is six letters and numbers.'; return renderPlay(); }
+  if (joinCode !== undefined && code.length < 4) { oNote = 'A game code is four digits.'; return renderPlay(); }
   oBusy = true; oNote = ''; renderPlay();
   try {
     const r = await crCall(joinCode !== undefined ? 'cr_join' : 'cr_new', { name, code, players: lb.n });
@@ -1718,9 +1719,9 @@ function onlineLeave() {
 
 async function onlineShare() {
   if (!net) return;
-  const url = `${location.origin}/cribbage.html?join=${net.code}`;
+  const url = `${location.origin}/join?${net.code}`;   // join/index.html finds the game from its code
   const us = oN() === 3 ? 'us' : 'me';
-  const text = `Play cribbage with ${us}: ${url} (or enter code ${net.code} in the Cribbage app's multiplayer tab).`;
+  const text = `Play cribbage with ${us}: ${url} (or enter code ${net.code} at davenn.com/join).`;
   try {
     if (navigator.share) { await navigator.share({ title: 'Cribbage', text: `Play cribbage with ${us}. Code ${net.code}.`, url }); return; }
     await navigator.clipboard.writeText(text);
@@ -1846,7 +1847,7 @@ function onlineModel() {
     M.table = { cls: 'lobby', html: `
       <label class="lb-field"><span>Your name</span><input id="lb-name" maxlength="16" autocomplete="nickname" placeholder="Optional" value="${esc(lb.name)}" oninput="lb.name = this.value"></label>
       <div class="lb-or">or join a friend’s game</div>
-      <div class="lb-join"><input id="lb-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
+      <div class="lb-join"><input id="lb-code" maxlength="6" inputmode="numeric" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
       : lb.n === 3 ? 'Play two friends online. Start a game and send them the link, or join one with its code.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
@@ -1887,9 +1888,9 @@ function onlineModel() {
       <div class="lb-code">${esc(v.code)}</div>
       <button type="button" class="lb-btn" onclick="onlineShare()">Send the link</button>` };
     const ask = three
-      ? (missing === 2 ? 'Waiting for two friends to join. Send them the link, or have them enter this code under Multiplayer.'
-        : `${andList(joined)} ${joined.length > 1 ? 'are' : 'is'} in. Waiting for one more: send them the link, or have them enter this code under Multiplayer.`)
-      : 'Waiting for your friend to join. Send them the link, or have them enter this code under Multiplayer.';
+      ? (missing === 2 ? 'Waiting for two friends to join. Send them the link, or have them enter this code at davenn.com/join.'
+        : `${andList(joined)} ${joined.length > 1 ? 'are' : 'is'} in. Waiting for one more: send them the link, or have them enter this code at davenn.com/join.`)
+      : 'Waiting for your friend to join. Send them the link, or have them enter this code at davenn.com/join.';
     M.msg = esc(oNote) || ask + (pushOK() && !pushOn() ? ' Tap the bell to be told when it’s your turn.' : '');
     M.act = { label: 'Waiting…', enabled: false };
     M.foot = `<span class="ft-btns"><button class="btn-newgame" onclick="onlineLeave()">Cancel</button>${bellHTML()}${castBtnHTML()}${fsBtnHTML()}</span><span></span>`;
