@@ -545,6 +545,19 @@ function buildGus(p, o) {
 function figure(cv2, ch, pose, look, o, ox, oy, s, face) { const x = cv2.getContext('2d'); x.clearRect(0, 0, cv2.width, cv2.height); begin(cv2.width, cv2.height, ox, oy, s, face); if (ch === 'gus') buildGus(pose, o); else buildHuman(ch, pose, look, o); M = [s, 0, 0, s, 0, 0]; develop(x); return cv2; }
 const POSES = ch => ch === 'gus' ? DP : HP;
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// One sprite from its name (see frameOf): the picture, and where its corner is from the feet.
+// blank makes an empty picture, as a worker on an old browser may have no canvas.
+function carve(ch, look, alt, name, s, blank) {
+  const [want, kind, ns, face, chair] = name.split('|'), n = +ns, T = POSES(ch), p = (T[want] || T.idle).slice(), dog = ch === 'gus', a4 = n * Math.PI / 2; let t = 0;
+  if (kind === 'b') { p[1] += Math.sin(a4) * 0.8; if (dog) t = a4 / 0.25; else { p[9] += Math.sin(a4 + 1) * 1.3; p[11] += Math.sin(a4 + 1.6) * 1.3; } }
+  if (!dog && (kind === 'w' || kind === 'r')) { const q = n / (kind === 'w' ? 8 : 6) * Math.PI * 2, a = kind === 'r' ? 20 : 13; p[4] = Math.cos(q) * a + 1; p[5] = Math.max(0, -Math.sin(q)) * 7; p[6] = -Math.cos(q) * a - 1; p[7] = Math.max(0, Math.sin(q)) * 7; p[1] += Math.abs(Math.sin(q)) * 1.4; }
+  if (dog && kind === 'r') t = n / 6 * Math.PI * 2 / 0.55; if (kind === 'g') t = a4 / 0.7;
+  if (kind === 'd') { if (dog) t = a4 / 0.1; else { p[2] += Math.sin(a4) * 12; p[3] += Math.cos(a4) * 14; } }
+  if (kind === 's') p[12] = n * 45;
+  const big = s > 1.35, wee = s < 0.8, w = big ? 270 : wee ? 130 : 210, h = big ? 230 : wee ? 110 : 180, ox = w / 2, oy = big ? 206 : wee ? 84 : 150, ctx = { clearRect() {}, createImageData: (a, b) => im = blank(a, b), putImageData() {} }; let im = null;
+  figure({ width: w, height: h, getContext: () => ctx }, ch, p, look, { face, alt, chair: !!chair, t, prop: want }, ox, oy, s, 1); return [im || blank(1, 1), im ? box[0] - ox : 0, im ? box[1] - oy : 0];
+}
+// == The helper needs nothing below this line. ==
 
 // ════════════════════════════════════════════════════════════════════
 // The fight. Runs only on the TV, 60 fixed steps a second.
@@ -787,7 +800,7 @@ function stepGame() {
   if (G.ban && ++G.ban.t > G.ban.n) G.ban = null;
   if (G.shake > 0) G.shake *= 0.86;
   stepFx(); if (G.ph === 'select') return stepSelect(); if (G.ph[0] === 'p') return stepParty();
-  if (G.ph === 'vs') { if (G.t > 150 && (!queue.length || G.t > 450)) { queue.length = 0; startRound(); } return; }
+  if (G.ph === 'vs') { if (G.t > 150 && (!pending() || G.t > 450)) { if (!helper) queue.length = 0; startRound(); } return; }
   if (G.ph === 'mend') { if (G.t % 12 === 0) for (let i = 0; i < 3; i++) G.fx.push({ k: 'conf', x: rnd(0, W), y: 4, vx: rnd(-0.6, 0.6), vy: rnd(4, 9), a: rnd(0, 6), t: 0, n: 90 }); if (G.t > 480) return toSelect(); }
   if (G.cine) { if (++G.cine.t >= G.cine.n) G.cine = null; return G.f.forEach(ease); }
   if (G.stop > 0) { G.stop--; return; }
@@ -857,7 +870,7 @@ const far = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx,
 
 function stepParty() {
   const dt = 1 / 60, T = G.t / 60;
-  if (G.ph === 'pvs') { if (G.t > 200 && (!queue.length || G.t > 480)) { queue.length = 0; phase('pcount'); } return; }
+  if (G.ph === 'pvs') { if (G.t > 200 && (!pending() || G.t > 480)) { if (!helper) queue.length = 0; phase('pcount'); } return; }
   if (G.ph === 'pcount') { const n = 3 - Math.floor(T); if (n !== pp.last && n > 0) { pp.last = n; pev('tick', 180, 90); } if (T >= 3) { phase('pplay'); pev('go', 180, 90, 'BRAWL!'); } }
   if (G.ph === 'pplay') { if (T >= G.len) return endParty(); if ((pp.item -= dt) <= 0) { dropItem(); pp.item = rnd(2.6, 5.6); } }
   if (G.ph === 'pend' && G.t > 60 * 40) return toSelect();
@@ -996,8 +1009,10 @@ function stepSelect() {
   if (G.mode === 'party') { const q = seats(), n = q.filter(p => p.rd === G.mn).length; if (!n) { G.wait = 0; return; } G.wait++; if (n === q.length && G.wait > 20 || G.wait > 1200) startParty(); else if (G.wait % 60 === 0) pushNow(); return; }
   const [a, b] = upNext(); if (!a || a.rd !== G.mn || b && b.rd !== G.mn) { G.t = 0; return; }
   if (G.t < 20) return;
-  startMatch(a, b || { pid: 0, sel: pickOne(IDS.filter(x => x !== a.sel)), look: '' });
+  startMatch(a, b || cpuFor(a));
 }
+// Who the computer will be, settled while the other player picks, so it can load meanwhile.
+let foe = { mn: 0, sel: '' }; function cpuFor(a) { if (foe.mn !== G.mn || foe.sel === a.sel) foe = { mn: G.mn, sel: pickOne(IDS.filter(x => x !== a.sel)) }; return { pid: 0, sel: foe.sel, look: '' }; }
 // One message from a phone: controls held, a running count of presses of each
 // button, the fighter and look picked, and the match it is ready for.
 function fromPhone(p, m) {
@@ -1369,7 +1384,7 @@ function partyFrame(ch, st, fl, walk) {
 const PSET = ch => [...many('idle|b', 4), ...(ch === 'gus' ? many('run|r', 6) : many('idle|w', 8)), ch === 'gus' ? 'jab||0|bite|' : 'jab||0|mad|', ...many('dizzy|d', 4, 'hurt'), 'fall||0|hurt|', 'fall||0|ko|', ...(ch === 'gus' ? many('run|r', 6, 'bite') : [PACT[ch]])];
 function warmParty(list, st) {   // list of [fighter, look, other colours]
   const sig = 'party' + st + list.map(a => who(...a)).join(); if (sig === warmSig) return; warmSig = sig; queue.length = 0; if (SPR.size > 250) SPR.clear();
-  if (gpu) { gpu.reset(); for (let k = 8; k < 32; k++) flameAt(k); } if (st !== '') queue.push(() => partyStage(st));
+  roomy(); for (let k = 8; k < 32; k++) queue.push(() => flameAt(k)); if (st !== '') queue.push(() => partyStage(st));
   const sets = list.map(([ch, look, alt]) => PSET(ch).map(n => [ch, look, alt, n, PS])); for (let i = 0; i < 30; i++) for (const s of sets) if (s[i]) queue.push(s[i]);
   if (st === '') return; for (const k of ['x' + st, 'b', 'c', 's', 'w', 'crown']) queue.push(() => thing(k));
   const w = (...a) => queue.push(() => lettering(...a).k); for (const d of '0123456789') { w(d, 16, '#f0b53a', true); w(d, 16, '#ff4a2e', true); w(d, 8); } for (const n of '321') w(n, 56, 'gold'); for (let i = 0; i < 8; i++) w(String(i + 1), 8, PCOL[i]); for (const l of LETTERS) w(l, 8); for (let i = 0; i < 40; i++) { w(String(i), 8); w(String(i), 8, '#ffcf4a'); } for (let i = 1; i < 9; i++) w(String(i), 8, '#ffffff'); for (const c of ['1', '2', '0', '9']) w(c, 8, '#f0b53a'); w('</>', 8, '#b8ffd2');
@@ -1379,10 +1394,10 @@ const looks = {}, lookList = s => looks[s] || (looks[s] = s.split('').map(Number
 // The small sprite for a frame. Found by strings already made, as this runs 16 times a picture.
 function small(ch, look, alt, name) {
   const by = alt ? 'a' : 'b'; let t = tags.get(look); if (!t) tags.set(look, t = {}); const id = ch + by, o = t[id] || (t[id] = {}), q = o[name]; if (q && q.of === SPR.get(q.key)) return q.of;
-  const of = sprite(ch, look, alt, name, PS); o[name] = { of, key: who(ch, look, alt) + '|' + PS + '|' + name }; return of;
+  const of = ready(ch, look, alt, name, PS); if (!of) return SPR.get(keyOf(ch, look, alt, 'idle|b|0||', PS)) || null; o[name] = { of, key: who(ch, look, alt) + '|' + PS + '|' + name }; return of;
 }
 function putSmall(ch, look, alt, name, x, y, face, s = 1, turn = 0) {
-  const q = small(ch, look, alt, name), w = q.c.width, h = q.c.height; cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(x), Math.round(y)); if (turn) { cx.translate(0, -20 * s); cx.rotate(turn); cx.translate(0, 20 * s); } cx.scale((face < 0 ? -1 : 1) * s, s); cx.drawImage(q.c, q.x, q.y, w, h); cx.restore(); return -q.y * s;
+  const q = small(ch, look, alt, name); if (!q) return 40 * s; const w = q.c.width, h = q.c.height; cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(x), Math.round(y)); if (turn) { cx.translate(0, -20 * s); cx.rotate(turn); cx.translate(0, 20 * s); } cx.scale((face < 0 ? -1 : 1) * s, s); cx.drawImage(q.c, q.x, q.y, w, h); cx.restore(); return -q.y * s;
 }
 // ── What happens becomes sounds, words and bits. ──
 let ticker = '', tickAt = 0, pshake = 0;
@@ -1437,7 +1452,7 @@ function drawParty(V, mine) {
   L.sort((a, b) => a[0] - b[0]); for (const l of L) l[1]();
   G.fx.forEach(e => { if (e.k !== 'pw') return drawFx(e); const q = e.t / e.n, z = e.t < 5 ? 1.5 - e.t * 0.1 : 1; cx.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; cx.save(); cx.translate(Math.round(e.x), Math.round(e.y - (e.big ? 0 : e.t * 0.35))); cx.scale(z, z); tx(e.txt, 0, 0, e.big ? 40 : 14, e.big ? 'red' : 'gold'); cx.restore(); cx.globalAlpha = 1; });
   cx.restore(); if (V.stg === 2) rainFx();
-  V.P.forEach((p, i) => { const r = R.get(p[0]), x = 5 + i * 42 + (i > 3 ? 40 : 0); if (!r) return; bevel(x, 5, 40, 17, p[0] === mine ? '#c9b070' : '#5d6170'); rect(cx, INK, x + 2, 7, 36, 13); rect(cx, '#5a5470', x + 12, 7, 14, 13); rect(cx, colOf(p[0]), x + 2, 7, 10, 13); tx(String(p[0]), x + 7, 18, 8, '#ffffff'); const q = small(r[1], look(r), r[3], 'idle|b|0||').c, a = r[1] === 'gus' ? Math.max(0, q.width - 17) : Math.max(0, (q.width >> 1) - 7), w = Math.min(14, q.width - a), h = Math.min(13, q.height); cx.globalAlpha = p[5] === 1 ? 0.3 : 1; cx.drawImage(q, a, 0, w, h, x + 12, 7, w, h); cx.globalAlpha = 1; tx(String(p[9]), x + 32, 18, 8, p[9] === best ? '#ffcf4a' : BONE); });
+  V.P.forEach((p, i) => { const r = R.get(p[0]), x = 5 + i * 42 + (i > 3 ? 40 : 0); if (!r) return; bevel(x, 5, 40, 17, p[0] === mine ? '#c9b070' : '#5d6170'); rect(cx, INK, x + 2, 7, 36, 13); rect(cx, '#5a5470', x + 12, 7, 14, 13); rect(cx, colOf(p[0]), x + 2, 7, 10, 13); tx(String(p[0]), x + 7, 18, 8, '#ffffff'); const q = (small(r[1], look(r), r[3], 'idle|b|0||') || { c: thing('b') }).c, a = r[1] === 'gus' ? Math.max(0, q.width - 17) : Math.max(0, (q.width >> 1) - 7), w = Math.min(14, q.width - a), h = Math.min(13, q.height); cx.globalAlpha = p[5] === 1 ? 0.3 : 1; cx.drawImage(q, a, 0, w, h, x + 12, 7, w, h); cx.globalAlpha = 1; tx(String(p[9]), x + 32, 18, 8, p[9] === best ? '#ffcf4a' : BONE); });
   bevel(173, 5, 38, 24); rect(cx, '#0c0a14', 176, 8, 32, 18); const t = V.ph === 'pplay' ? V.tl : V.ph === 'pcount' ? V.ln || 0 : 0; String(Math.min(999, t)).padStart(2, '0').split('').forEach((d, i, a) => a.length > 2 ? tx(d, 182 + i * 10, 22, 8, '#f0b53a') : txt(d, 185 + i * 16, 26, 16, t < 10 ? '#ff4a2e' : '#f0b53a', 'center', true));
   if (ticker && clock - tickAt < 150 && V.ph !== 'pend') { rect(cx, 'rgba(6,3,12,0.78)', 0, 205, VW, 11); letters(ticker, VW / 2, 214); }
   if (V.ph === 'pcount') { tx(String(V.tl), VW / 2, 124, 56, 'gold'); if (mine) tx('YOU ARE NUMBER ' + mine, VW / 2, 142, 8); }
@@ -1460,11 +1475,11 @@ function drawPartySelect() {
     if (p) { putSmall(p.sel, lookOf(p.look, DEF[p.sel]), !!(q.slice(0, i).filter(o => o.sel === p.sel).length & 1), 'idle|b|' + (clock >> 4 & 3) + '||', x, y, x < VW / 2 ? 1 : -1); txt(`${i + 1} ${CH[p.sel].name.toUpperCase()}`, x, y + 14, 8, PCOL[i]); txt(rd ? 'READY' : 'CHOOSING', x, y + 24, 8, rd ? '#ffcf4a' : '#8f93a6'); } else txt(cpu ? 'CPU' : 'JOIN IN', x, y + 14, 8, cpu ? '#8f93a6' : '#5f5a70'); }
   if (G.wait > 30) txt('STARTING IN ' + Math.ceil((1200 - G.wait) / 60), VW / 2, 212, 8, '#ffcf4a'); else if (q.length) txt(`${G.len} SECONDS`, VW / 2, 212, 8, '#8f93a6'); if (G.err) txt(G.err, VW / 2, 120, 8);
 }
-function drawPartyTv() { const V = pview(); V.ln = G.len; if (!gpu) { showGpu(false); return drawParty(V, 0); } showGpu(true); cx = gpu; gpu.begin(); try { drawParty(V, 0); } finally { if (gpu) gpu.end(); cx = mainCx; } }
+function drawPartyTv() { const V = pview(); V.ln = G.len; onChip(() => drawParty(V, 0)); }
 
 // ── With no TV: the picture on each phone, from what the host's phone sends. ──
 // Drawn a moment in the past, blending the two views either side, so a late one does not show.
-let pics = [], picSid = '', picOff = null, picSeq = -1, picT = 0, picAcc = 0, picOn = false, picFor = 0;
+let hired = false, pics = [], picSid = '', picOff = null, picSeq = -1, picT = 0, picAcc = 0, picOn = false, picFor = 0;
 function clearPic() { pics = []; picSid = ''; picOff = null; picSeq = -1; ticker = ''; G.fx = []; picFor = 0; }
 const picLag = () => box0 ? 50 : mode === 'direct' ? 90 : 420;
 function onPic(v) {
@@ -1480,7 +1495,7 @@ function picAtNow(now) {
 function picFrame(now) {
   if (!joined || !last || !last.nt || last.ph === 'select') { picOn = false; if (joined && last && last.ph === 'select') clearPic(); return; }
   requestAnimationFrame(picFrame); picAcc += Math.min(100, now - picT); picT = now; while (picAcc >= STEP - 5) { picAcc -= STEP; clock++; stepFx(); } if (!pics.length) return;
-  const v = picAtNow(now), z = (last.z || []).find(z => z[0] === net.pid); v.ln = last.ln; if (v.ph === 'pvs' || picFor !== v.mn) { picFor = v.mn; warmParty(v.R.map(r => [r[1], lookList(r[2]), r[3]]), v.stg); } if (queue.length) warmStep(v.ph === 'pvs' ? 9 : 4);
+  const v = picAtNow(now), z = (last.z || []).find(z => z[0] === net.pid); v.ln = last.ln; if (v.ph === 'pvs' || picFor !== v.mn) { picFor = v.mn; warmParty(v.R.map(r => [r[1], lookList(r[2]), r[3]]), v.stg); } if (!helper && !hired) { hired = true; hire(); } if (queue.length) warmStep(v.ph === 'pvs' ? 9 : 4);
   try { cx.setTransform(1, 0, 0, 1, 0, 0); drawParty(v, z ? z[1] : 0); } catch (e) { oops(e); }
 }
 
@@ -1527,7 +1542,7 @@ function makeGpu() {
   const quad = (x, y, w, h, u, v, u1, v1, c) => { if (n + 6 > MAXV) flush(); vert(x, y, u, v, c); vert(x + w, y, u1, v, c); vert(x, y + h, u, v1, c); vert(x + w, y, u1, v, c); vert(x + w, y + h, u1, v1, c); vert(x, y + h, u, v1, c); };
   const ink = c => { const [r, g, b, a] = col(c); return pack(r, g, b, a * o.globalAlpha, o.globalCompositeOperation === 'lighter'); }, tri = (a, b, c, k) => { if (n + 3 > MAXV) flush(); const { x, y } = hold(white), u = (x + 2) / A, v = (y + 2) / A; vert(a[0], a[1], u, v, k); vert(b[0], b[1], u, v, k); vert(c[0], c[1], u, v, k); };
   const o = {
-    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, hold, reset, get late() { return late; }, get used() { return (Y + R) / A; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, hold, reset() { flush(); reset(); }, get late() { return late; }, get used() { return (Y + R) / A; },
     begin() { m = [1, 0, 0, 1, 0, 0]; st.length = 0; n = 0; o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; live = true; }, end() { flush(); live = false; },
     save() { st.push([m.slice(), o.globalAlpha, o.globalCompositeOperation]); }, restore() { const s = st.pop(); if (s) { m = s[0]; o.globalAlpha = s[1]; o.globalCompositeOperation = s[2]; } },
     translate(x, y) { m[4] += m[0] * x + m[2] * y; m[5] += m[1] * x + m[3] * y; }, scale(x, y) { m[0] *= x; m[1] *= x; m[2] *= y; m[3] *= y; }, rotate(a) { const c = Math.cos(a), s = Math.sin(a), [p, q, r, t] = m; m[0] = p * c + r * s; m[1] = q * c + t * s; m[2] = r * c - p * s; m[3] = t * c - q * s; },
@@ -1540,7 +1555,7 @@ function makeGpu() {
     fill() { const k = ink(o.fillStyle), l = path.length; if (l < 3) return; let x = 0, y = 0; for (const p of path) { x += p[0]; y += p[1]; } const c = [x / l, y / l]; for (let i = 0; i < l; i++) tri(c, path[i], path[(i + 1) % l], k); },
     stroke() { const k = ink(o.strokeStyle), r = o.lineWidth / 2; for (let i = 1; i < path.length; i++) { const [x0, y0] = path[i - 1], [x1, y1] = path[i], d = Math.hypot(x1 - x0, y1 - y0) || 1, a = (x1 - x0) / d * r, b = (y1 - y0) / d * r, e = path.length < 20 ? 0.6 : 0, P0 = [x0 - a * e - b, y0 - b * e + a], P1 = [x0 - a * e + b, y0 - b * e - a], P2 = [x1 + a * e - b, y1 + b * e + a], P3 = [x1 + a * e + b, y1 + b * e - a]; tri(P0, P1, P2, k); tri(P1, P3, P2, k); } },
   };
-  reset(); el.addEventListener('webglcontextlost', () => { gpu = null; showGpu(false); });
+  reset(); el.addEventListener('webglcontextlost', () => { gpu = null; showGpu(false); SPR.clear(); warmSig = ''; for (const f of G.f) f.lq = f.tr = null; });
   return o;
 }
 let gpu = null;
@@ -1652,7 +1667,7 @@ function lettering(s, size, c = BONE, big16) {
     const k = mk(w + pad * 2, up + pad), g2 = k.getContext('2d'); g2.font = font; g2.translate(pad, up);
     if (small) { g2.fillStyle = INK; if (!big16) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 2]]) g2.fillText(s, a, b); g2.fillStyle = c; g2.fillText(s, 0, 0); }
     else { g2.lineJoin = 'miter'; g2.miterLimit = 3; g2.transform(1, 0, -0.14, 1, 0, 0); g2.strokeStyle = INK; g2.lineWidth = Math.max(3, size * 0.2); g2.strokeText(s, 1, size * 0.05); const m = METAL[c]; if (m) { const q = g2.createLinearGradient(0, -size * 0.75, 0, 0); q.addColorStop(0, m[0]); q.addColorStop(0.45, m[1]); q.addColorStop(0.54, m[2]); q.addColorStop(1, m[3]); g2.fillStyle = q; } else g2.fillStyle = c; g2.fillText(s, 0, 0); }
-    if (TX.size > 400) TX.clear(); t = { k: freeze(k), w, pad, up }; TX.set(key, t);
+    if (TX.size > 800) TX.clear(); t = { k: freeze(k), w, pad, up }; TX.set(key, t);
   }
   return t;
 }
@@ -1680,19 +1695,30 @@ function frameOf(f) {
   return `${w}|${kind}|${n}|${face}|${w === 'sit' ? 1 : ''}`;
 }
 const who = (ch, look, alt) => ch + (ch === 'gus' ? '' : [].concat(look).join('')) + (alt ? 'a' : '');
-function sprite(ch, look, alt, name, s) {
-  const key = who(ch, look, alt) + '|' + s + '|' + name; let q = SPR.get(key); if (q) return q;
-  const [want, kind, ns, face, chair] = name.split('|'), n = +ns, T = POSES(ch), p = (T[want] || T.idle).slice(), dog = ch === 'gus', a4 = n * Math.PI / 2; let t = 0;
-  if (kind === 'b') { p[1] += Math.sin(a4) * 0.8; if (dog) t = a4 / 0.25; else { p[9] += Math.sin(a4 + 1) * 1.3; p[11] += Math.sin(a4 + 1.6) * 1.3; } }
-  if (!dog && (kind === 'w' || kind === 'r')) { const q = n / (kind === 'w' ? 8 : 6) * Math.PI * 2, a = kind === 'r' ? 20 : 13; p[4] = Math.cos(q) * a + 1; p[5] = Math.max(0, -Math.sin(q)) * 7; p[6] = -Math.cos(q) * a - 1; p[7] = Math.max(0, Math.sin(q)) * 7; p[1] += Math.abs(Math.sin(q)) * 1.4; }
-  if (dog && kind === 'r') t = n / 6 * Math.PI * 2 / 0.55; if (kind === 'g') t = a4 / 0.7;
-  if (kind === 'd') { if (dog) t = a4 / 0.1; else { p[2] += Math.sin(a4) * 12; p[3] += Math.cos(a4) * 14; } }
-  if (kind === 's') p[12] = n * 45;
-  const big = s > 1.35, wee = s < 0.8, w = big ? 270 : wee ? 130 : 210, h = big ? 230 : wee ? 110 : 180, ox = w / 2, oy = big ? 206 : wee ? 84 : 150, t0 = figure(scratch(w, h), ch, p, look, { face, alt, chair: !!chair, t, prop: want }, ox, oy, s, 1);
-  const [x0, y0, x1, y1] = box, c = mk(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1)); c.getContext('2d').drawImage(t0, -x0, -y0);
-  q = { c: freeze(c), x: x0 - ox, y: y0 - oy }; SPR.set(key, q); return q;
+const keyOf = (ch, look, alt, name, s) => who(ch, look, alt) + '|' + s + '|' + name;
+const keep = (key, [im, x, y]) => { if (gpu) { const q = { c: im, x, y }; SPR.set(key, q); return q; } const c = mk(im.width, im.height); c.getContext('2d').putImageData(im, 0, 0); const q = { c: freeze(c), x, y }; SPR.set(key, q); return q; };
+// Made here and now, if it is not made yet: this holds everything else up.
+function sprite(ch, look, alt, name, s) { const key = keyOf(ch, look, alt, name, s); return SPR.get(key) || keep(key, carve(ch, look, alt, name, s, (w, h) => new ImageData(w, h))); }
+// The helper: a worker running the first part of this script, up to the mark after
+// carve(), which makes sprites while the game, the buttons and the music carry on. It
+// rests between two, as a Chromecast has little to spare. With no worker, sprites are
+// made on the spot as before.
+let helper = null; const busy = new Map(); const pending = () => queue.length + busy.size;
+const PAGE = document.currentScript ? document.currentScript.textContent : '';
+function hire() {
+  const end = PAGE.indexOf('// == The helper needs nothing below this line. =='); if (end < 0 || !window.Worker) return;
+  const job = `
+onmessage = async e => { const [key, a] = e.data; line.push([key, a, e.data[2]]); if (line.length > 1) line.sort((p, q) => (q[2] | 0) - (p[2] | 0)); if (going) return; going = true;
+  while (line.length) { const [k, a] = line.shift(), t = performance.now(); let o = null; try { const [im, x, y] = carve(...a, (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) })); o = [im.data.buffer, im.width, im.height, x, y]; } catch (err) {} postMessage([k, o], o ? [o[0]] : []); await sleep(Math.min(20, (performance.now() - t) * 0.3)); } going = false; };
+const line = []; let going = false;`;
+  try { const w = new Worker(URL.createObjectURL(new Blob([PAGE.slice(0, end), job], { type: 'text/javascript' })));
+    w.onerror = () => { helper = null; for (const a of busy.values()) queue.unshift(a); busy.clear(); };
+    w.onmessage = e => { const [key, o] = e.data; busy.delete(key); if (!o || SPR.has(key)) return; const q = keep(key, [new ImageData(new Uint8ClampedArray(o[0]), o[1], o[2]), o[3], o[4]]); if (gpu) gpu.hold(q.c); };
+    helper = w; } catch (e) { helper = null; }
 }
-const scr = {}, scratch = (w, h) => scr[w] || (scr[w] = mk(w, h));
+function send4(a, soon) { const key = keyOf(...a); if (busy.has(key)) return; busy.set(key, a); helper.postMessage([key, a, soon]); }
+// The sprite if it is made. If not, it is asked for at once and there is none for now.
+function ready(...a) { const key = keyOf(...a), q = SPR.get(key); if (q) return q; if (!helper) return sprite(...a); send4(a, 1); return null; }
 // What a fighter may need, commonest first.
 const many = (p, n, f = '') => Array.from({ length: n }, (_, i) => `${p}|${i}|${f}|`);
 const NORMAL = ['jabW', 'jab', 'jab2', 'kickW', 'kick', 'swpW', 'swp', 'upW', 'up', 'airP', 'airK'], one = (l, f) => l.map(p => `${p}||0|${f}|`);
@@ -1706,29 +1732,41 @@ const SETS = {
 };
 let warmSig = '';
 function warm(list) {   // list of [ch, look, alt]
-  const sig = list.map(a => who(...a)).join(); if (sig === warmSig) return; warmSig = sig; queue.length = 0; if (SPR.size > 320) SPR.clear(); if (gpu) { gpu.reset(); for (let i = 0; i < 3; i++) { gpu.hold(stage(i).far); gpu.hold(stage(i).near); } for (let k = 8; k < 32; k++) { flameAt(k); } }
+  const sig = list.map(a => who(...a)).join(); if (sig === warmSig) return; warmSig = sig; queue.length = 0; if (SPR.size > 320) SPR.clear(); roomy(); const st = G.ph === 'vs' ? G.stage : (G.stage + 1) % 3;
   const sets = list.map(([ch, look, alt]) => (ch === 'gus' ? SETS.gus : SETS.human.concat(SETS[ch])).map(n => [ch, look, alt, n, SIZE]));
   for (let i = 0; i < 90; i++) for (const s of sets) if (s[i]) queue.push(s[i]);
+  queue.splice(8, 0, () => stage(st).far, () => stage(st).near); for (let k = 8; k < 32; k++) queue.push(() => flameAt(k));
 }
+// The chip's sheet is only emptied when it is filling up: filling it again takes a while.
+const roomy = () => { if (gpu && gpu.used > 0.5) gpu.reset(); };
 const BANNERS = ['ROUND 1', 'ROUND 2', 'ROUND 3', 'ROUND 4', 'ROUND 5', 'BRAWL!', 'KNOCKOUT', 'TIME UP'];
 const warmOne = e => { const q = typeof e === 'function' ? e() : sprite(...e).c; if (gpu) gpu.hold(q); };
 // The words, glows and balls a fight will want, so none is made in the middle of it.
-function warmWords(fs) {
-  const w = (...a) => queue.push(() => lettering(...a).k);
+function warmWords(fs, to = queue) {
+  const w = (...a) => to.push(() => lettering(...a).k);
   for (const d of '0123456789') { w(d, 16, '#f0b53a', true); w(d, 16, '#ff4a2e', true); }
   for (const f of fs) { const n = f.c.name.toUpperCase(); w(n, 8); w(n + ' WINS', 34, 'gold'); f.c.wins.forEach(l => w(l, 8)); w(f.c.su[0].toUpperCase(), 30, f.i ? 'ice' : 'gold'); }
   w('Nobody wins that one', 8); for (const f of fs) for (const t of [', without a scratch', ' takes the round']) w(f.c.name + t, 8);
   for (let i = 3; i < 14; i++) w(i + ' HITS', 18, 'red'); for (const t of BANNERS) w(t, 38, t === 'BRAWL!' ? 'red' : 'gold');
-  if (fs.some(f => f.ch === 'dave')) for (const s of [2, 5]) queue.push(() => woodWord(s));
+  if (fs.some(f => f.ch === 'dave')) for (const s of [2, 5]) to.push(() => woodWord(s));
   w('CPU', 8, '#8f93a6'); w('SUPER', 8, '#ffcf4a'); w('SUPER', 8, '#ff7a2e'); w('PRESS ANY BUTTON', 8, '#f0b53a'); w('slurp', 8, '#d0687a'); for (const t of ['SHRUG', 'OMMM', 'DENIED', 'TOUCHDOWN', 'HEY, BUDDY!', 'GUARD BROKEN']) w(t, 8, '#f0c45a'); for (const t of ['{ }', '</>', '404', 'git', ';']) w(t, 8, '#b8ffd2');
-  for (const c of [...Object.values(SHINE), '#ff8a2e88', '#5fb8ff99', '#ff5a7a99']) queue.push(() => disc(c)); for (const [r, c] of [[6, '#b5c832'], [9, '#4a3078'], [8, '#e6dfcd'], [7, '#e8e8ee'], [5, '#f0ebde'], [10, '#f3eee2'], [7, '#a3abbc'], [7, '#d2dc48']]) queue.push(() => ball(r, c));
+  for (const c of [...Object.values(SHINE), '#ff8a2e88', '#5fb8ff99', '#ff5a7a99']) to.push(() => disc(c)); for (const [r, c] of [[6, '#b5c832'], [9, '#4a3078'], [8, '#e6dfcd'], [7, '#e8e8ee'], [5, '#f0ebde'], [10, '#f3eee2'], [7, '#a3abbc'], [7, '#d2dc48']]) to.push(() => ball(r, c));
 }
 // A slice of that work each frame, leaving the picture time to move.
-function warmStep(ms) { const t = performance.now(); while (queue.length) { warmOne(queue.shift()); if (performance.now() - t > ms) break; } }
+// Sprites go to the helper, two at a time; words, glows and stages are made here.
+function warmStep(ms) {
+  const t = performance.now(), here = e => typeof e === 'function' || !helper || SPR.has(keyOf(...e));
+  while (queue.length) { const i = busy.size < 2 ? 0 : queue.findIndex(here); if (i < 0) break; const e = queue.splice(i, 1)[0]; if (!here(e)) { send4(e); continue; } warmOne(e); if (performance.now() - t > ms) break; }
+}
+// Backgrounds and the words every fight uses, made while the TV waits for its first phone.
+let early = null; function warmEarly() {
+  if (!early) { early = []; for (const i of [1, 2, 0]) early.push(() => stage(i).far, () => stage(i).near, () => partyStage(i)); for (let k = 8; k < 32; k++) early.push(() => flameAt(k)); warmWords([], early); early.push(vsBack); }
+  if (early.length && clock % 3 === 0) warmOne(early.shift());
+}
 const SIZE = 1.32;
 function putFighter(f, x, y, o = {}) {
   const s = o.s || SIZE, name = o.name || frameOf(f); if (s === SIZE && !SPR.has(who(f.ch, f.look, f.alt) + '|' + s + '|' + name)) { spriteMiss++; if (window.onMiss) onMiss(f.ch + ' ' + name); }
-  const q = sprite(f.ch, f.look, f.alt, name, s), w = q.c.width, h = q.c.height, px = Math.round(x + (f.jit || 0)) + (f.face < 0 ? -q.x - w : q.x), py = Math.round(y - (f.lift || 0)) + q.y;
+  const q = ready(f.ch, f.look, f.alt, name, s) || f.lq || SPR.get(keyOf(f.ch, f.look, f.alt, 'idle||0||', s)); if (!q) return; f.lq = q; const w = q.c.width, h = q.c.height, px = Math.round(x + (f.jit || 0)) + (f.face < 0 ? -q.x - w : q.x), py = Math.round(y - (f.lift || 0)) + q.y;
   const stamp = (c, a, b, d, h1 = c.height) => { if (h1 < 1) return; if (d > 0) return cx.drawImage(c, 0, 0, c.width, h1, a, b, c.width, h1); cx.save(); cx.translate(a + c.width, b); cx.scale(-1, 1); cx.drawImage(c, 0, 0, c.width, h1, 0, 0, c.width, h1); cx.restore(); };
   // Fast moves leave a trail of where the body was a moment ago.
   if (o.trail) { const t = f.tr; if (t && clock - t.t < 12 && clock >= t.t) { cx.globalAlpha = 0.3; stamp(t.c, t.x, t.y, t.d); cx.globalAlpha = 1; } if (!t || clock - t.t > 5 || clock < t.t) f.tr = { t: clock, c: q.c, x: px, y: py, d: f.face }; }
@@ -1778,7 +1816,8 @@ function drawFx(e) {
   else if (e.k === 'word') { cx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; txt(e.txt, x, y - (e.big ? 0 : e.t * 0.3), e.big ? 20 : 8, e.big ? 'gold' : '#f0c45a'); }
   cx.globalAlpha = 1;
 }
-function drawFight() { if (!gpu) { showGpu(false); return paintFight(); } showGpu(true); cx = gpu; gpu.begin(); try { paintFight(); } finally { if (gpu) gpu.end(); cx = mainCx; } }
+function onChip(paint) { if (!gpu) { showGpu(false); return paint(); } showGpu(true); cx = gpu; gpu.begin(); try { paint(); } finally { if (gpu) gpu.end(); cx = mainCx; } }
+const drawFight = () => onChip(paintFight);
 function paintFight() {
   const [a, b] = G.f; if (camAt !== clock) { const n = clamp(clock - camAt, 1, 6); camAt = clock; camX = lerp(camX, (a.x + b.x) / 2, 1 - Math.pow(0.86, n)); } camX = clamp(camX, VW / 2, W - VW / 2); cx.save();
   if (G.shake > 0.6) cx.translate(Math.round(rnd(-G.shake, G.shake) * 0.4), Math.round(rnd(-G.shake, G.shake) * 0.5));
@@ -1811,7 +1850,7 @@ function hud() {
   const on = c => clock % c < c / 2, sig = [G.ph, Math.ceil(G.timer / 60), G.f.map(f => [f.ch, Math.round(f.hp * 1.56), Math.round(f.lag * 1.56), f.hp <= 28 && on(16), Math.round(f.meter), f.meter >= 100 && (clock & 15) >> 1, f.wins, !!(P.get(f.pid) && P.get(f.pid).here)]), G.cine && G.cine.t, G.ban && [G.ban.txt, Math.min(15, G.ban.t), Math.max(0, G.ban.t - G.ban.n + 10)], G.ph === 'mend' && G.t > 120 && clock % 50 < 34, G.fx.map(e => e.cmb ? [e.txt, e.x > W / 2, Math.max(0, 12 - e.n + e.t) >> 1] : 0).filter(Boolean)].join();
   if (sig === hudSig) return; hudSig = sig; cx = hudCx; cx.clearRect(0, 0, VW, VH); try { drawHud(); } finally { cx = mainCx; }
 }
-function clearHud() { showGpu(false); if (hudSig) { hudSig = ''; hudCx.clearRect(0, 0, VW, VH); } }
+function clearHud() { if (hudSig) { hudSig = ''; hudCx.clearRect(0, 0, VW, VH); } }
 function drawHud() {
   G.f.forEach((f, i) => {
     const x0 = i ? 216 : 8, w = 160, y = 10, al = i ? 'right' : 'left', X = i ? x0 + w : x0, bar = (v, c, yy, h, q) => { const n = Math.round(q * clamp(v, 0, 100) / 100); rect(cx, c, i ? X - n - 2 : X + 2, yy, n, h); };
@@ -1829,14 +1868,15 @@ function drawHud() {
 const still = (ch, i, look, st, face) => ({ ch, i, ps: POSES(ch)[st === 'win' ? 'win' : 'idle'], want: st === 'win' ? '' : 'idle', st, face, hp: 100, look: lookOf(look, DEF[ch]) });
 const embers = () => { for (let i = 0; i < 26; i++) { const y = (i * 53 + clock * (0.4 + i % 4 * 0.2)) % 226; rect(cx, i % 3 ? '#a8380f' : '#ffb02e', Math.round((i * 89 + Math.sin(clock * 0.02 + i) * 9) % VW), Math.round(VH - y), 1 + (i % 5 === 0), 1 + (i % 5 === 0)); } };
 function drawSelect() {
-  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); txt('1 V 1', VW / 2, 58, 8, '#f0c45a'); const q = upNext(); warm(q.slice(0, 2).map(p => [p.sel, lookOf(p.look, DEF[p.sel]), false]));
+  drawStage(0, W / 2 + Math.sin(clock * 0.002) * 90, 0); cx.fillStyle = 'rgba(8,3,14,0.74)'; cx.fillRect(0, 0, VW, VH); embers(); txt('BUDDY BRAWL', VW / 2, 43, 39, 'red'); txt('1 V 1', VW / 2, 58, 8, '#f0c45a'); const q = upNext(); warm((q.length === 1 ? [q[0], cpuFor(q[0])] : q.slice(0, 2)).map(p => [p.sel, lookOf(p.look, DEF[p.sel]), false]));
   [0, 1].forEach(i => { const p = q[i], x = i ? 322 : 62, rd = p && p.rd === G.mn, c = i ? '#3aa0c0' : '#e0602a'; cx.globalCompositeOperation = 'lighter'; glow(cx, c + '55', x, 130, 74); cx.globalCompositeOperation = 'source-over'; circ(cx, INK, x, 185, 52, 9); circ(cx, shade(c, -0.55), x, 183, 48, 7); circ(cx, shade(c, -0.75), x, 183, 42, 5);
     if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184 + (rd ? 0 : clock >> 5 & 1), { name: rd ? 'win||0|win|' : 'idle||0||', s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
     else { txt('?', x, 160, 64, i ? 'ice' : 'red'); txt(i && q.length ? 'OR FIGHT CPU' : 'JOIN IN', x, 205, 8, clock % 60 < 40 ? BONE : '#8f93a6'); } });
   if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${drawn} FPS OF ${fps}, ${drawMs} MS${[...P.values()].some(p => p.relay) ? ', SLOW LINK' : ''}${longWait ? `, BUTTON GAP ${Math.round(longWait)} MS` : ''}`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
 }
+let vsPic = null; function vsBack() { if (vsPic) return vsPic; const c = mk(VW, VH), x = c.getContext('2d'); rect(x, grad(x, 0, VH, '#2c0a0c', '#7a2412', '#1a060a'), 0, 0, VW, VH); x.beginPath(); x.moveTo(218, 0); x.lineTo(VW, 0); x.lineTo(VW, VH); x.lineTo(166, VH); x.clip(); rect(x, grad(x, 0, VH, '#060c1c', '#154a66', '#050a16'), 0, 0, VW, VH); return vsPic = freeze(c); }
 function drawVs() {
-  const e = 1 - Math.pow(1 - Math.min(1, G.t / 16), 3); rect(cx, grad(cx, 0, VH, '#2c0a0c', '#7a2412', '#1a060a'), 0, 0, VW, VH); cx.save(); cx.beginPath(); cx.moveTo(218, 0); cx.lineTo(VW, 0); cx.lineTo(VW, VH); cx.lineTo(166, VH); cx.clip(); rect(cx, grad(cx, 0, VH, '#060c1c', '#154a66', '#050a16'), 0, 0, VW, VH); cx.restore(); embers();
+  const e = 1 - Math.pow(1 - Math.min(1, G.t / 16), 3); cx.drawImage(vsBack(), 0, 0); embers();
   g = cx; const jag = []; for (let i = 0; i <= 9; i++) jag.push(218 - i * 5.8 + Math.sin(i * 7 + (clock >> 2)) * 5, i * 24); for (const [w, c] of [[7, '#ffb02e55'], [3, '#ffd98a'], [1, '#fff']]) ln(w, c, ...jag);
   for (const f of G.f) { const x = lerp(f.i ? 520 : -140, f.i ? 300 : 84, e); putFighter(f, x, 200, { name: 'idle||0|mad|', s: f.ch === 'gus' ? 2.1 : 2.05 }); rect(cx, 'rgba(4,2,8,0.6)', f.i ? 196 : 0, 180, 188, 26); txt(f.c.name.toUpperCase(), x, 202, 26, f.i ? 'ice' : 'gold'); }
   if (G.t > 18) txt('VS', VW / 2, 120, 56 * (G.t < 26 ? 2 - (G.t - 18) / 8 : 1), 'red'); txt(STAGES[G.stage].name, VW / 2, 16, 8);
@@ -1846,15 +1886,15 @@ function drawVs() {
 // A picture that will not draw must not take the join code or the game with it:
 // the reason goes in the corner of the TV instead of leaving it black.
 let oopsed = ''; const oops = e => { const m = String(e && e.message || e); if (m !== oopsed) { oopsed = m; console.error(e); $('oops').textContent = 'Drawing problem: ' + m; } };
-const STEP = 1000 / 60; let lastT = 0, acc = 0, fN = 0, fT = 0, fps = 0, odd = false, half = 0, dN = 0, dT = 0, drawn = 0, drawMs = 0;
+const STEP = 1000 / 60; let lastT = 0, acc = 0, fN = 0, fT = 0, fps = 0, odd = false, half = 0, slowRun = 0, dN = 0, dT = 0, drawn = 0, drawMs = 0;
 // Too slow for 60 pictures a second? First the scanlines go (rough 1). If that is not
 // enough, an even 30 looks better than an uneven 45, so every other turn is skipped
 // (half 1). But a TV that only offers 30 turns a second must use them all, or it shows
 // 15: so never halve one of those, and stop for good (half 2) if halving did not help.
 // fps: turns the screen offers. drawn: pictures really drawn.
 function pace() {
-  if (half === 1) { if (fps < 50) half = 2; return; } if (fps >= 47) return;
-  if (!rough) { rough = 1; $('crt').hidden = true; } else if (!half && fps > 35) half = 1;
+  if (half === 1) { if (fps < 50) half = 2; return; } if (fps >= 47) { slowRun = 0; return; }
+  if (!rough) { rough = 1; $('crt').hidden = true; } else if (!half && fps > 35 && ++slowRun > 2) half = 1;   // three slow spells in a row, not one hiccup
 }
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(100, t - lastT); lastT = t; acc += dt;
@@ -1862,11 +1902,12 @@ function frame(t) {
   // by a hair, so round to the nearest step and keep what is left over close to none.
   while (acc >= STEP / 2) { acc -= STEP; stepGame(); } acc *= 0.9;
   // Sprites are made between fights; what is left is made a few at a time.
-  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs' || G.ph === 'pvs') { warmStep(10); fN = fT = dN = dT = 0; } }
+  if (G.ph === 'select' && !P.size) warmEarly();
+  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs' || G.ph === 'pvs') warmStep(helper ? 5 : 10); else if (helper) warmStep(2); fN = fT = dN = dT = 0; }
   else if (G.ph === 'fight' || G.ph === 'pplay') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); drawn = Math.round(dN * 1000 / fT); drawMs = dN ? Math.round(dT / dN) : 0; fN = fT = dN = dT = 0; pace(); } }
   $('join').hidden = G.ph !== 'select' || !net.code; broadcast(t); music();
-  if (half === 1 && (odd = !odd)) return; const d0 = performance.now(), on = !queue.length && (G.ph === 'fight' || G.ph === 'pplay');
-  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.p) { if (G.ph === 'pvs') warmParty(G.p.pl.map(f => [f.ch, f.look, f.alt]), G.stage); drawPartyTv(); } else if (G.ph === 'select') { if (G.mode === 'party') drawPartySelect(); else drawSelect(); } else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); } if (on) { dN++; dT += performance.now() - d0; }
+  if (half === 1 && (odd = !odd)) return; const d0 = performance.now(), on = !pending() && (G.ph === 'fight' || G.ph === 'pplay');
+  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.p) { if (G.ph === 'pvs') warmParty(G.p.pl.map(f => [f.ch, f.look, f.alt]), G.stage); drawPartyTv(); } else if (G.ph === 'select') { onChip(G.mode === 'party' ? drawPartySelect : drawSelect); } else if (G.ph === 'vs') onChip(drawVs); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); } if (on) { dN++; dT += performance.now() - d0; }
 }
 // Out of sight, for phones with no TV: no picture, no sound, just the game and the room.
 if (HL) {
@@ -1875,7 +1916,7 @@ if (HL) {
   let t0 = performance.now(), left = 0; openRoom(); setInterval(() => { const t = performance.now(); left += Math.min(200, t - t0); t0 = t; while (left >= STEP) { left -= STEP; queue.length = 0; stepGame(); } broadcast(t); }, 16);
 } else if (TV) {
   document.body.classList.add('tv'); $('tv').hidden = false;
-  if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; TX.clear(); hudSig = ''; }).catch(() => {});
+  if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; TX.clear(); hudSig = ''; early = null; }).catch(() => {});
   addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.rumpus) { const i = e.data.rumpus.in; if (i) { if (i.pid > 0 && P.has(i.pid)) fromPhone(P.get(i.pid), i.m); return; } audio(); tellCast(); } });
   if (parent !== window) parent.postMessage('rumpus-ready', location.origin);
   // A computer's keyboard can play too, as phone -1: arrows or WASD, then
@@ -1889,7 +1930,7 @@ if (HL) {
   addEventListener('pointerdown', () => audio());
   addEventListener('pagehide', () => { if (net.token) fetch(`${API}?action=bk_leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-BK-Token': net.token }, body: '{}' }).catch(() => {}); });
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-  gpu = makeGpu(); audio(); wake(); openRoom(); requestAnimationFrame(frame);
+  gpu = makeGpu(); hire(); audio(); wake(); openRoom(); requestAnimationFrame(frame);
 }
 
 // ════════════════════════════════════════════════════════════════════

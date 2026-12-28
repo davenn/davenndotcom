@@ -140,6 +140,13 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   picker and versus screens (`warm`), and the versus screen waits for the rest.
   `frameOf` names the frame a fighter needs. A new pose must be added to `SETS`,
   or its first use stutters (`spriteMiss` counts those).
+- **A helper makes the sprites** (`hire`), so the picker and versus screens keep moving
+  while they load. It is a Web Worker that runs this page's own script from the top
+  down to the mark after `carve()`: nothing above that mark may touch the page.
+  `warmStep` hands it two at a time, and `ready` returns nothing for a sprite that is
+  not made yet, so the last pose stays up. Without a worker they are made on the
+  spot. `warmEarly` makes backgrounds and common words before the first phone
+  joins, and `cpuFor` settles the computer's fighter early so it loads too.
 - **Fights are drawn by the graphics chip** (`makeGpu`, WebGL, canvas `gv`). It
   stands in for the few canvas calls the fight uses, so the drawing code is the
   same either way: every picture goes once onto one 2048 square sheet, and a
@@ -148,8 +155,7 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   `warmWords`, or its first use stutters (`gpu.late` counts those). Filled shapes
   must be visible whole from their middle.
 - Without a real graphics chip, or if it fails mid-fight, `gpu` is null and the
-  same code draws on the plain canvases `cv` and `hv`, as the picker and versus
-  screens always do. `?tv&2d` forces that, `?tv&gl` forces the other.
+  same code draws on the plain canvases `cv` and `hv`. `?tv&2d` forces that, `?tv&gl` forces the other.
 - Sounds and tunes are recorded once at the start (`record`) and then played;
   building them live kept a slow TV busy.
 - The clock rounds to the nearest step and lets the remainder fade, so each
@@ -159,7 +165,7 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
 - `pace` watches how many turns to draw the TV offers a second (`fps`). Under 47,
   the scanlines go (and the layered backdrop, without the graphics chip). If it is
-  still between 36 and 46, every other turn is skipped for an even picture. **A TV
+  still between 36 and 46 three times running, every other turn is skipped for an even picture. **A TV
   that only offers 30 must use them all**: skipping there once meant 15 pictures a
   second while the screen said 29. The game speed does not change. The TV's
   picker corner and the phone's (`#stat`) show pictures drawn (`drawn`), turns
