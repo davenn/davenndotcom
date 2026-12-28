@@ -3020,7 +3020,7 @@ if ($method === 'POST' && $action === 'bg_pump_ingest') {
         http_response_code(400); echo json_encode(['error' => 'Body must be JSON with a records array.']); exit;
     }
 
-    $kinds    = ['bolus', 'carbs', 'basal', 'temp_basal', 'suspend', 'event', 'alarm', 'mode', 'delivery'];
+    $kinds    = ['bolus', 'carbs', 'basal', 'temp_basal', 'suspend', 'event', 'alarm', 'mode', 'delivery', 'day_basal', 'day_bolus'];
     $redrawn  = ['mode', 'delivery'];
     $utc      = function ($v) { $t = is_string($v) ? strtotime($v) : false; return $t === false ? null : gmdate('Y-m-d H:i:s', $t); };
     $num      = function ($v) { return is_numeric($v) ? (float)$v : null; };
@@ -3118,7 +3118,9 @@ function bgPumpDetail(string $raw): array {
 // and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals.
 // Up to 90 days. raw is left out; it exists to re-derive rows, not to display.
 // last_synced_at says how fresh the pump data is: Glooko itself trails the pump
-// by up to about an hour.
+// by up to about an hour. day_basal and day_bolus are Glooko's own totals for a
+// calendar day, stored at its local midnight; basal includes what an Omnipod 5
+// gives automatically, and today's figures are still growing.
 // With detail=1, each bolus also carries the numbers and flags Glooko sent with
 // it, under Glooko's own names (what the bolus calculator saw and suggested).
 // Text is left out, and so is anything that identifies a device or account.

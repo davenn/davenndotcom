@@ -65,6 +65,7 @@
             --warn:       #fab219;
             --crit:       #d03b3b;
             --dose:       #3a82dc;
+            --basal:      #b794f0;
             --font-ui:    system-ui, -apple-system, 'Segoe UI', sans-serif;
             --font-mono:  'DM Mono', ui-monospace, monospace;
             --nav-h:      52px;
@@ -271,20 +272,8 @@
             border-color: var(--text-muted);
             background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px);
         }
+        .dose-sw.basal { background: var(--basal); border-color: var(--basal); }
         .dose-sw.meal { background: var(--dose); }
-
-        /* ── INSULIN HABITS ── */
-        .habit + .habit { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
-        .habit-h { font-size: 15px; font-weight: 700; line-height: 1.4; }
-        .habit-p { font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin-top: 4px; }
-        .habit-rows { display: grid; gap: 7px; margin: 11px 0 0; }
-        .habit-row { display: grid; grid-template-columns: 112px 1fr 76px; align-items: center; gap: 10px; font-size: 12px; }
-        .habit-row > :first-child { color: var(--text-secondary); }
-        .habit-track { position: relative; height: 12px; border-radius: 3px; background: var(--surface-2); }
-        .habit-fill { height: 100%; border-radius: 3px; background: var(--dose); }
-        .habit-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-primary); }
-        .habit-v { text-align: right; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
-        .habit-foot { font-size: 12px; color: var(--text-muted); line-height: 1.55; margin-top: 16px; }
 
         /* ── COLLAPSIBLE PANELS ── */
         button.card-title {
@@ -350,6 +339,10 @@
         .day-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
         .day-bar { display: flex; gap: 2px; height: 16px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
         .day-avg { font-family: var(--font-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+        .day-dose { grid-column: 2; display: flex; gap: 2px; height: 9px; margin-top: -5px; }
+        .day-dose > div { border-radius: 2px; min-width: 2px; }
+        #days-dose { margin-top: 16px; }
+        .day-units { font-family: var(--font-mono); font-size: 10px; text-align: right; color: var(--text-muted); margin-top: -5px; }
         .day-partial { opacity: 0.55; }
 
         /* ── STATES ── */
@@ -479,15 +472,6 @@
         </div>
     </section>
 
-    <!-- Patterns over 90 days, from readings and pump records together -->
-    <section class="card hidden" id="habits-card">
-        <button class="card-title" type="button" data-panel="habits" aria-expanded="true">
-            <span>Insulin habits</span>
-            <span class="ct-right"><span>90 days</span><span class="card-caret">▾</span></span>
-        </button>
-        <div class="card-body" id="habits"></div>
-    </section>
-
     <!-- Notes in the selected window -->
     <section class="card hidden" id="events-card">
         <button class="card-title" type="button" data-panel="events" aria-expanded="true">
@@ -503,6 +487,7 @@
     <section class="card hidden" id="days-card">
         <div class="card-title"><span>Last 14 days</span><span id="days-note"></span></div>
         <div class="days" id="days"></div>
+        <div class="dose-sum hidden" id="days-dose"></div>
     </section>
 
     <!-- Reports: fuller write-ups for clinic visits, as snapshot pages on this site -->
@@ -580,7 +565,7 @@
      'hero-status-text','hero-age','filter-row','curve-card','chart-holder','tip','ranges','tir-card','tir-bar',
      'tir-key','tir-window','stats','days-card','days','days-note','reports-card','loading','refresh',
      'stale-banner','stale-text','theme-toggle','toggle-icon','hero-run',
-     'events-card','events-list','events-count','btn-cast','cast-tip','dose-sum','dose-key','key-pending','bolus-card','bolus-window','habits-card','habits',
+     'events-card','events-list','events-count','btn-cast','cast-tip','dose-sum','dose-key','key-pending','bolus-card','bolus-window','days-dose',
      'add-note','sheet-back','sheet-title','sheet-when','chips','sheet-note',
      'sheet-msg','sheet-save','sheet-cancel','sheet-delete'].forEach(function (id) { el[id] = document.getElementById(id); });
 
@@ -1072,7 +1057,7 @@
                   ', <b>' + fmtNum(carbs, 0) + ' g</b> carbs entered.<br>'
                 : 'No boluses in this window.<br>') +
             iobLine(doses) +
-            '<span class="dose-key">Automatic insulin not included. ' +
+            '<span class="dose-key">Boluses only, without automatic insulin. ' +
             (pumpThrough ? 'Pump data runs to ' + fmtWhen(pumpThrough, null) + '; anything after that is not in yet.'
                          : 'No pump data has arrived for this window yet.') +
             (pumpSynced ? ' Last checked ' + hhmm(new Date(pumpSynced)) + '.' : '') + '</span>';
@@ -1088,190 +1073,26 @@
                ' u</b>. Not a current value.<br>';
     }
 
-    /* ────────────────────────── insulin habits ──────────────────────── */
+    /* ──────────────────────── daily insulin totals ──────────────────── */
 
-    // Ninety days is a heavy read, and these patterns move slowly, so it is
-    // fetched once and again only on a page left open for hours. Optional like
-    // the bolus panel: a failure leaves the card hidden.
-    var habitsAt = 0;
-    function loadHabits() {
-        if (Date.now() - habitsAt < 6 * 3600000) return;
-        habitsAt = Date.now();
-        Promise.all([api('bg_export', { days: 90 }), api('bg_pump', { hours: 2160, detail: 1 })]).then(function (res) {
-            renderHabits(res[0].readings || [], res[1].records || []);
-        }).catch(function () { habitsAt = Date.now() - 5.5 * 3600000; });
-    }
-
-    var DAY_PARTS = ['Morning 5–10', 'Midday 10–14', 'Afternoon 14–17', 'Evening 17–21', 'Night 21–5'];
-    function dayPart(t) {
-        var h = new Date(t).getHours();
-        return h >= 5 && h < 10 ? 0 : h >= 10 && h < 14 ? 1 : h >= 14 && h < 17 ? 2 : h >= 17 && h < 21 ? 3 : 4;
-    }
-
-    // raw is [unix seconds, mg/dL], oldest first. Pure apart from the clock's
-    // time zone, and returns null for any part without enough data to say.
-    function habitStats(raw, records) {
-        var MIN = 60000, HOUR = 60 * MIN;
-        var g = raw.map(function (r) { return [r[0] * 1000, r[1]]; });
-        // The reading nearest a time, if there is one within 8 minutes.
-        function near(t) {
-            var lo = 0, hi = g.length;
-            while (lo < hi) { var m = (lo + hi) >> 1; if (g[m][0] < t) lo = m + 1; else hi = m; }
-            var a = g[lo - 1], b = g[lo];
-            var c = !a ? b : !b ? a : (t - a[0] <= b[0] - t ? a : b);
-            return c && Math.abs(c[0] - t) <= 8 * MIN ? c[1] : null;
-        }
-        function parts() { return DAY_PARTS.map(function (n) { return { name: n, n: 0, hit: 0 }; }); }
-        function done(list, min) {
-            var n = 0, hit = 0;
-            list.forEach(function (p) { n += p.n; hit += p.hit; });
-            return n >= min ? { n: n, hit: hit, parts: list } : null;
-        }
-        var meals = records.filter(function (r) { return (r.kind === 'bolus' || r.kind === 'carbs') && r.carbs > 0; })
-                           .map(function (r) { return { t: new Date(r.start_at).getTime(), bolus: r.kind === 'bolus' }; });
-        var out = { timing: null, rises: null, pods: null, noGlucose: null, calc: null };
-        if (!g.length || !meals.length) return out;
-
-        // Late: up 20 or more over the 20 minutes before the bolus.
-        var timing = parts();
-        meals.forEach(function (m) {
-            if (!m.bolus) return;
-            var now = near(m.t), before = near(m.t - 20 * MIN);
-            if (now === null || before === null) return;
-            var p = timing[dayPart(m.t)];
-            p.n++;
-            if (now - before >= 20) p.hit++;
-        });
-        out.timing = done(timing, 20);
-
-        // A rise: up 60 or more in an hour, ending over HIGH, counted once per 3
-        // hours. Only between the first and last pump record, since outside that
-        // a missing carb entry just means the pump had not uploaded.
-        var rises = parts(), last = 0;
-        var from = meals[0].t + 2 * HOUR, to = Math.max.apply(null, records.map(function (r) { return new Date(r.start_at).getTime(); }));
-        g.forEach(function (r) {
-            if (r[0] < from || r[0] > to || r[0] - last < 3 * HOUR || r[1] <= HIGH) return;
-            var before = near(r[0] - HOUR);
-            if (before === null || r[1] - before < 60) return;
-            last = r[0];
-            var p = rises[dayPart(r[0])];
-            p.n++;
-            if (!meals.some(function (m) { return m.t >= r[0] - 2 * HOUR && m.t <= r[0]; })) p.hit++;
-        });
-        out.rises = done(rises, 20);
-
-        // What the bolus calculator was given and what it suggested.
-        var dosed = records.filter(function (r) { return r.kind === 'bolus' && r.detail && num(r.detail.totalInsulinRecommendation) !== null; });
-        if (dosed.length >= 20) {
-            // No glucose entered means the suggestion covered carbs only.
-            var blind = parts();
-            var calc = [['As suggested', 0, 0], ['Took more', 0, 0], ['Took less', 0, 0]]
-                .map(function (c) { return { name: c[0], n: 0, seen: 0, low: 0 }; });
-            dosed.forEach(function (r) {
-                var t = new Date(r.start_at).getTime(), d = r.detail;
-                if (r.carbs > 0) {
-                    var p = blind[dayPart(t)];
-                    p.n++;
-                    if (num(d.bloodGlucoseInput) === null) p.hit++;
-                }
-                var diff = (num(d.insulinProgrammed) === null ? r.units : d.insulinProgrammed) - d.totalInsulinRecommendation;
-                var c = calc[Math.abs(diff) <= 0.05 ? 0 : diff > 0 ? 1 : 2];
-                c.n++;
-                // A low in the next 4 hours, counted only when most of them were seen.
-                var after = 0, low = false, lo = 0, hi = g.length;
-                while (lo < hi) { var m = (lo + hi) >> 1; if (g[m][0] < t) lo = m + 1; else hi = m; }
-                for (; lo < g.length && g[lo][0] <= t + 4 * HOUR; lo++) { after++; if (g[lo][1] < LOW) low = true; }
-                if (after >= 38) { c.seen++; if (low) c.low++; }
+    // Glooko's own totals per calendar day, for the day strip. They move slowly,
+    // so they are fetched every half hour rather than with each refresh, and a
+    // failure only means the strip shows glucose alone.
+    var totals = {};          // 'YYYY-MM-DD' -> { basal, bolus }
+    var totalsAt = 0, lastDaily = null;
+    function loadTotals() {
+        if (Date.now() - totalsAt < 30 * 60000) return;
+        totalsAt = Date.now();
+        api('bg_pump', { hours: 24 * 16 }).then(function (res) {
+            var byDay = {};
+            (res.records || []).forEach(function (r) {
+                if (r.kind !== 'day_basal' && r.kind !== 'day_bolus') return;
+                var d = byDay[r.label] = byDay[r.label] || { basal: null, bolus: null };
+                d[r.kind === 'day_basal' ? 'basal' : 'bolus'] = r.units;
             });
-            out.noGlucose = done(blind, 20);
-            out.calc = { n: dosed.length, groups: calc };
-        }
-
-        // Pod age, each reading set against the average for its own hour of day,
-        // because pods are not changed at random times.
-        var pods = records.filter(function (r) { return r.label === 'prime_cannula'; })
-                          .map(function (r) { return new Date(r.start_at).getTime(); }).sort(function (a, b) { return a - b; });
-        if (pods.length >= 10) {
-            var byHour = [], i;
-            for (i = 0; i < 24; i++) byHour.push([0, 0]);
-            g.forEach(function (r) { var h = byHour[new Date(r[0]).getHours()]; h[0] += r[1]; h[1]++; });
-            var ages = [['First 2 hours', 2], ['Rest of day 1', 24], ['Day 2', 48], ['Day 3', 72], ['After 72 hours', 82]]
-                .map(function (a) { return { name: a[0], end: a[1], n: 0, sum: 0, usual: 0 }; });
-            var k = 0;
-            g.forEach(function (r) {
-                while (k + 1 < pods.length && pods[k + 1] <= r[0]) k++;
-                var age = (r[0] - pods[k]) / HOUR;
-                if (age < 0) return;
-                var a = ages.find(function (x) { return age < x.end; });
-                if (!a) return;
-                var h = byHour[new Date(r[0]).getHours()];
-                a.n++; a.sum += r[1]; a.usual += h[0] / h[1];
-            });
-            out.pods = { count: pods.length, ages: ages.filter(function (a) { return a.n >= 100; }).map(function (a) {
-                return { name: a.name, mean: Math.round(a.sum / a.n), usual: Math.round(a.usual / a.n) };
-            }) };
-        }
-        return out;
-    }
-
-    function renderHabits(raw, records) {
-        var s = habitStats(raw, records), html = [];
-        function row(name, width, value, mark) {
-            return '<div class="habit-row"><span>' + name + '</span><span class="habit-track"><span class="habit-fill" style="display:block;width:' +
-                   Math.max(0, Math.min(100, width)).toFixed(1) + '%"></span>' +
-                   (mark === undefined ? '' : '<span class="habit-mark" style="left:' + mark.toFixed(1) + '%"></span>') +
-                   '</span><span class="habit-v">' + value + '</span></div>';
-        }
-        function block(head, text, rows) {
-            html.push('<div class="habit"><div class="habit-h">' + head + '</div><div class="habit-p">' + text +
-                      '</div><div class="habit-rows">' + rows.join('') + '</div></div>');
-        }
-        function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
-
-        if (s.timing) {
-            block(pct(s.timing.hit, s.timing.n) + '% of meal boluses came after glucose was already climbing',
-                  'Up 20 or more in the 20 minutes before the bolus. ' + s.timing.hit + ' of ' + s.timing.n + '.',
-                  s.timing.parts.filter(function (p) { return p.n; }).map(function (p) {
-                      return row(p.name, pct(p.hit, p.n), pct(p.hit, p.n) + '% of ' + p.n);
-                  }));
-        }
-        if (s.rises) {
-            block(s.rises.hit + ' of ' + s.rises.n + ' fast rises had no carbs entered',
-                  'Up 60 or more in an hour to over ' + HIGH + ', with no carbs entered in the 2 hours before. ' +
-                  'Some are rebounds from lows, or carbs entered late.',
-                  s.rises.parts.filter(function (p) { return p.n; }).map(function (p) {
-                      return row(p.name, pct(p.hit, p.n), p.hit + ' of ' + p.n);
-                  }));
-        }
-        if (s.noGlucose) {
-            block(pct(s.noGlucose.hit, s.noGlucose.n) + '% of meal boluses had no glucose entered',
-                  'The calculator then covers the carbs only, even if he is already high. ' + s.noGlucose.hit + ' of ' + s.noGlucose.n + '.',
-                  s.noGlucose.parts.filter(function (p) { return p.n; }).map(function (p) {
-                      return row(p.name, pct(p.hit, p.n), pct(p.hit, p.n) + '% of ' + p.n);
-                  }));
-        }
-        if (s.calc) {
-            block('Took the suggested dose ' + pct(s.calc.groups[0].n, s.calc.n) + '% of the time',
-                  'More than suggested ' + s.calc.groups[1].n + ' times, less ' + s.calc.groups[2].n +
-                  '. Bars show how often a low under ' + LOW + ' followed within 4 hours.',
-                  s.calc.groups.filter(function (c) { return c.seen >= 10; }).map(function (c) {
-                      return row(c.name, pct(c.low, c.seen), pct(c.low, c.seen) + '% of ' + c.seen);
-                  }));
-        }
-        if (s.pods && s.pods.ages.length) {
-            // Bars run from 100 so differences are visible; the numbers are exact.
-            var scale = function (v) { return ((v - 100) / 150) * 100; };
-            block('Average glucose by pod age',
-                  'Across ' + s.pods.count + ' pods. The line marks his usual average at those times of day. ' +
-                  'Glucose can already be rising before a pod change, so the pod may not be the cause.',
-                  s.pods.ages.map(function (a) {
-                      return row(a.name, scale(a.mean), a.mean + ' vs ' + a.usual, Math.max(0, Math.min(99, scale(a.usual))));
-                  }));
-        }
-        if (!html.length) { show(el['habits-card'], false); return; }
-        el['habits'].innerHTML = html.join('') +
-            '<div class="habit-foot">Patterns to talk over with his care team, not a reason to change doses.</div>';
-        show(el['habits-card'], true);
+            totals = byDay;
+            if (lastDaily) renderDays(lastDaily);
+        }).catch(function () { totalsAt = Date.now() - 25 * 60000; });
     }
 
     /* ─────────────────────────── time in range ──────────────────────── */
@@ -1320,7 +1141,33 @@
 
     function renderDays(payload) {
         var daily = (payload && payload.daily) || [];
+        lastDaily = payload;
         if (!daily.length) { show(el['days-card'], false); return; }
+
+        // Insulin bars share one scale, so a longer bar is a bigger day.
+        var now = new Date();
+        var today = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+        var most = 0, full = 0, basal = 0, bolus = 0;
+        function dose(day) { var t = totals[day]; return t && t.basal !== null && t.bolus !== null ? t : null; }
+        daily.forEach(function (d) {
+            var t = dose(d.day);
+            if (!t) return;
+            most = Math.max(most, t.basal + t.bolus);
+            if (d.day < today) { full++; basal += t.basal; bolus += t.bolus; }
+        });
+
+        function doseRow(day) {
+            var t = dose(day);
+            if (!t || !most) return '';
+            var bar = function (u, color) {
+                return u > 0 ? '<div style="width:' + (u / most * 100).toFixed(1) + '%;background:' + color + '"></div>' : '';
+            };
+            // Today's total is still growing, and says so.
+            return '<span class="day-dose" title="' + fmtNum(t.basal, 1) + ' basal + ' +
+                   fmtNum(t.bolus, 1) + ' bolus' + (day >= today ? ' so far' : '') + '">' +
+                   bar(t.basal, 'var(--basal)') + bar(t.bolus, 'var(--dose)') + '</span>' +
+                   '<span class="day-units">' + Math.round(t.basal + t.bolus) + 'u' + (day >= today ? '…' : '') + '</span>';
+        }
 
         var partial = false;
         el['days'].innerHTML = daily.slice().reverse().map(function (d) {
@@ -1340,10 +1187,18 @@
                        seg(inr, 'var(--good)') +
                        seg(d.high_count, 'var(--warn)') +
                    '</span>' +
-                   '<span class="day-avg">' + d.avg_mgdl + '</span></div>';
+                   '<span class="day-avg">' + d.avg_mgdl + '</span>' + doseRow(d.day) + '</div>';
         }).join('');
 
         el['days-note'].textContent = partial ? 'faded = partial day' : '';
+        show(el['days-dose'], most > 0);
+        if (most) {
+            el['days-dose'].innerHTML =
+                '<span class="dose-key"><span class="dose-sw basal"></span>Basal, with automatic insulin &nbsp; ' +
+                '<span class="dose-sw meal"></span>Bolus</span>' +
+                (full ? '<br>Average <b>' + Math.round((basal + bolus) / full) + ' units a day</b>: ' + Math.round(basal / full) +
+                        ' basal (' + Math.round(basal / (basal + bolus) * 100) + '%), ' + Math.round(bolus / full) + ' bolus.' : '');
+        }
         show(el['days-card'], true);
     }
 
@@ -1581,7 +1436,7 @@
             show(el['reports-card'], true);
             setupCast();
             drawCurve();
-            loadHabits();
+            loadTotals();
         }).catch(function (err) {
             if (err.code === 401) {
                 try { localStorage.removeItem('bg_token'); } catch (e) {}
@@ -1601,7 +1456,7 @@
         if (on) closeSheet();
         show(el['gate'], on);
         show(el['loading'], !on && !history.length);
-        [ 'hero', 'filter-row', 'curve-card', 'bolus-card', 'tir-card', 'habits-card', 'events-card', 'days-card', 'reports-card' ].forEach(function (k) { if (on) show(el[k], false); });
+        [ 'hero', 'filter-row', 'curve-card', 'bolus-card', 'tir-card', 'events-card', 'days-card', 'reports-card' ].forEach(function (k) { if (on) show(el[k], false); });
         if (on && note) el['gate-input'].placeholder = note;
     }
 
@@ -1721,7 +1576,7 @@
         head.closest('.card').classList.toggle('collapsed', !open);
         head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-    ['tir', 'events', 'bolus', 'habits'].forEach(function (name) {
+    ['tir', 'events', 'bolus'].forEach(function (name) {
         var open = true;
         try { open = localStorage.getItem('bg_panel_' + name) !== 'closed'; } catch (e) {}
         applyPanel(name, open);

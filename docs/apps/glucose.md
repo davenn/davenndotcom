@@ -123,16 +123,11 @@ stretch is hatched when the pump data does not reach it yet, so a late upload
 is not mistaken for no insulin. The Boluses
 panel below holds the window's totals and the last insulin-on-board figure.
 `bg_pump` is optional to the page, so a failure there hides only
-the bars and the panel. Insulin the Omnipod 5 delivers automatically is not included: the
-feeds read so far give its timing but not its amount.
-
-**Insulin habits** is a panel of 90-day patterns worked out in the browser from
-`bg_export` and `bg_pump`, once per page load: meal boluses given after glucose
-was already climbing, fast rises with no carbs entered, meal boluses with no
-glucose entered, doses that differed from the calculator's, and average glucose by
-pod age against the usual for the same hours. Pod age needs that comparison
-because pods are changed at particular times, and often when glucose is already
-rising. The definitions are in the comments in `habitStats()`.
+the bars and the panel. Insulin the Omnipod 5 delivers
+automatically is not in the bolus totals. Glooko states it only as an amount per
+calendar day (`day_basal`, beside `day_bolus`), so it is shown
+in Last 14 days, as a basal and bolus bar under each day's glucose. The average
+there counts finished days only.
 
 Glooko sends insulin on board with every bolus (`detail=1` on `bg_pump`): the
 pump's own figure, before counting that bolus. The app shows it per bolus,

@@ -882,7 +882,7 @@
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Insulin pump records overlapping a window, oldest first: boluses with insulin and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals. Up to 90 days. raw is left out; it exists to re-derive rows, not to display. last_synced_at says how fresh the pump data is: Glooko itself trails the pump by up to about an hour. With detail=1, each bolus also carries the numbers and flags Glooko sent with it, under Glooko's own names (what the bolus calculator saw and suggested). Text is left out, and so is anything that identifies a device or account.</p>
+                <p class="op-desc">Insulin pump records overlapping a window, oldest first: boluses with insulin and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals. Up to 90 days. raw is left out; it exists to re-derive rows, not to display. last_synced_at says how fresh the pump data is: Glooko itself trails the pump by up to about an hour. day_basal and day_bolus are Glooko's own totals for a calendar day, stored at its local midnight; basal includes what an Omnipod 5 gives automatically, and today's figures are still growing. With detail=1, each bolus also carries the numbers and flags Glooko sent with it, under Glooko's own names (what the bolus calculator saw and suggested). Text is left out, and so is anything that identifies a device or account.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">Glucose read token — <code class="inline">X-BG-Token</code> or <code class="inline">?token=</code></p>
                 <h4>Takes</h4>
