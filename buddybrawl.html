@@ -63,8 +63,8 @@ h1, .disp { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; lett
 .err { min-height: 20px; text-align: center; font-size: 14px; line-height: 1.4; }
 
 /* Fighter select */
-.fighters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.fc { border: 3px solid var(--border); border-radius: 4px; background: var(--surface); padding: 4px 2px 8px; display: grid; justify-items: center; font-family: 'Russo One', Impact, sans-serif; font-size: 16px; }
+.fighters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fc { border: 3px solid var(--border); border-radius: 4px; background: var(--surface); padding: 4px 2px 8px; display: grid; justify-items: center; font-family: 'Russo One', Impact, sans-serif; font-size: 13px; }
 .fc canvas { width: 100%; height: auto; pointer-events: none; }
 .fc[aria-pressed="true"] { border-color: var(--go); background: var(--go); color: var(--ink); }
 .moves { background: var(--surface); border-radius: 4px; padding: 12px 14px; font-size: 13px; line-height: 1.45; display: grid; gap: 7px; }
@@ -146,7 +146,7 @@ body.tv { background: #120d20; cursor: none; }
   <div class="wrap">
     <div class="top"><a href="/index.html">← davenn.com</a><button id="theme">Light / dark</button></div>
     <h1>Buddy Brawl</h1>
-    <canvas id="cast4" width="430" height="130" role="img" aria-label="The nine fighters: Gus, Mandi, Davenn, Cory, Cali, Levi, Sarah, Austin and Reed"></canvas>
+    <canvas id="cast4" width="430" height="130" role="img" aria-label="The ten fighters: Gus, Mandi, Davenn, Cory, Cali, Levi, Sarah, Austin, Reed and Dave"></canvas>
     <div class="modes" role="group" aria-label="Which game">
       <button class="mode" data-m="duel"><b>1v1</b><span>Two fight. Winner stays on.</span></button>
       <button class="mode" data-m="party"><b>Party Brawl</b><span>Everyone at once, up to eight.</span></button>
@@ -219,46 +219,49 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // speed, dmg (dealt), take (damage taken), w and h (body), ch (height
 // crouched), reach (extra, for Gus, who is long and easy to hit). Tuned by
 // playing the computer against itself until nobody won much over half.
-const IDS = ['gus', 'mandi', 'davenn', 'cory', 'cali', 'levi', 'sarah', 'austin', 'reed'];
+const IDS = ['gus', 'mandi', 'davenn', 'cory', 'cali', 'levi', 'sarah', 'austin', 'reed', 'dave'];
 const CH = {
   gus: { name: 'Gus', reach: 10, speed: 2.7, dmg: 1.01, take: 0.98, w: 42, h: 42, ch: 30, col: '#d8433b',
     sp: [['Fetch', 'a bouncing tennis ball'], ['Zoomies', 'runs straight through you'], ['Dig', 'tunnels, then pops up underneath']], su: ['Bath Day', 'shakes dry all over everybody'],
     wins: ['Who is a good boy? Gus is.', 'Gus would like a treat now.', 'That was for the vacuum.'] },
-  mandi: { name: 'Mandi', speed: 2.4, dmg: 1, take: 1, w: 28, h: 78, ch: 54, col: '#e4567f',
-    sp: [['Flip-Flop', 'flies out and comes back'], ['Cartwheel', 'sails over anything thrown'], ['Nope', 'a big shove that returns fire']], su: ['The Look', 'nobody survives The Look'],
-    wins: ['Mandi said what Mandi said.', 'Mandi picks the movie tonight.', 'The dishes are yours.'] },
+  mandi: { name: 'Mandi', speed: 2.4, dmg: 1.07, take: 0.93, w: 28, h: 78, ch: 54, col: '#e4567f',
+    sp: [['Windmill Pitch', 'a softball, and it is not soft'], ['Warrior Three', 'glides in, perfectly balanced'], ['Net Block', 'swats them, and sends things back']], su: ['Inner Peace', 'a calm moment, then The Look'],
+    wins: ['Mandi said what Mandi said.', 'Mandi picks the movie tonight.', 'Namaste. The dishes are yours.'] },
   davenn: { name: 'Davenn', speed: 2.3, dmg: 0.98, take: 1, w: 28, h: 80, ch: 55, col: '#2f9e8f',
     sp: [['Push to Prod', 'throws a fast bit of code'], ['Long Run', 'a flat-out sprint'], ['Tape Measure', 'a very long ankle trip']], su: ['Deploy', 'a delivery, from above'],
     wins: ['Works on my machine.', 'Davenn is putting this on the website.', 'Zero bugs. Zero mercy.'] },
-  cory: { name: 'Cory', speed: 2.0, dmg: 1.17, take: 0.88, w: 32, h: 80, ch: 56, col: '#e08a24',
+  cory: { name: 'Cory', speed: 2.0, dmg: 1.19, take: 0.86, w: 32, h: 80, ch: 56, col: '#e08a24',
     sp: [['Gutter Ball', 'a bowling ball at your shins'], ['Door Buster', 'shrugs off a hit on the way in'], ['Belly Flop', 'leaps, then lands on you']], su: ['Recliner', 'takes a seat. At speed.'],
     wins: ['Cory gets the good chair.', 'Cory is raiding the fridge.', 'Cory had dibs the whole time.'] },
   cali: { name: 'Cali', speed: 2.45, dmg: 1.02, take: 0.98, w: 27, h: 74, ch: 51, col: '#8257c4',
     sp: [['Spike', 'a volleyball, straight down at them'], ['Dig', 'dives low, under anything thrown'], ['Crochet Hook', 'snags them and reels them in']], su: ['Sax Solo', 'and nobody asked for an encore'],
     wins: ['Game, set, Cali.', 'That one took five tissues.', 'Cali will crochet you a nice bandage.'] },
-  levi: { name: 'Levi', speed: 2.55, dmg: 1.06, take: 0.95, w: 27, h: 72, ch: 50, col: '#5c9a3a',
-    sp: [['Free Kick', 'a soccer ball that dips'], ['Black Diamond', 'skis right through you'], ['Slam Dunk', 'up, over, and down on your head']], su: ['The Storm', 'the circle is closing. Get in.'],
+  levi: { name: 'Levi', speed: 2.55, dmg: 1.1, take: 0.92, w: 27, h: 72, ch: 50, col: '#5c9a3a',
+    sp: [['Free Kick', 'a soccer ball that dips'], ['Quick Build', 'a wall, right in your face'], ['Slam Dunk', 'up, over, and down on your head']], su: ['The Storm', 'the circle is closing. Get in.'],
     wins: ['Levi is the last one standing.', 'No pressure.', 'Nothing but net.'] },
   sarah: { name: 'Sarah', speed: 2.15, dmg: 1.01, take: 0.97, w: 29, h: 68, ch: 48, col: '#cf3f3a',
-    sp: [['Tray Toss', 'a clear aligner that bites'], ['Deadlift', 'picks them up, even if they block'], ['Stomp', 'shakes the floor on both sides']], su: ['Invisi-Line', 'aligners in, and Sarah disappears'],
+    sp: [['Dumbbell', 'a heavy one, lobbed'], ['Deadlift', 'picks them up, even if they block'], ['Stomp', 'shakes the floor on both sides']], su: ['Invisi-Line', 'aligners in, and Sarah disappears'],
     wins: ['You never saw Sarah coming.', 'Sarah puts the aligners back in.', 'Sarah could lift the couch. With you on it.'] },
   austin: { name: 'Austin', speed: 2.6, dmg: 1.1, take: 0.92, w: 27, h: 71, ch: 50, col: '#3f6fd1',
     sp: [['Fastball', 'high, hard and very fast'], ['Home Run', 'a big swing that hits things back'], ['Steal Second', 'slides in under anything thrown']], su: ['Grand Slam', 'four big hits, all at you'],
     wins: ['And that one is gone.', 'Three strikes. You are out.', 'Austin is rounding third.'] },
-  reed: { name: 'Reed', speed: 2.25, dmg: 1.08, take: 0.94, w: 28, h: 65, ch: 46, col: '#f1ece0',
-    sp: [['Dumbbell', 'a heavy one, lobbed'], ['Calf Cannon', 'takes off, feet first'], ['Calf Raise', 'straight up, and so are they']], su: ['Leg Day', 'the calves get bigger. Much bigger.'],
-    wins: ['Reed never skips leg day.', 'Those calves need their own zip code.', 'Reed will carry you home.'] },
+  reed: { name: 'Reed', speed: 2.22, dmg: 1.03, take: 0.99, w: 28, h: 65, ch: 46, col: '#f1ece0',
+    sp: [['Hail Mary', 'a long, high pass'], ['Blitz', 'shoulder down, straight through'], ['Punt', 'they go up. Way up.']], su: ['Touchdown', 'bigger calves, a big run, a big spike'],
+    wins: ['Touchdown, Reed.', 'Those calves need their own zip code.', 'Reed never skips leg day.'] },
+  dave: { name: 'Dave', speed: 1.95, dmg: 1.04, take: 0.94, w: 31, h: 82, ch: 57, col: '#8d9aa8',
+    sp: [['Give a Fuck', 'a little wooden one, to the face'], ['Good to See Ya', 'a backslap they feel for a week'], ['I Know a Guy', 'and the guy is Gus']], su: ['Fucks for Everyone', 'he brought the whole box'],
+    wins: ['Dave gave exactly one fuck.', 'Dave knows your whole family.', 'Dave knows a guy who saw that.'] },
 };
 // A look is six digits, one for each of these. Each phone keeps its own.
 const LOOK = {
   Skin: [['light', '#f6cfae'], ['fair', '#eab98f'], ['tan', '#cf9668'], ['brown', '#a56c43'], ['dark', '#7a4a2c'], ['deep', '#54321f']],
   Hair: [['brown', '#5b3a22'], ['black', '#26202a'], ['blond', '#e3b758'], ['red', '#b5502a'], ['gray', '#a9a6ad'], ['pink', '#ef7fb0']],
-  Style: [['short'], ['long'], ['ponytail'], ['curly'], ['buzzed'], ['bald'], ['ball cap'], ['bun']],
+  Style: [['short'], ['long'], ['ponytail'], ['curly'], ['buzzed'], ['bald'], ['ball cap'], ['bun'], ['helmet']],
   Face: [['clean'], ['stubble'], ['mustache'], ['beard']],
   Glasses: [['none'], ['glasses'], ['shades']],
-  Shirt: [['teal', '#2f9e8f'], ['pink', '#e4567f'], ['orange', '#e08a24'], ['blue', '#3f6fd1'], ['red', '#cf3f3a'], ['green', '#5c9a3a'], ['purple', '#8257c4'], ['white', '#f1ece0']],
+  Shirt: [['teal', '#2f9e8f'], ['pink', '#e4567f'], ['orange', '#e08a24'], ['blue', '#3f6fd1'], ['red', '#cf3f3a'], ['green', '#5c9a3a'], ['purple', '#8257c4'], ['white', '#f1ece0'], ['gray', '#b4bfca']],
 };
-const LK = Object.keys(LOOK), DEF = { gus: '000000', mandi: '011001', davenn: '000000', cory: '006302', cali: '022006', levi: '020005', sarah: '002004', austin: '006003', reed: '000007' };
+const LK = Object.keys(LOOK), DEF = { gus: '000000', mandi: '011001', davenn: '000000', cory: '006302', cali: '022006', levi: '020005', sarah: '007004', austin: '006003', reed: '008007', dave: '046008' };
 const lookOf = (s, d) => { const q = /^\d{6}$/.test(s || '') ? s : d; return LK.map((k, i) => Math.min(+q[i], LOOK[k].length - 1)); };
 
 // ════════════════════════════════════════════════════════════════════
@@ -302,8 +305,10 @@ const HP = {
   liftW: [4, 17, 32, -14, 16, 0, -13, 0, 20, -16, 14, -18, 0], lift: [2, 33, -8, -12, 13, 0, -12, 0, 9, 32, -3, 32, 0], grin: [0, 31, -2, -6, 11, 0, -11, 0, 11, 5, 8, -8, 0],
   stompW: [-2, 34, -6, 0, 9, 21, -9, 0, 8, 12, -12, 10, 0], stomp: [2, 24, 16, -4, 15, 0, -13, 0, 9, -14, -10, -10, 0],
   batW: [-4, 29, -10, 6, 12, 0, -13, 0, -8, 10, -3, 7, 0], bat: [6, 28, 12, 0, 17, 0, -14, 0, 23, 0, 19, -3, 0], slide: [-6, 8, -46, 26, 34, 1, 12, 9, -2, -14, -16, -8, 0],
-  flex: [0, 32, -4, -4, 13, 0, -13, 0, 13, 12, -9, -15, 0], legW: [-2, 34, -6, 0, 9, 21, -9, 0, 13, 12, -9, -15, 0], leg: [2, 25, 14, -4, 15, 0, -13, 0, 13, 10, -9, -14, 0],
-  ski: [-2, 21, 44, -34, 10, 2, -6, 2, 10, -6, 4, -10, 0], dunkW: [0, 36, -6, -8, 8, 14, -8, 8, 6, 34, -10, 8, 0], dunk: [2, 34, 30, -8, 10, 12, -12, 14, 24, 2, -14, 4, 0],
+  flex: [0, 32, -4, -4, 13, 0, -13, 0, 13, 12, -9, -15, 0],
+  pitchW: [-3, 28, 8, 0, 12, 0, -13, 0, -12, 18, 10, 2, 0], pitch: [7, 27, 20, -4, 20, 0, -15, 0, 20, -14, -10, 2, 0], warrior: [2, 32, 74, -58, 5, 0, -40, 34, 31, 6, 28, 2, 0], net: [3, 38, 8, -6, 9, 7, -9, 3, 17, 31, 9, 33, 0], lotus: [0, 8, 2, -4, 17, 1, 11, 0, 13, -17, 9, -18, 0],
+  punt: [-2, 34, -30, 10, 28, 66, -7, 0, -6, 10, -16, 4, 0], tdW: [0, 36, -10, -8, 8, 14, -8, 8, 4, 34, -10, 8, 0], td: [4, 27, 34, -10, 15, 0, -14, 0, 16, -18, -14, -2, 0],
+  dunkW: [0, 36, -6, -8, 8, 14, -8, 8, 6, 34, -10, 8, 0], dunk: [2, 34, 30, -8, 10, 12, -12, 14, 24, 2, -14, 4, 0],
 };
 // Gus's pose: body x, body height, pitch
 // (rearing up), head x,y, front paw x,y, back paw x,y (offsets), turn, stride.
@@ -396,14 +401,15 @@ function develop(ctx) {
 
 // Build and clothes. Shirt, skin and hair come from the look.
 const KIT = {
-  mandi: { ch: 6.7, sh: 6, wa: 5, hip: 6.5, arm: 2.5, leg: 4.5, pants: '#46608e', alt: '#4d3a31', pm: CLOTH, boot: '#6e4228', glove: '#3a3540' },
+  mandi: { ch: 6.7, sh: 6, wa: 5, hip: 6.4, arm: 2.6, leg: 4.4, pants: '#3a3352', alt: '#33453f', pm: CLOTH, boot: '#d6d2ca', sneak: 1 },
   davenn: { ch: 7.9, sh: 7.2, wa: 6.2, hip: 6.2, arm: 3.1, leg: 4.9, pants: '#474d63', alt: '#544c3e', pm: CLOTH, boot: '#d0ccc4', wrap: '#c9bfa8' },
   cory: { ch: 9.2, sh: 8, wa: 8.5, hip: 7.4, arm: 3.6, leg: 5.7, pants: '#8a7752', alt: '#38424f', pm: CLOTH, boot: '#74492a', vest: '#4d5540' },
   cali: { sc: 0.93, ch: 6.5, sh: 6, wa: 5.6, hip: 6.1, arm: 2.45, leg: 4.4, pants: '#2f3346', alt: '#5a4a66', pm: CLOTH, boot: '#d6d2ca', sneak: 1, pad: '#cfcac0', eye: '#2f74d6', slim: 1, sl: 0.42 },
   levi: { sc: 0.9, ch: 7, sh: 6.4, wa: 6, hip: 6, arm: 2.6, leg: 4.6, pants: '#3a4258', alt: '#59524a', pm: CLOTH, boot: '#d0ccc4', sneak: 1, hood: 1, eye: '#2f74d6', sl: 0.92 },
   sarah: { sc: 0.84, ch: 7.5, sh: 7.5, wa: 5.6, hip: 6.5, arm: 3.2, leg: 4.9, pants: '#2c3040', alt: '#4a3a52', pm: CLOTH, boot: '#d6d2ca', sneak: 1, sl: 0.3 },
   austin: { sc: 0.88, ch: 7, sh: 6.4, wa: 6, hip: 6, arm: 2.6, leg: 4.6, pants: '#cdc9be', alt: '#8f949f', pm: CLOTH, boot: '#24242c', sneak: 1, sl: 0.62, nine: 1 },
-  reed: { sc: 0.8, ch: 8, sh: 7.6, wa: 6.7, hip: 6.6, arm: 3.4, leg: 5.4, pants: '#34508c', alt: '#7a3a34', pm: CLOTH, boot: '#d0ccc4', sneak: 1, sl: 0.35, calf: 1 },
+  reed: { sc: 0.8, ch: 8, sh: 7.6, wa: 6.7, hip: 6.6, arm: 3.4, leg: 5.4, pants: '#34508c', alt: '#7a3a34', pm: CLOTH, boot: '#d0ccc4', sneak: 1, sl: 0.42, calf: 1, pads: 1 },
+  dave: { sc: 1.03, ch: 8.9, sh: 7.9, wa: 8, hip: 7.2, arm: 3.3, leg: 5.2, pants: '#1f2027', alt: '#4a4436', pm: CLOTH, boot: '#d0ccc4', sneak: 1, sl: 1, long: 1, calf: 0.72, zip: 1 },
 };
 const HERS = { mandi: 1, cali: 1, sarah: 1 };
 KIT.davenn.sneak = KIT.davenn.hood = 1;
@@ -424,13 +430,18 @@ function buildHead(ch, look, e) {
   else { const q = e === 'hurt' ? 0.3 : 0.56; stain(2.5, -0.15, 1.12, q, 0, '#d6d0c6', 1, HED, WET); stain(4.6, -0.15, 0.62, q, 0, '#cfc9bf', 1, HED, WET); stain(2.95, -0.15, iris ? 0.6 : 0.55, q + 0.08, 0, iris || '#20140f', 1, HED, WET); stain(4.8, -0.15, 0.4, q + 0.08, 0, iris ? '#1d3560' : '#20140f', 1, HED, WET); streak(1.4, -0.55, 3.6, -0.62, her ? 0.3 : 0.2, '#160b0a', 0.95, HED); }
   { const m = e === 'mad' ? 0.55 : e === 'hurt' ? -0.4 : 0.15; streak(1, -1.75 - m * 0.5, 3.6, -1.6 + m * 0.7, her ? 0.3 : 0.46, br, 0.95, HED); streak(4.2, -1.6 + m * 0.6, 5.1, -1.8 - m * 0.3, her ? 0.26 : 0.4, br, 0.9, HED); }
   stain(2, 2.1, 1.5, 0.9, 0.2, '#b0483c', skin > 3 ? 0.03 : 0.07, HED); streak(1.9, 2.4, 2.7, 3.8, 0.24, shade(sk, -0.5), 0.35, HED);
+  if (ch === 'reed') { streak(1.7, 1.15, 3.4, 1.25, 0.5, '#120d10', 1, HED); streak(4.4, 1.2, 5, 1.2, 0.4, '#120d10', 1, HED); }
   orb(-1.9, 0.4, 3.7, 0.95, 1.5, 0.8, 0.15, sk, SKIN, HED, 0.4); stain(-1.8, 0.4, 0.45, 0.9, 0.15, shade(sk, -0.6), 0.6, HED);
   if (beard === 1) { stain(1.6, 3.9, 3.6, 2.6, 0.2, shade(hc, -0.3), 0.42, HED); }
   if (beard === 3) { for (const [x, y, r] of [[-1, 1.7, 1.2], [-0.6, 3, 1.5], [0.4, 4.4, 1.8], [1.9, 5.5, 1.9], [3.5, 6, 1.5]]) orb(x, y, 1.9, r, r, 2.2, 0, hc, HAIR, HAR, 1.4); orb(4.2, 4.95, 1.6, 0.9, 0.7, 1.4, 0, hc, HAIR, HAR, 0.8); }
   if (beard >= 2) { tube(2.5, 3.1, 2.9, 0.4, 4.7, 2.6, 2.4, 0.42, hc, HAIR, HAR, 0.6); tube(2.5, 3.1, 2.9, 0.4, 2, 4.4, 2.6, 0.5, hc, HAIR, HAR, 0.8); };
   if (spec) { const c = spec === 2 ? '#0b0a10' : '#2a2422'; if (spec === 2) { orb(2.4, -0.1, 3.4, 1.5, 1.05, 0.7, 0, c, WET, PRP, 0); orb(4.8, -0.1, 2.5, 0.85, 1, 0.7, 0, c, WET, PRP, 0); } else for (const [x, r] of [[2.4, 1.5], [4.7, 0.9]]) for (let i = 0; i < 9; i++) { const a = i * 0.7, b = a + 0.7; tube(x + Math.cos(a) * r, -0.1 + Math.sin(a) * 1.15, 3.7, 0.16, x + Math.cos(b) * r, -0.1 + Math.sin(b) * 1.15, 3.7, 0.16, c, LEATHER, PRP, 0.2); } tube(0.9, -0.4, 3.7, 0.18, -1.8, -0.5, 3.9, 0.18, c, LEATHER, PRP, 0); }
   // Hair
-  if (style === 6) { const cap = shade(LOOK.Shirt[shirt][1], -0.35); orb(-0.8, -3.1, 0, 5.3, 4.1, 4.8, 0, cap, CLOTH, PRP, 1); orb(-0.6, -1.6, 0, 5.3, 1.7, 4.9, 0.05, cap, CLOTH, PRP, 1); orb(5.6, -1.9, 1, 4, 0.75, 3.6, 0.1, shade(cap, -0.2), CLOTH, PRP, 0.4); streak(-5.6, -1, 4, -1.5, 0.35, INK, 0.5, PRP); orb(-4, 1, 1.6, 1.4, 2.4, 2.6, 0, hc, HAIR, HAR, 1); }
+  if (style === 6) { const cap = ch === 'dave' ? '#454a42' : shade(LOOK.Shirt[shirt][1], -0.35); orb(-0.8, -3.1, 0, 5.3, 4.1, 4.8, 0, cap, CLOTH, PRP, 1); orb(-0.6, -1.6, 0, 5.3, 1.7, 4.9, 0.05, cap, CLOTH, PRP, 1); orb(5.6, -1.9, 1, 4, 0.75, 3.6, 0.1, shade(cap, -0.2), CLOTH, PRP, 0.4); streak(-5.6, -1, 4, -1.5, 0.35, INK, 0.5, PRP); orb(-4, 1, 1.6, 1.4, 2.4, 2.6, 0, hc, HAIR, HAR, 1); }
+  else if (style === 8) {   // a football helmet, hair out the back
+    const c = '#2a4688', m = '#c9ccd4'; orb(-4.4, 3.4, 0, 2, 2.8, 3.4, 0, hc, HAIR, HAR, 1); orb(-0.9, -2.2, 0, 6.3, 5.7, 5.7, 0, c, WET, PRP, 1); orb(-2.8, 1.6, 0.4, 4, 4.4, 5.2, 0, c, WET, PRP, 1.4); stain(-1.4, 0.8, 0.9, 1.1, 0, '#0b1226', 1, PRP);
+    streak(-6, -5.6, 4.6, -5.4, 1.1, '#e4e0d6', 1, PRP); for (const [y, x] of [[2.2, 7.4], [4.8, 7]]) tube(0.4, y - 0.2, 4.6, 0.5, x, y, 2.4, 0.5, m, WET, 71, 0); tube(7.4, 2, 2.4, 0.5, 6.9, 5, 2.4, 0.5, m, WET, 71, 0); tube(4.6, -1.6, 3, 0.45, 7.3, 2.2, 2.4, 0.45, m, WET, 71, 0);
+  }
   else if (style === 4) { stain(-1.6, -3.3, 4.6, 3.9, 0, hc, 0.72, HED); }
   else if (style !== 5) {
     orb(-1.3, -2.8, 0, 5, 4.5, 4.7, -0.1, hc, HAIR, HAR, 1.6); orb(-3.6, 0.2, 0.4, 2.3, 3.8, 3.8, 0.1, hc, HAIR, HAR, 1.6); tube(-1, -5, 2.6, 1.9, 3.2, -4.2, 1.6, 1.2, hc, HAIR, HAR, 1.4); tube(-2.2, -2.8, 3.4, 1.4, -2.2, 0.3, 3.7, 0.7, hc, HAIR, HAR, 1);
@@ -444,12 +455,13 @@ function buildHuman(ch, p, look, o) {
   const sk = LOOK.Skin[look[0]][1], sh = shade(LOOK.Shirt[look[5]][1], -0.16), K = KIT[ch], pants = o.alt ? K.alt : K.pants, her = !!HERS[ch];
   const R = Math.PI / 180, V = 1.27, hx = p[0], hy = -p[1] * V, a = p[2] * R, sx = hx + Math.sin(a) * 23, sy = hy - Math.cos(a) * 23, ff = [p[4], -p[5] * V - 2.6], fb = [p[6], -p[7] * V - 2.6], hf = [sx + p[8], sy - p[9]], hb = [sx + p[10], sy - p[11]];
   const leg = (f, dx, z, G) => {
+    if (o.prop === 'lotus') { const L = K.leg, n = z > 0 ? 1 : 0, kx = hx + 16 - n * 3, ky = hy + 2 + n * 2; tube(hx + dx, hy, z, L * 1.08, kx, ky, z * 2.4, L * 0.74, pants, K.pm, G, 2); tube(kx, ky, z * 2.4, L * 0.72, hx + 3 + n * 2, hy + 4.4, z * 1.6 + 5, L * 0.5, pants, K.pm, G, 1.6); orb(hx + 1 + n * 2, hy + 4.6, z * 1.6 + 6, 3, 2, 2, 0, K.boot, LEATHER, G + 8, 1); return; }
     const k = joint(hx + dx, hy + 1, f[0], f[1] - 1.5, 21, -1), L = K.leg, up = f[1] < -15, mx = lerp(k[0], f[0], 0.5), my = lerp(k[1], f[1], 0.5);
-    tube(hx + dx, hy, z, L * 1.08, k[0], k[1], z + 1, L * 0.72, pants, K.pm, G, 2, 0.5, 0.3); tube(k[0], k[1], z + 1, L * 0.74, f[0], f[1] - 2, z, ch === 'cory' ? L * 0.62 : L * 0.46, pants, K.pm, G, 2, L * 0.13, 0.3); orb(k[0] + 0.8, k[1], z + 1.6, L * 0.6, L * 0.62, L * 0.62, 0, pants, K.pm, G, 1.6);
+    tube(hx + dx, hy, z, L * 1.08, k[0], k[1], z + 1, L * 0.72, pants, K.pm, G, 2, 0.5, 0.3); tube(k[0], k[1], z + 1, L * 0.74, f[0], f[1] - 2, z, ch === 'cory' ? L * 0.62 : L * 0.46, K.calf ? sk : pants, K.calf ? SKIN : K.pm, G, 2, L * 0.13, 0.3); if (!K.calf) orb(k[0] + 0.8, k[1], z + 1.6, L * 0.6, L * 0.62, L * 0.62, 0, pants, K.pm, G, 1.6);
     if (K.calf) {   // shorts, so the calves can be seen, and they can
-      const q = o.prop === 'flex' || o.prop === 'legW' || o.prop === 'leg' ? 1.75 : 1, ux = f[0] - k[0], uy = f[1] - k[1], ul = Math.hypot(ux, uy) || 1, cx0 = lerp(k[0], f[0], 0.36) - uy / ul * 2.1 * q, cy0 = lerp(k[1], f[1], 0.36) + ux / ul * 2.1 * q, an = Math.atan2(uy, ux);
+      const q = /^(flex|tdW|td|punt)$/.test(o.prop) ? 1.75 : K.calf, ux = f[0] - k[0], uy = f[1] - k[1], ul = Math.hypot(ux, uy) || 1, cx0 = lerp(k[0], f[0], 0.36) - uy / ul * 2.1 * q, cy0 = lerp(k[1], f[1], 0.36) + ux / ul * 2.1 * q, an = Math.atan2(uy, ux);
       tube(k[0], k[1] - 1, z + 1.2, L * 0.72, f[0], f[1] - 1.5, z + 0.4, L * 0.5, sk, SKIN, G + 24, 1.6); orb(k[0] + 0.7, k[1], z + 1.8, L * 0.66, L * 0.66, L * 0.66, 0, sk, SKIN, G + 24, 1.6);
-      orb(cx0, cy0, z + 1.4, 6.6 * (q > 1 ? 1.25 : 1), 4.9 * q, 5 * q, an, sk, SKIN, G + 24, 1.4); streak(cx0 - ux / ul * 1 + uy / ul * 1.2, cy0 - uy / ul * 1 - ux / ul * 1.2, cx0 + ux / ul * 5, cy0 + uy / ul * 5, 0.5, shade(sk, -0.45), 0.6, G + 24);
+      orb(cx0, cy0, z + 1.4, 6.6 * (q > 1 ? 1.25 : q), 4.9 * q, 5 * q, an, sk, SKIN, G + 24, 1.4); streak(cx0 - ux / ul * 1 + uy / ul * 1.2, cy0 - uy / ul * 1 - ux / ul * 1.2, cx0 + ux / ul * 5, cy0 + uy / ul * 5, 0.5, shade(sk, -0.45), 0.6, G + 24);
       tube(lerp(k[0], f[0], 0.8), lerp(k[1], f[1], 0.8), z + 0.6, L * 0.56, f[0], f[1] - 1, z + 0.6, L * 0.54, '#e4e0d6', CLOTH, G + 8, 1);
       tube(hx + dx, hy, z, L * 1.2, lerp(hx + dx, k[0], 0.84), lerp(hy, k[1], 0.84), z + 0.8, L * 1.02, pants, K.pm, G, 2);
     }
@@ -462,8 +474,10 @@ function buildHuman(ch, p, look, o) {
   const arm = (h, dx, z, G) => {
     const ax = sx + dx, ay = sy + 2.4, k = joint(ax, ay, h[0], h[1], 14.2, 1), w = K.arm, kz = z * 1.12, hz = z * 0.72, d = Math.atan2(h[1] - k[1], h[0] - k[0]), sl = ch === 'cory' ? 0.72 : K.sl || 0;
     orb(ax, ay, z, w * 0.98, w * 1.02, w * 0.92, d * 0.3, sk, SKIN, G, 1.8); tube(ax, ay, z, w * 0.98, k[0], k[1], kz, w * 0.78, sk, SKIN, G, 1.8, w * 0.24, 0.5); tube(k[0], k[1], kz, w * 0.82, h[0], h[1], hz, w * 0.52, sk, SKIN, G, 1.8, w * 0.26, 0.28);
+    if (K.pads) { orb(ax - 0.6, ay - 1.2, z * 1.35, w * 1.75, w * 1.35, w * 1.2, 0, '#2a4688', CLOTH, G + 16, 0.6); streak(ax - w * 1.6, ay + w * 0.25, ax + w * 1.5, ay + w * 0.25, 0.8, '#e4e0d6', 0.95, G + 16); }
     { const bx = lerp(ax, k[0], 0.5), by = lerp(ay, k[1], 0.5); streak(lerp(ax, k[0], 0.25), lerp(ay, k[1], 0.25) + w * 0.5, bx, by + w * 0.55, 0.4, shade(sk, -0.4), her && ch !== 'sarah' ? 0.12 : 0.34, G); if (ch === 'sarah') stain(lerp(ax, k[0], 0.62), lerp(ay, k[1], 0.62) - w * 0.35, w * 0.7, w * 0.45, d, shade(sk, 0.3), 0.35, G); }
     if (sl) { tube(ax, ay, z, w * 1.27, lerp(ax, k[0], sl), lerp(ay, k[1], sl), lerp(z, kz, sl), w * 1.14, sh, CLOTH, G + 8, 1.6); } else tube(ax - 0.3, ay - 0.4, z, w * 1.27, lerp(ax, k[0], her ? 0.12 : 0.2), lerp(ay, k[1], her ? 0.12 : 0.2), z, w * 1.24, sh, CLOTH, G + 8, 1.4);
+    if (K.long) { tube(k[0], k[1], kz, w * 1.08, lerp(k[0], h[0], 0.95), lerp(k[1], h[1], 0.95), lerp(kz, hz, 0.95) + 0.6, w * 0.92, sh, CLOTH, G + 8, 1.6); }
     const q = K.wrap || K.glove; if (q) { tube(lerp(k[0], h[0], K.wrap ? 0.5 : 0.62), lerp(k[1], h[1], K.wrap ? 0.5 : 0.62), hz, w * 0.72, h[0], h[1], hz, w * 0.66, q, K.wrap ? CLOTH : LEATHER, G + 8, 1.2); if (K.wrap) for (let i = 0; i < 5; i++) { const t = 0.54 + i * 0.1, x = lerp(k[0], h[0], t), y = lerp(k[1], h[1], t); streak(x - Math.sin(d) * 2 - 0.5, y + Math.cos(d) * 2, x + Math.sin(d) * 2 + 0.5, y - Math.cos(d) * 2, 0.24, '#5a5040', 0.75, G + 8); } }
     // A fist: palm, four folded fingers, thumb across
     push(); move(h[0], h[1]); turn(d); const f = w > 3.3 ? 1.12 : her ? 0.86 : 1, hc = K.wrap || K.glove || sk, hm = K.glove ? LEATHER : K.wrap ? CLOTH : SKIN; orb(1.3 * f, 0, hz, 2.3 * f, 2.2 * f, 1.8 * f, 0, hc, hm, G + 8, 1);
@@ -471,8 +485,8 @@ function buildHuman(ch, p, look, o) {
   };
   // Things held or worn for one move, made into its sprite. at 0: behind; 1: in front.
   const props = (w, at) => {
-    if (w === 'ski' && !at) for (const [q, z] of [[fb, -4], [ff, 5]]) { const c = z < 0 ? '#2b6fa8' : '#3f9be0'; tube(q[0] - 17, q[1] + 3.2, z, 1.1, q[0] + 20, q[1] + 3.2, z, 1.1, c, WET, 62, 0); tube(q[0] + 20, q[1] + 3.2, z, 1.1, q[0] + 25, q[1] - 1, z, 0.8, c, WET, 62, 0); }
-    if (w === 'ski' && at) for (const [q, z] of [[hb, -7], [hf, 9]]) { tube(q[0], q[1], z, 0.6, q[0] - 26, q[1] + 8, z, 0.5, '#b9bec8', WET, 63, 0); orb(q[0] - 23, q[1] + 7, z, 1, 2.4, 1.6, 0.3, '#23262e', LEATHER, 63, 0); }
+    if (at && ch === 'reed' && /^(ram|tdW|flex)$/.test(w)) { const x = hf[0] + (w === 'ram' ? 2 : 2), y = hf[1] - (w === 'ram' ? -1 : 3), q = w === 'ram' ? -0.3 : 0.5; orb(x, y, 13, 7.2, 4.4, 4.2, q, '#8a4a26', LEATHER, 69, 0); streak(x - 2.4, y - 1.4, x + 2.4, y - 1.8, 0.45, '#f1ece0', 1, 69); for (const i of [-1.6, 0, 1.6]) streak(x + i, y - 2.6, x + i, y - 0.6, 0.35, '#f1ece0', 1, 69); }
+    if (at && w === 'pitchW') orb(hf[0] - 1, hf[1] - 3, -6, 3.2, 3.2, 3.2, 0, '#d2dc48', LEATHER, 70, 0);
     if ((w === 'dunkW' || w === 'dunk') && at) { const x = hf[0] + (w === 'dunk' ? 5 : 1), y = hf[1] - (w === 'dunk' ? -3 : 6); orb(x, y, 8, 6.4, 6.4, 6.4, 0, '#c8642a', LEATHER, 64, 0); streak(x - 6, y - 1, x + 6, y + 1, 0.5, '#2a120a', 0.95, 64); streak(x + 1, y - 6, x - 1, y + 6, 0.5, '#2a120a', 0.95, 64); streak(x - 5, y - 4, x - 2, y + 5, 0.4, '#2a120a', 0.8, 64); }
     if (w === 'sax' && at) { const c = '#c9952e', x = sx + 8, y = sy - 4; tube(x - 1, y - 0.5, 6, 0.6, x + 4, y - 1, 7, 0.8, '#15120f', WET, 65, 0); tube(x + 4, y - 1, 7, 0.9, x + 6, y + 3, 7, 1.2, c, WET, 65, 0); tube(x + 6, y + 3, 7, 1.3, x + 3, y + 24, 9, 2.2, c, WET, 65, 0.5); tube(x + 3, y + 24, 9, 2.2, x + 9, y + 28, 9, 2.8, c, WET, 65, 1); tube(x + 9, y + 28, 9, 2.8, x + 15, y + 17, 9, 4.4, c, WET, 65, 1); orb(x + 15.6, y + 15.8, 9.5, 4.8, 2, 4.4, 0.45, '#5c3a10', WET, 66, 0); for (let i = 0; i < 4; i++) orb(x + 5.4 - i * 0.6, y + 7 + i * 4, 11, 1, 1, 0.8, 0, '#f3e0a4', WET, 66, 0); }
     if ((w === 'batW' || w === 'bat') && at) { const a = w === 'bat' ? -0.12 : -2.05, c = Math.cos(a), s = Math.sin(a), x = hf[0], y = hf[1], q = '#c99a5a'; tube(x - c * 4, y - s * 4, 7, 1, x + c * 9, y + s * 9, 7, 1.1, '#2a2422', LEATHER, 68, 0); tube(x + c * 9, y + s * 9, 7, 1.2, x + c * 30, y + s * 30, 7, 2.8, q, WET, 68, 0.6); orb(x - c * 5, y - s * 5, 7, 1.7, 1.7, 1.7, 0, '#2a2422', LEATHER, 68, 0); }
@@ -493,7 +507,8 @@ function buildHuman(ch, p, look, o) {
   else { orb(3, -17.6, 3.2, 3.8, 3.3, 3.2, 0.15, sh, CLOTH, TOR + 40, 2.4); }
   streak(-3, -10, 5, -8.6, 0.6, shade(sh, -0.5), 0.35, TOR + 40); streak(-4, -13, 2, -11.6, 0.5, shade(sh, -0.5), 0.3, TOR + 40);
   if (K.nine) { for (const x of [-1.6, 1.6, 4.4]) streak(x, -20.6, x, -5, 0.35, '#e8e6e0', 0.6, TOR + 40); streak(2.4, -14.6, 5.6, -14.6, 0.7, '#f1ece0', 0.95, TOR + 40); streak(5, -14.6, 3.8, -9.6, 0.7, '#f1ece0', 0.95, TOR + 40); }
-  if (ch === 'reed') { streak(-6, -14.6, 7, -13.8, 1.7, '#cf3f3a', 0.9, TOR + 40); streak(-6, -11.6, 7, -10.8, 0.8, '#34508c', 0.9, TOR + 40); }
+  if (ch === 'reed') { const c = '#2a4688'; streak(1.4, -15.6, 1.4, -8.4, 1.1, c, 1, TOR + 40); streak(4, -15.4, 4, -8.4, 1.1, c, 1, TOR + 40); streak(4, -15.4, 6, -15.2, 0.9, c, 1, TOR + 40); streak(4, -11.8, 6, -11.6, 0.8, c, 1, TOR + 40); }
+  if (K.zip) { tube(-3.4, -21.6, 0, 3.6, 2.6, -21.4, 0.6, 3.3, shade(sh, 0.12), CLOTH, 44, 1); streak(5.4, -22, 6.6, -14, 0.6, '#f4f2ec', 1, TOR + 40); streak(6.6, -14, 5.6, -4.6, 0.6, '#f4f2ec', 1, TOR + 40); streak(3.6, -22, 4.4, -17.6, 0.35, '#15120f', 0.9, TOR + 40); }
   if (K.hood) { tube(-5, -20.6, -1, 3.1, -3, -21.6, 3, 2.8, shade(sh, -0.16), CLOTH, 44, 2); tube(-3, -21.6, 3, 2.6, 4, -20.6, 3.2, 1.7, shade(sh, -0.12), CLOTH, 44, 2); streak(4.6, -21, 4.8, -5, 0.4, '#15120f', 0.85, TOR + 40); streak(2.6, -20.4, 2.4, -14.6, 0.34, '#cdc6b4', 0.95, TOR + 40); streak(6.2, -20.2, 6, -15, 0.3, '#cdc6b4', 0.95, TOR + 40); stain(1.4, -8, 4, 2.6, 0.1, shade(sh, -0.45), 0.4, TOR + 40); }
   if (vest) { const v = K.vest; orb(-2.4, -14.6, 0.9, K.ch * 0.94, 9.2, K.sh + 0.6, 0, v, LEATHER, 45, 2.4); tube(-2.4, -8, 0.8, 7.7, -2.2, -3.6, 0.8, 7.5, v, LEATHER, 45, 2.4); streak(4.2, -20, 4, -2, 0.4, INK, 0.7, 45); stain(-0.4, -15.4, 2.6, 2.3, 0, shade(v, -0.4), 0.6, 45); streak(-3, -17.6, 2.2, -17.6, 0.4, '#77705c', 0.6, 45); }
   tube(-0.4, -3.6, 0, K.hip * 0.98 + (vest ? 0.8 : 0.1), 0.4, -4.4, 0, K.hip * 0.97 + (vest ? 0.8 : 0.1), '#33201a', LEATHER, 46, 0); if (!vest) orb(0.3, -7.6, 0, K.wa + 0.5, 3, K.wa + 0.7, 0, sh, CLOTH, 46, 0); orb(4, -3.6, K.hip * 0.86, 1.5, 1.3, 0.8, 0, '#b09a62', WET, 47, 0);
@@ -561,9 +576,9 @@ const SP = {
       else { if (t === 40) { sfx('bark'); f.vy = 6.4; f.y = 0.1; f.hit = false; f.sink = 0; } f.want = 'up'; if (t < 54) { dirt(f.x); swing(f, o, { dmg: 11, x: 28, both: 1, y: [-10, 70], kb: 1, up: 7.6, sp: 1 }); } } } },
   ],
   mandi: [
-    toss(12, 32, f => ({ k: 'flop', y: 52, vx: f.face * 6.4, r: 9, dmg: 6, back: 1, multi: 1 })),
-    { len: 44, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 34) { f.vx = f.face * 5; f.want = 'win'; f.spin = t * 21; f.lift = 6; f.noProj = 1; if (t === 1) sfx('whirl'); if (t % 12 === 0) f.hit = false; swing(f, o, { dmg: 5, x: 38, y: [0, 76], kb: 4.4, st: 18, up: t > 23 ? 5.6 : 0, sp: 1 }); } else { f.want = 'crouch'; f.vx *= 0.7; } } },
-    { len: 36, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.want = t < 8 ? 'throwW' : 'palm'; if (t === 8) { sfx('nope'); G.fx.push({ k: 'ring', x: f.x + f.face * 26, y: 44, t: 0, n: 18 }); word('NOPE', f.x + f.face * 34, 92); } if (t >= 8 && t < 20) { f.reflect = 1; swing(f, o, { dmg: 8, x: 58, y: [0, 96], kb: 11, st: 26, sp: 1 }); } } },
+    toss(13, 32, f => ({ k: 'soft', y: 26, vx: f.face * 7, vy: 0.9, r: 8, dmg: 8 }), 'pitchW', 'pitch'),
+    { len: 48, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 8) f.want = 'crouch'; else if (t < 34) { f.want = 'warrior'; f.vx = f.face * 5.4; f.noProj = 1; if (t === 8) sfx('whirl'); if (swing(f, o, { dmg: 11, x: 50, y: [18, 66], kb: 6, up: 4, sp: 1 })) f.t = Math.max(f.t, 30); } else { f.noProj = 0; f.want = 'idle'; f.vx *= 0.7; } } },
+    { len: 38, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.want = t < 7 ? 'crouch' : 'net'; f.lift = t < 7 ? 0 : Math.max(0, Math.sin((t - 7) / 24 * Math.PI)) * 16; if (t === 7) { sfx('nope'); word('DENIED', f.x + f.face * 34, 104); G.fx.push({ k: 'ring', x: f.x + f.face * 24, y: 70, t: 0, n: 18 }); } if (t >= 7 && t < 21) { f.reflect = 1; swing(f, o, { dmg: 9, x: 50, y: [0, 120], kb: 10, st: 26, sp: 1 }); } else f.reflect = 0; } },
   ],
   davenn: [
     toss(11, 30, f => ({ k: 'code', y: 54, vx: f.face * 7.4, r: 9, dmg: 8, txt: pickOne(['{ }', '</>', '404', 'git', ';']) })),
@@ -582,11 +597,11 @@ const SP = {
   ],
   levi: [
     toss(12, 34, f => ({ k: 'soccer', y: 12, vx: f.face * 6.6, vy: 3.4, r: 8, dmg: 8, arc: 0.15 }), 'kickW', 'kick'),
-    { len: 48, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 8) f.want = 'crouch'; else if (t < 35) { f.want = 'ski'; f.vx = f.face * 6.4; if (t === 8) sfx('wet'); if (t % 3 === 0) for (let i = 0; i < 2; i++) G.fx.push({ k: 'bit', x: f.x - f.face * 22, y: 3, vx: -f.face * rnd(1, 3), vy: rnd(2, 5), c: '#e8f2ff', t: 0, n: 22 }); if (swing(f, o, { dmg: 10, x: 34, y: [0, 58], kb: 6, up: 4.4, sp: 1 })) f.t = Math.max(f.t, 33); } else { f.want = 'idle'; f.vx *= 0.8; } } },
+    { len: 48, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.want = t < 9 ? 'throwW' : t < 38 ? 'palm' : 'idle'; f.vx = t === 9 ? f.face * 5 : f.vx * 0.8; f.fort = t < 9 ? 0 : t < 36 ? Math.min(1, (t - 8) / 4) : Math.max(0, 1 - (t - 36) / 8); f.reflect = t >= 9 && t < 36 ? 1 : 0; if (t === 9) { sfx('build'); puff(f.x + f.face * 44, 5); } if (t >= 9 && t < 18) swing(f, o, { dmg: 10, x: 62, y: [0, 90], kb: 8, up: 4, sp: 1 }); } },
     { len: 72, sp: 1, lv: 4, fn(f, o, t) { if (t < 7) f.want = 'crouch'; else if (t === 7) { f.y = 0.1; f.vy = 8.2; f.vx = clamp((o.x - f.x - f.face * 20) / 38, -4.8, 4.8); sfx('jump'); f.aim = 1; f.want = 'dunkW'; } else if (f.aim) { f.want = f.vy > -1 ? 'dunkW' : 'dunk'; if (f.vy < -1) swing(f, o, { dmg: 11, x: 38, y: [-10, 62], kb: 3, up: 4.6, sp: 1 }); if (f.y <= 0) { f.aim = 0; f.vx = 0; f.t = 52; G.shake = 6; sfx('thud'); puff(f.x + f.face * 16, 5); } } else f.want = 'crouch'; } },
   ],
   sarah: [
-    toss(13, 34, f => ({ k: 'tray', y: 46, y0: 44, vx: f.face * 5.2, r: 9, dmg: 9, wave: 1 })),
+    toss(15, 36, f => ({ k: 'bell', y: 62, vx: f.face * 5, vy: 4.4, r: 10, dmg: 10, arc: 0.3, up: 3.6, life: 90 })),
     { len: 48, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 11) { f.want = 'liftW'; f.vx = f.face * 4.4; } else { f.want = t < 38 ? 'lift' : 'idle'; f.vx *= 0.6; if (t < 17 && swing(f, o, { dmg: 11, x: 30, y: [0, 66], kb: 2.4, up: 8.4, sp: 1, grab: 1 })) sfx('sw2'); } } },
     { len: 48, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.want = t < 13 ? 'stompW' : 'stomp'; f.vx *= 0.7; if (t === 13) { sfx('boom'); G.shake = 8; } if (t >= 13 && t < 26) { const n = 24 + (t - 13) * 5; if (t % 3 === 1) { puff(f.x - n, 2); puff(f.x + n, 2); } swing(f, o, { dmg: 10, x: n, both: 1, y: [0, 10], kb: 3, up: 5, sp: 1 }); } } },
   ],
@@ -596,15 +611,20 @@ const SP = {
     { len: 46, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.noProj = 1; if (t < 7) f.want = 'crouch'; else if (t < 28) { f.want = 'slide'; f.vx = f.face * 6.4; if (t === 7) sfx('whirl'); if (t % 3 === 0) puff(f.x + f.face * 14, 2); swing(f, o, { dmg: 9, x: 40, y: [0, 22], kb: 2, up: 4.6, sp: 1 }); } else { f.want = 'crouch'; f.vx *= 0.7; } } },
   ],
   reed: [
-    toss(16, 40, f => ({ k: 'bell', y: 62, vx: f.face * 5, vy: 4.4, r: 10, dmg: 11, arc: 0.3, up: 3.6, life: 90 })),
-    { len: 60, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 10) f.want = 'crouch'; else if (t === 10) { f.y = 0.1; f.vy = 4.6; f.vx = f.face * 7; f.aim = 1; f.want = 'airK'; sfx('jump'); puff(f.x, 5); } else if (f.aim) { f.want = 'airK'; swing(f, o, { dmg: 12, x: 44, y: [-8, 46], kb: 7, up: 3.6, sp: 1 }); if (f.y <= 0) { f.aim = 0; f.vx = 0; f.t = 48; puff(f.x, 4); } } else f.want = 'crouch'; } },
-    { len: 72, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 7) f.want = 'crouch'; else if (t === 7) { f.y = 0.1; f.vy = 8.4; f.vx = f.face * 1.4; f.aim = 1; f.want = 'up'; sfx('jump'); puff(f.x, 6); } else if (f.aim) { f.want = f.vy > -2 ? 'up' : 'jump'; if (f.vy > 0) { f.noProj = 1; swing(f, o, { dmg: 11, x: 34, both: 1, y: [0, 78], kb: 1.6, up: 7.6, sp: 1 }); } else f.noProj = 0; if (f.y <= 0) { f.aim = 0; f.vx = 0; f.t = 56; puff(f.x, 3); } } else f.want = 'crouch'; } },
+    toss(13, 32, f => ({ k: 'foot', y: 60, vx: f.face * 6.8, vy: 2.2, r: 10, dmg: 9, arc: 0.13, life: 80 })),
+    { len: 50, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { if (t < 9) { f.want = 'crouch'; if (t === 1) sfx('whirl'); } else if (t < 34) { f.want = 'ram'; f.stride = 1; f.vx = f.face * 6; if (t % 5 === 0) puff(f.x - f.face * 12, 3); if (swing(f, o, { dmg: 12, x: 32, y: [4, 66], kb: 8, up: 3.6, sp: 1 })) f.t = 34; } else { f.want = 'idle'; f.vx *= 0.8; } } },
+    { len: 46, sp: 1, lv: 4, face: 'mad', fn(f, o, t) { f.want = t < 11 ? 'kickW' : t < 30 ? 'punt' : 'idle'; f.vx = t === 11 ? f.face * 3 : f.vx * 0.8; if (t === 11) sfx('sw2'); if (t >= 11 && t < 18 && swing(f, o, { dmg: 11, x: 46, y: [8, 100], kb: 2.2, up: 9.2, sp: 1 })) sfx('bat'); } },
+  ],
+  dave: [
+    toss(14, 34, f => ({ k: 'fk', y: 60, vx: f.face * 5.8, vy: 0.8, r: 12, dmg: 10, arc: 0.05 })),
+    { len: 46, sp: 1, lv: 4, face: 'win', fn(f, o, t) { f.want = t < 11 ? 'throwW' : t < 32 ? 'palm' : 'idle'; f.vx = t < 14 ? f.face * 4.8 : f.vx * 0.75; if (t === 11) sfx('sw2'); if (t >= 11 && t < 19 && swing(f, o, { dmg: 12, x: 48, y: [10, 88], kb: 9, up: 3.4, sp: 1 })) word('HEY, BUDDY!', f.x + f.face * 20, 112); } },
+    { len: 46, sp: 1, lv: 4, fn(f, o, t) { f.want = t < 24 ? 'point' : 'idle'; if (t === 5) sfx('whistle'); if (t === 14) { sfx('bark'); G.proj.push({ k: 'guy', own: f, x: clamp(f.x - f.face * 120, -20, W + 20), y: 20, vx: f.face * 6.6, vy: 0, r: 17, d: f.face, t: 0, life: 200, rot: 0, dmg: 10, st: 20, kb: 3, up: 5 }); } } },
   ],
 };
 // Supers, for a full yellow bar. All start with a moment's pause and a banner.
 const SU = {
   gus: { len: 96, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.want = 'shake'; f.inv = 2; f.jit = Math.sin(t * 1.7) * 13; if (t % 3 === 0) for (let i = 0; i < 3; i++) G.fx.push({ k: 'drop', x: f.x, y: 34, vx: rnd(-7, 7), vy: rnd(1, 7), t: 0, n: 40 }); if (t % 14 === 1) sfx('wet'); if (t % 11 === 10 && t < 90) { f.hit = false; swing(f, o, { dmg: t > 80 ? 12 : 4, x: 130, both: 1, y: [0, 120], kb: t > 80 ? 7 : 0.6, st: 22, up: t > 80 ? 6 : 0, sp: 1, su: 1 }); } } },
-  mandi: { len: 84, sp: 1, lv: 5, su: 1, face: 'mad', fn(f, o, t) { f.want = 'glare'; f.inv = 2; f.beam = t > 14 && t < 68 ? Math.min(1, (t - 14) / 5) : 0; if (t === 14) sfx('beam'); if (f.beam && t % 9 === 0) { f.hit = false; swing(f, o, { dmg: t > 60 ? 9 : 5, x: 600, y: [26, 90], kb: t > 60 ? 8 : 0.8, st: 22, up: t > 60 ? 5 : 0, sp: 1, su: 1 }); } } },
+  mandi: { len: 104, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.inv = 2; const u = t - 28; f.want = t < 34 ? 'lotus' : 'glare'; f.lift = t < 34 ? Math.min(20, t * 1.2) + Math.sin(t * 0.25) * 3 : 0; if (t === 4) sfx('shine'); if (t === 6) word('OMMM', f.x, 92, '#c99af0'); f.beam = u > 14 && u < 62 ? Math.min(1, (u - 14) / 5) : 0; if (u === 14) sfx('beam'); if (f.beam && u % 9 === 0) { f.hit = false; swing(f, o, { dmg: u > 52 ? 11 : 6, x: 600, y: [26, 90], kb: u > 52 ? 8 : 0.8, st: 22, up: u > 52 ? 5 : 0, sp: 1, su: 1 }); } } },
   davenn: { len: 92, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.want = 'point'; f.inv = 2; if (t % 13 === 6 && t < 74) { sfx('drop'); G.proj.push({ k: 'crate', own: f, x: clamp(o.x + o.vx * 14 + rnd(-10, 10), 30, W - 30), y: 270, vx: 0, vy: -6.5, r: 17, d: f.face, t: 0, life: 120, rot: rnd(-0.2, 0.2), dmg: 8, st: 22, kb: 2, up: t > 60 ? 6 : 0, su: 1, fall: 1, multi: 0 }); } } },
   cory: { len: 86, sp: 1, lv: 5, su: 1, face: 'win', fn(f, o, t) { f.want = 'sit'; f.inv = 2; f.chair = 1; f.ghost = 1; if (t < 16) f.vx = -f.face * 1; else if (t < 74) { if (t === 16) sfx('engine'); f.vx = f.face * 7.6; if (t % 3 === 0) puff(f.x - f.face * 28, 2); if ((f.x <= 26 || f.wall < 0) && f.face < 0 || (f.x >= W - 26 || f.wall > 0) && f.face > 0) { f.face *= -1; G.shake = 7; sfx('boom'); f.hit = false; } swing(f, o, { dmg: 15, x: 42, y: [0, 70], kb: 4, up: 6.5, sp: 1, su: 1 }); } else f.vx *= 0.8; } },
   cali: { len: 96, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.want = 'sax'; f.inv = 2; f.lift = Math.abs(Math.sin(t * 0.2)) * 3; if (t === 8) sfx('sax'); if (t % 9 === 3 && t > 8 && t < 82) G.proj.push({ k: 'note', own: f, x: f.x + f.face * 30, y: 50, y0: 46 + (t % 2) * 12, vx: f.face * 5.4, vy: 0, r: 11, d: f.face, t: 0, life: 130, rot: 0, dmg: 6, st: 24, kb: 1.2, up: t > 70 ? 6 : 0, su: 1, wave: 1, c: ['#ff7ab8', '#ffd24a', '#6ad0ff', '#a98bff'][(t / 9 | 0) % 4] }); } },
@@ -612,7 +632,8 @@ const SU = {
   // Gone but for the smile (drawn in paintFight), popping up on alternate sides.
   sarah: { len: 112, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.inv = 2; f.ghost = 1; f.gone = t > 16 && t < 88 ? 1 : 0; if (t < 17) f.want = 'grin'; if (t === 8) sfx('shine'); if (t === 17) { puff(f.x, 6); sfx('whirl'); } if (f.gone) { f.want = 'jab'; const n = (t - 17) % 14; f.side = ((t - 17) / 14 | 0) & 1 ? 1 : -1; f.x += clamp(clamp(o.x + f.side * 34, 24, W - 24) - f.x, -13, 13); f.face = o.x > f.x ? 1 : -1; if (n === 11) { f.hit = false; swing(f, o, { dmg: 6, x: 60, both: 1, y: [-4, 100], kb: 0.6, st: 24, sp: 1, su: 1 }); } } else if (t >= 88) { if (t === 88) { f.hit = false; puff(f.x, 5); f.face = o.x > f.x ? 1 : -1; } f.want = t < 104 ? 'up' : 'idle'; if (t < 98) swing(f, o, { dmg: 12, x: 60, both: 1, y: [-4, 100], kb: 5, up: 8, sp: 1, su: 1 }); } } },
   austin: { len: 100, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.inv = 2; const n = (t - 4) % 22, last = t > 70; f.want = t < 4 || n < 12 ? 'batW' : 'bat'; if (t > 4 && t < 92 && n === 12) { sfx('bat'); G.shake = 4; G.proj.push({ k: 'base', own: f, x: f.x + f.face * 44, y: 48, vx: f.face * 9.5, vy: 0, r: 13, d: f.face, t: 0, life: 90, rot: 0, dmg: last ? 12 : 8, st: 26, kb: last ? 8 : 0.8, up: last ? 7 : 0, su: 1, big: 1 }); spark(f.x + f.face * 40, 48, 1); } } },
-  reed: { len: 108, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.inv = 2; const n = (t - 18) % 17, last = t > 84; f.want = t < 18 ? 'flex' : n < 9 ? 'legW' : 'leg'; if (t === 4) sfx('huge'); if (t >= 18 && t < 103 && n === 9) { sfx('boom'); G.shake = 9; for (const d of [-150, -100, -50, 50, 100, 150]) puff(f.x + d, 2); f.hit = false; swing(f, o, { dmg: last ? 11 : 6, x: 210, both: 1, y: [0, 14], kb: last ? 6 : 0.4, st: 24, up: last ? 7.4 : 0, sp: 1, su: 1 }); } } },
+  reed: { len: 104, sp: 1, lv: 5, su: 1, fn(f, o, t) { f.inv = 2; f.ghost = 1; if (t < 18) { f.want = 'flex'; if (t === 4) sfx('huge'); } else if (t < 72) { f.want = 'ram'; f.stride = 1; if (t === 18) sfx('whirl'); f.vx = f.face * 7.4; if (t % 3 === 0) puff(f.x - f.face * 16, 2); if ((o.x - f.x) * f.face < -70 || (f.x <= 26 || f.wall < 0) && f.face < 0 || (f.x >= W - 26 || f.wall > 0) && f.face > 0) { f.face *= -1; f.hit = false; } swing(f, o, { dmg: 9, x: 34, y: [0, 66], kb: 1, st: 26, sp: 1, su: 1 }); } else { f.stride = 0; f.vx *= 0.7; f.want = t < 82 ? 'tdW' : 'td'; if (t === 82) { sfx('boom'); G.shake = 11; f.hit = false; word('TOUCHDOWN', f.x, 118); for (const d of [-120, -80, -40, 40, 80, 120]) puff(f.x + d, 3); swing(f, o, { dmg: 13, x: 210, both: 1, y: [0, 16], kb: 5, up: 7.6, sp: 1, su: 1 }); } } } },
+  dave: { len: 112, sp: 1, lv: 5, su: 1, face: 'win', fn(f, o, t) { f.inv = 2; f.want = t < 10 || t > 84 ? 'win' : (t / 4 | 0) & 1 ? 'throw' : 'throwW'; if (t > 9 && t < 80 && t % 8 === 2) { sfx('throw'); G.proj.push({ k: 'fk', own: f, x: f.x + f.face * 28, y: 62, vx: f.face * rnd(5, 8), vy: rnd(-0.5, 2.4), r: 12, d: f.face, t: 0, life: 110, rot: 0, dmg: 4, st: 24, kb: 0.8, arc: 0.12, su: 1 }); } if (t === 84) { sfx('drop'); G.proj.push({ k: 'fk', big: 1, own: f, x: clamp(o.x, 60, W - 60), y: 270, vx: 0, vy: -7, r: 30, d: f.face, t: 0, life: 120, rot: 0, dmg: 10, st: 24, kb: 4, up: 7, su: 1, fall: 1 }); } } },
 };
 // mode: duel (1v1) or party. bots: computer fighters in a party, null for enough to make four.
 let G = { mode: HL || /[?&]party\b/.test(location.search) ? 'party' : 'duel', bots: null, len: 90, p: null, wait: 0, ph: 'select', t: 0, mn: 1, f: [], proj: [], fx: [], stage: Math.random() * 3 | 0, shake: 0, stop: 0, timer: 0, round: 1, ban: null, cine: null, evn: 0 };
@@ -621,7 +642,7 @@ let clock = 0;
 function newFighter(i, pid, ch, look) {
   return { i, pid, ch, c: CH[ch], look: lookOf(look, DEF[ch]), alt: false, wins: 0, hc: 0, x: W / 2 + (i ? 92 : -92), y: 0, vx: 0, vy: 0, face: i ? -1 : 1, hp: 100, meter: 0, guard: 100, st: 'idle', t: 0, m: null, hit: false, chain: false, stun: 0, combo: 0, comboT: 0, jug: 0, cd: 0, inv: 0, sink: 0, spin: 0, lift: 0, buf: null, held: 0, want: 'idle', ps: POSES(ch).idle.slice(), bt: 0, bh: 0, lag: 100 };
 }
-function resetRound() { G.f.forEach((f, i) => Object.assign(f, { x: W / 2 + (i ? 92 : -92), y: 0, vx: 0, vy: 0, face: i ? -1 : 1, hp: 100, lag: 100, guard: 100, st: 'idle', t: 0, m: null, stun: 0, combo: 0, jug: 0, cd: 0, inv: 0, sink: 0, spin: 0, lift: 0, buf: null, beam: 0, tape: 0, yarn: 0, storm: 0, chair: 0, gone: 0 })); G.proj = []; G.fx = []; G.stop = 0; G.slow = 0; G.cine = null; }
+function resetRound() { G.f.forEach((f, i) => Object.assign(f, { x: W / 2 + (i ? 92 : -92), y: 0, vx: 0, vy: 0, face: i ? -1 : 1, hp: 100, lag: 100, guard: 100, st: 'idle', t: 0, m: null, stun: 0, combo: 0, jug: 0, cd: 0, inv: 0, sink: 0, spin: 0, lift: 0, buf: null, beam: 0, tape: 0, yarn: 0, storm: 0, chair: 0, gone: 0, fort: 0 })); G.proj = []; G.fx = []; G.stop = 0; G.slow = 0; G.cine = null; }
 const word = (txt, x, y, c = '#ffd23f', big = 0) => G.fx.push({ k: 'word', txt, x: clamp(x, 46, W - 46), y, c, big, t: 0, n: 46 });
 const puff = (x, n) => { for (let i = 0; i < n; i++) G.fx.push({ k: 'puff', x: x + rnd(-6, 6), y: rnd(1, 8), vx: rnd(-1, 1), vy: rnd(0.2, 1), r: rnd(3, 7), t: 0, n: 22 }); };
 const dirt = x => { for (let i = 0; i < 2; i++) G.fx.push({ k: 'dirt', x: x + rnd(-12, 12), y: 2, vx: rnd(-1.6, 1.6), vy: rnd(2, 5), r: rnd(2, 4.5), t: 0, n: 30 }); };
@@ -661,7 +682,7 @@ function strike(v, a, m, y, dir) {
   if (v.hp <= 0) { v.hp = 0; G.slow = 50; G.shake = 12; sfx('ko'); }
   return true;
 }
-const clearMove = f => { f.gone = f.yarn = f.storm = f.snag = f.sink = f.spin = f.lift = f.tape = f.beam = f.chair = f.jit = 0; f.ghost = f.reflect = f.armor = f.stride = f.aim = f.noProj = 0; };
+const clearMove = f => { f.fort = f.gone = f.yarn = f.storm = f.snag = f.sink = f.spin = f.lift = f.tape = f.beam = f.chair = f.jit = 0; f.ghost = f.reflect = f.armor = f.stride = f.aim = f.noProj = 0; };
 function startMove(f, m) {
   f.m = m; f.st = 'move'; f.t = 0; f.hit = false; f.chain = false; f.buf = null; clearMove(f);
   if (m.snd) sfx(m.snd);
@@ -801,9 +822,10 @@ function ease(f) {
 // ════════════════════════════════════════════════════════════════════
 const AW = 360, AD = 210, PMAX = 8, LENS = [60, 90, 120], BLOCKS = [[96, 66], [264, 66], [180, 112], [70, 158], [290, 158]], BLOCK_R = 13;
 const PSP = {   // each fighter's one special: name, what it does, seconds before the next
-  gus: ['Zoomies', 'runs straight through everybody', 2.2], mandi: ['Nope', 'shoves everyone away and returns fire', 3], davenn: ['Push to Prod', 'throws a fast bit of code', 1.5],
+  gus: ['Zoomies', 'runs straight through everybody', 2.2], mandi: ['Inner Peace', 'a calm wave that shoves everyone away', 3], davenn: ['Push to Prod', 'throws a fast bit of code', 1.5],
   cory: ['Belly Flop', 'leaps, then lands on everyone below', 2.6], cali: ['Sax Solo', 'so loud it stuns whoever is in front', 2.8], levi: ['Free Kick', 'a soccer ball that bounces off the walls', 2],
-  sarah: ['Invisi-Line', 'vanishes; the next punch is a big one', 3.4], austin: ['Home Run', 'a big swing that sends everything flying', 2.2], reed: ['Dumbbell', 'lobbed over everything, lands hard', 2.2],
+  sarah: ['Invisi-Line', 'vanishes; the next punch is a big one', 3.4], austin: ['Home Run', 'a big swing that sends everything flying', 2.2], reed: ['Hail Mary', 'a long pass over everything, lands hard', 2.2],
+  dave: ['Give a Fuck', 'three little wooden ones, in a fan', 2.3],
 };
 const KOS = ['{a} sent {v} into next week.', '{v} is having a little lie down.', '{a} bonked {v}. Rude.', '{v} would like to see the manager.', '{v} fainted. Very convincingly.', '{a} got {v}. The crowd goes mild.', '{v} is napping. Do not disturb.', '{a} flattened {v} and did a dance.', '{v} saw that coming. Too late.', '{a} put {v} in time out.'];
 const BONKW = ['BONK!', 'BOINK!', 'WHAP!', 'THWACK!', 'BOP!', 'SPLAT!'];
@@ -887,9 +909,10 @@ function special(f) {
   f.sp++; f.sc = PSP[f.ch][2]; f.act = 0.35; const up = [f.x, f.y], O = (k, o) => pp.o.push(Object.assign({ k, x: f.x, y: f.y, age: 0, life: 0.5 }, o));
   if (f.ch === 'davenn') { O('t', { x: f.x + f.ax * 14, y: f.y + f.ay * 14, vx: f.ax * 290, vy: f.ay * 290, own: f, life: 1.3 }); pev('throw', ...up); }
   else if (f.ch === 'levi') { O('l', { x: f.x + f.ax * 14, y: f.y + f.ay * 14, vx: f.ax * 215, vy: f.ay * 215, own: f, life: 2.4 }); pev('kick', ...up); }
-  else if (f.ch === 'mandi') { O('g'); pev('nope', ...up, 'NOPE'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 76) bonk(o, f, d < 38 ? 1 : 0, 430, nx, ny, 0.45); } for (const o of pp.o) if ((o.k === 't' || o.k === 'l') && o.own !== f && far(f, o)[0] < 80) { o.own = f; o.vx *= -1.2; o.vy *= -1.2; o.age = 0; } }
+  else if (f.ch === 'mandi') { O('g'); pev('nope', ...up, 'OMMM'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 76) bonk(o, f, d < 38 ? 1 : 0, 430, nx, ny, 0.45); } for (const o of pp.o) if ('tlu'.includes(o.k) && o.own !== f && far(f, o)[0] < 80) { o.own = f; o.vx *= -1.2; o.vy *= -1.2; o.age = 0; } }
+  else if (f.ch === 'dave') { const a = Math.atan2(f.ay, f.ax); for (const q of [-0.32, 0, 0.32]) { const c = Math.cos(a + q), s = Math.sin(a + q); O('u', { x: f.x + c * 14, y: f.y + s * 14, vx: c * 240, vy: s * 240, own: f, life: 0.62 }); } pev('throw', ...up); }
   else if (f.ch === 'sarah') { f.van = 1.9; f.act = 0; pev('van', ...up, 'POOF!'); }
-  else if (f.ch === 'austin') { f.act = 0.28; O('m', { ax: f.ax, ay: f.ay, life: 0.25 }); let got = 0; for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 60 && nx * f.ax + ny * f.ay > 0.1 && bonk(o, f, 1, 520, nx, ny, 0.4)) got = 1; } for (const o of pp.o) if ((o.k === 't' || o.k === 'l') && o.own !== f && far(f, o)[0] < 66) { const v = Math.hypot(o.vx, o.vy) * 1.3; o.own = f; o.vx = f.ax * v; o.vy = f.ay * v; o.age = 0; got = 1; } pev(got ? 'bat' : 'kick', ...up, got ? 'HOME RUN!' : ''); }
+  else if (f.ch === 'austin') { f.act = 0.28; O('m', { ax: f.ax, ay: f.ay, life: 0.25 }); let got = 0; for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 60 && nx * f.ax + ny * f.ay > 0.1 && bonk(o, f, 1, 520, nx, ny, 0.4)) got = 1; } for (const o of pp.o) if ('tlu'.includes(o.k) && o.own !== f && far(f, o)[0] < 66) { const v = Math.hypot(o.vx, o.vy) * 1.3; o.own = f; o.vx = f.ax * v; o.vy = f.ay * v; o.age = 0; got = 1; } pev(got ? 'bat' : 'kick', ...up, got ? 'HOME RUN!' : ''); }
   else if (f.ch === 'reed') { const t = rest(f).map(o => [o, ...far(f, o)]).filter(q => q[1] < 135 && q[2] * f.ax + q[3] * f.ay > 0.6).sort((a, b) => a[1] - b[1])[0], n = t ? t[1] : 95; O('d', { vx: f.ax * n / 0.55, vy: f.ay * n / 0.55, own: f, life: 0.55 }); pev('throw', ...up); }
   else if (f.ch === 'gus') { f.st = 6; f.stT = 0.27; f.hitOn = new Set(); pev('zoom', ...up); }
   else if (f.ch === 'cali') { f.act = 0.6; O('h', { ax: f.ax, ay: f.ay }); pev('sax', ...up, 'SAX SOLO'); for (const o of rest(f)) { const [d, nx, ny] = far(f, o); if (d < 98 && nx * f.ax + ny * f.ay > 0.45) bonk(o, f, 0, 170, nx, ny, 1.1); } }
@@ -911,10 +934,10 @@ function grab(f) {
 function stepThings(dt) {
   for (let i = pp.o.length - 1; i >= 0; i--) {
     const o = pp.o[i]; o.age += dt; let gone = o.age > o.life;
-    if (o.k === 'd') { o.x = clamp(o.x + o.vx * dt, 6, AW - 6); o.y = clamp(o.y + o.vy * dt, 4, AD - 4); if (gone) { pp.o.push({ k: 'g', x: o.x, y: o.y, age: 0, life: 0.3 }); pev('flop', o.x, o.y, 'CLANG!'); for (const q of rest(o.own)) { const [d, nx, ny] = far(o, q); if (d < 40) bonk(q, o.own, 1, 300, nx, ny, 0.35); } } }
-    if (o.k === 't' || o.k === 'l') {
+    if (o.k === 'd') { o.x = clamp(o.x + o.vx * dt, 6, AW - 6); o.y = clamp(o.y + o.vy * dt, 4, AD - 4); if (gone) { pp.o.push({ k: 'g', x: o.x, y: o.y, age: 0, life: 0.3 }); pev('flop', o.x, o.y, 'THUD!'); for (const q of rest(o.own)) { const [d, nx, ny] = far(o, q); if (d < 40) bonk(q, o.own, 1, 300, nx, ny, 0.35); } } }
+    if ('tlu'.includes(o.k)) {
       o.x += o.vx * dt; o.y += o.vy * dt; const b = BLOCKS.find(b => Math.hypot(o.x - b[0], o.y - b[1]) < BLOCK_R + 6), wall = o.x < 4 || o.x > AW - 4 || o.y < 2 || o.y > AD - 2;
-      if (o.k === 't') gone = gone || wall || !!b;
+      if (o.k !== 'l') gone = gone || wall || !!b;
       else if (wall) { if (o.x < 4 || o.x > AW - 4) o.vx = (o.x < 4 ? 1 : -1) * Math.abs(o.vx); else o.vy = (o.y < 2 ? 1 : -1) * Math.abs(o.vy); pev('thud', o.x, o.y); }
       else if (b) { const [, nx, ny] = far({ x: b[0], y: b[1] }, o), q = o.vx * nx + o.vy * ny; if (q < 0) { o.vx -= 2 * q * nx; o.vy -= 2 * q * ny; pev('thud', o.x, o.y); } }
       if (!gone) for (const q of rest(o.own)) if (Math.hypot(q.x - o.x, q.y - o.y) < bulk(q) + 5) { const s = Math.hypot(o.vx, o.vy) || 1; bonk(q, o.own, 1, 260, o.vx / s, o.vy / s, 0.3); gone = true; break; }
@@ -947,7 +970,7 @@ function endParty() {
 const pview = () => ({ sid: SID, ht: Math.round(performance.now()), ph: G.ph, mn: G.mn, stg: G.stage, tl: G.ph === 'pplay' ? Math.max(0, Math.ceil(G.len - G.t / 60)) : G.ph === 'pcount' ? Math.max(1, Math.ceil(3 - G.t / 60)) : 0,
   R: pp.pl.map(f => [f.n, f.ch, f.look.join(''), f.alt, P.has(f.pid) && P.get(f.pid).here ? 0 : 1, f.pid, f.name]),
   P: pp.pl.map(f => [f.n, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10, f.fx, f.hp, f.st, Math.round(f.k), f.sz, (f.inv > 0.3 ? 1 : 0) | (f.swing > 0 ? 2 : 0) | (f.chick > 0 ? 4 : 0) | (f.mv ? 8 : 0) | (f.act > 0 ? 16 : 0) | (f.van > 0 ? 32 : 0), f.score, Math.round(Math.atan2(f.ay, f.ax) * 10) / 10]),
-  O: pp.o.map(o => [o.k, Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(('bcsw'.includes(o.k) ? o.life - o.age : 'tl'.includes(o.k) ? o.age : o.age / o.life) * 100) / 100].concat(o.k === 'h' || o.k === 'm' ? [Math.round(Math.atan2(o.ay, o.ax) * 100) / 100] : [])),
+  O: pp.o.map(o => [o.k, Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(('bcsw'.includes(o.k) ? o.life - o.age : 'tlu'.includes(o.k) ? o.age : o.age / o.life) * 100) / 100].concat(o.k === 'h' || o.k === 'm' ? [Math.round(Math.atan2(o.ay, o.ax) * 100) / 100] : [])),
   E: pp.ev.map(e => e.slice(0, 6)), A: G.ph === 'pend' ? pp.a : null });
 
 // ════════════════════════════════════════════════════════════════════
@@ -1151,6 +1174,8 @@ function hiss(freq, dur, vol = 0.3, at = 0, type = 'lowpass') { if (tape && !tap
 const SFX = {
   sw: () => hiss(1800, 0.08, 0.16, 0, 'bandpass'), sw2: () => hiss(1000, 0.14, 0.25, 0, 'bandpass'), hit: () => { hiss(1400, 0.09, 0.6); tone(190, 70, 0.1, 'triangle', 0.4); }, hit2: () => { hiss(900, 0.2, 0.9); tone(150, 40, 0.24, 'triangle', 0.6); tone(420, 90, 0.12, 'square', 0.08); },
   block: () => { tone(520, 400, 0.07, 'square', 0.08); hiss(3000, 0.05, 0.2); }, thud: () => { tone(90, 35, 0.2, 'sine', 0.6); hiss(400, 0.15, 0.4); }, boom: () => { tone(80, 25, 0.5, 'sine', 0.9); hiss(500, 0.4, 0.8); }, jump: () => tone(220, 460, 0.12, 'triangle', 0.16), throw: () => { hiss(1500, 0.14, 0.25, 0, 'bandpass'); tone(300, 620, 0.1, 'triangle', 0.12); },
+  whistle: () => { tone(1500, 2600, 0.12, 'sine', 0.25); tone(2600, 1700, 0.2, 'sine', 0.25, 0.14); },
+  build: () => { for (let i = 0; i < 4; i++) { hiss(900, 0.05, 0.5, i * 0.05); tone(300 + i * 60, 130, 0.06, 'square', 0.2, i * 0.05); } },
   bat: () => { tone(1500, 500, 0.07, 'square', 0.3); hiss(2600, 0.09, 0.5); tone(240, 90, 0.16, 'triangle', 0.4, 0.02); }, shine: () => { [1320, 1760, 2640].forEach((n, i) => tone(n, n, 0.16, 'triangle', 0.16, i * 0.07)); }, huge: () => { tone(70, 260, 0.45, 'sawtooth', 0.22); tone(35, 130, 0.45, 'square', 0.12); },
   sax: () => { [[392, 0], [466, 0.14], [523, 0.28], [587, 0.42], [698, 0.62], [587, 0.8], [523, 0.94], [466, 1.08], [392, 1.22]].forEach(([n, d]) => { tone(n * 0.94, n, 0.2, 'sawtooth', 0.12, d); tone(n * 0.47, n / 2, 0.2, 'square', 0.05, d); }); }, storm: () => { hiss(500, 1.3, 0.35); tone(70, 210, 1.3, 'sawtooth', 0.14); },
   bark: () => { for (const d of [0, 0.16]) { tone(330, 150, 0.1, 'sawtooth', 0.22, d); hiss(900, 0.08, 0.3, d); } }, yip: () => tone(700, 1100, 0.09, 'triangle', 0.14), dig: () => { for (let i = 0; i < 6; i++) hiss(700, 0.06, 0.4, i * 0.07); }, whirl: () => { for (let i = 0; i < 4; i++) tone(260 + i * 60, 420 + i * 60, 0.09, 'triangle', 0.13, i * 0.08); }, nope: () => { tone(300, 210, 0.16, 'sawtooth', 0.14); tone(200, 140, 0.22, 'sawtooth', 0.14, 0.13); }, tape: () => { for (let i = 0; i < 9; i++) tone(1500 + i * 60, 1400, 0.015, 'square', 0.05, i * 0.018); }, click: () => tone(900, 300, 0.05, 'square', 0.1), tick: () => tone(660, 520, 0.05, 'triangle', 0.14), wet: () => hiss(2600, 0.22, 0.4, 0, 'highpass'), beam: () => { tone(180, 1300, 0.9, 'sawtooth', 0.13); tone(182, 1310, 0.9, 'sawtooth', 0.1); }, drop: () => tone(1100, 240, 0.5, 'sine', 0.13), engine: () => { tone(60, 190, 1.1, 'sawtooth', 0.2); hiss(300, 1, 0.3); },
@@ -1316,7 +1341,7 @@ function thing(k) {
 }
 const putThing = (k, x, y, s = 1) => cx.drawImage(thing(k), Math.round(x - 20 * s), Math.round(y - 34 * s), 40 * s, 44 * s);
 // What a small fighter can look like, and the sprites to make ahead for it.
-const PACT = { gus: 'run|r|0|bite|', mandi: 'palm||0|mad|', davenn: 'throw||0|mad|', cory: 'flop||0|win|', cali: 'sax||0||', levi: 'kick||0|mad|', sarah: 'grin||0|win|', austin: 'bat||0|mad|', reed: 'throw||0|mad|' };
+const PACT = { gus: 'run|r|0|bite|', mandi: 'lotus||0||', davenn: 'throw||0|mad|', cory: 'flop||0|win|', cali: 'sax||0||', levi: 'kick||0|mad|', sarah: 'grin||0|win|', austin: 'bat||0|mad|', reed: 'throw||0|mad|', dave: 'throw||0|win|' };
 function partyFrame(ch, st, fl, walk) {
   const dog = ch === 'gus', n = (k, m) => (clock * k | 0) % m;
   if (st === 1) return 'fall||0|ko|'; if (st === 3) return 'fall||0|hurt|'; if (st === 2) return `dizzy|d|${n(0.07, 4)}|hurt|`; if (st === 6) return `run|r|${n(0.55, 6)}|bite|`; if (st === 5) return PACT.cory;
@@ -1329,7 +1354,7 @@ function warmParty(list, st) {   // list of [fighter, look, other colours]
   const sets = list.map(([ch, look, alt]) => PSET(ch).map(n => [ch, look, alt, n, PS])); for (let i = 0; i < 30; i++) for (const s of sets) if (s[i]) queue.push(s[i]);
   if (st === '') return; for (const k of ['x' + st, 'b', 'c', 's', 'w', 'crown']) queue.push(() => thing(k));
   const w = (...a) => queue.push(() => lettering(...a).k); for (const d of '0123456789') { w(d, 16, '#f0b53a', true); w(d, 16, '#ff4a2e', true); w(d, 8); } for (const n of '321') w(n, 56, 'gold'); for (let i = 0; i < 8; i++) w(String(i + 1), 8, PCOL[i]); for (const l of LETTERS) w(l, 8); for (let i = 0; i < 40; i++) { w(String(i), 8); w(String(i), 8, '#ffcf4a'); } for (let i = 1; i < 9; i++) w(String(i), 8, '#ffffff'); for (const c of ['1', '2', '0', '9']) w(c, 8, '#f0b53a'); w('</>', 8, '#b8ffd2');
-  for (const t of BONKW.concat('SQUAWK!', 'NOPE', 'SAX SOLO', 'FLOP!', 'WHEEE!', 'CHICKEN!', 'PFFFT!', 'YUM!', 'HUGE!', 'TINY!', 'BOO!', 'POOF!', 'CLANG!', 'HOME RUN!')) w(t, 14, 'gold'); w('BRAWL!', 40, 'red'); for (const c of ['#ff8a2e88', '#3cf08a77', '#cfe0ff55']) queue.push(() => disc(c)); queue.push(() => ball(7, '#e8e8ee')); queue.push(() => ball(5, '#a3abbd'));
+  for (const t of BONKW.concat('SQUAWK!', 'OMMM', 'SAX SOLO', 'FLOP!', 'WHEEE!', 'CHICKEN!', 'PFFFT!', 'YUM!', 'HUGE!', 'TINY!', 'BOO!', 'POOF!', 'THUD!', 'HOME RUN!')) w(t, 14, 'gold'); w('BRAWL!', 40, 'red'); for (const c of ['#ff8a2e88', '#3cf08a77', '#cfe0ff55']) queue.push(() => disc(c)); queue.push(() => ball(7, '#e8e8ee')); if (list.some(l => l[0] === 'dave')) queue.push(() => woodWord(1)); 
 }
 const looks = {}, lookList = s => looks[s] || (looks[s] = s.split('').map(Number)), tags = new WeakMap();
 // The small sprite for a frame. Found by strings already made, as this runs 16 times a picture.
@@ -1372,8 +1397,9 @@ function drawParty(V, mine) {
   for (const o of V.O) { const [k, x, y, a] = o, X = PX(x), Y = PY(y);
     if ('bcsw'.includes(k)) { if (a < 3 && (clock >> 3) & 1) continue; L.push([y, () => { dim(0.35, () => circ(cx, '#000', X, Y, 9, 3)); putThing(k, X, Y - 1 - Math.abs(Math.sin(clock * 0.06 + x)) * 3, 0.9); }]); }
     else if (k === 't') L.push([y, () => { dim(0.4, () => circ(cx, '#000', X, Y, 6, 2)); cx.globalCompositeOperation = 'lighter'; glow(cx, '#3cf08a77', X, Y - 20, 16); cx.globalCompositeOperation = 'source-over'; tx('</>', X, Y - 16, 8, '#b8ffd2'); }]);
+    else if (k === 'u') L.push([y, () => { dim(0.4, () => circ(cx, '#000', X, Y, 10, 3)); const q = woodWord(1); cx.save(); cx.translate(X, Math.round(Y - 20)); cx.rotate(Math.sin(a * 12) * 0.25); cx.drawImage(q, -q.width / 2, -q.height / 2); cx.restore(); }]);
     else if (k === 'l') L.push([y, () => { const h = Math.abs(Math.sin(a * 7)) * 12; dim(0.4, () => circ(cx, '#000', X, Y, 6, 2)); cx.save(); cx.translate(X, Math.round(Y - 7 - h)); sphere(7, '#e8e8ee'); cx.rotate(a * 9); g = cx; ell(0, 0, 2.4, 2.4, INK); for (let i = 0; i < 5; i++) ell(Math.cos(i * 1.257) * 6, Math.sin(i * 1.257) * 6, 1.4, 1.4, INK); cx.restore(); }]);
-    else if (k === 'd') L.push([y, () => { const h = Math.sin(Math.min(1, a) * Math.PI) * 46 + 18 * (1 - a); dim(0.5, () => circ(cx, '#000', X, Y, 9, 3.6)); cx.save(); cx.translate(X, Math.round(Y - 6 - h)); cx.rotate(a * 5); dumbbell(5); cx.restore(); }]);
+    else if (k === 'd') L.push([y, () => { const h = Math.sin(Math.min(1, a) * Math.PI) * 46 + 18 * (1 - a); dim(0.5, () => circ(cx, '#000', X, Y, 9, 3.6)); cx.save(); cx.translate(X, Math.round(Y - 6 - h)); cx.rotate((o[5] || 0)); football(0.9); cx.restore(); }]);
     else if (k === 'f') L.push([y + 20, () => { for (let i = 0; i < 6; i++) { cx.globalAlpha = 0.5 * (1 - a); circ(cx, i % 2 ? '#9fc24a' : '#7a9a38', X + Math.sin(i * 2.1) * (14 + a * 34), Y - 8 + Math.cos(i * 2.1) * (6 + a * 16) - a * 14, 8 + a * 10, 6 + a * 7); } cx.globalAlpha = 1; }]);
   }
   for (const p of V.P) { const [n, x, y, fx, hp, st, k, sz, fl, sc, aim] = p, r = R.get(n); if (!r) continue; L.push([y, () => {
@@ -1621,7 +1647,7 @@ function txt(s, x, y, size, c, al = 'center', big16) { const t = lettering(s, si
 // name is pose, cycle, step, face and chair; all face right, and are flipped.
 const SPR = new Map(), queue = []; let spriteMiss = 0;
 // The pose alone decides the face, so the list of sprites is short and complete.
-const CALM = { idle: 1, crouch: 1, block: 1, jump: 1, run: 1, sax: 1 }, GLAD = { win: 1, flop: 1, sit: 1, grin: 1, lift: 1 };
+const CALM = { idle: 1, crouch: 1, block: 1, jump: 1, run: 1, sax: 1, lotus: 1 }, GLAD = { win: 1, flop: 1, sit: 1, grin: 1, lift: 1 };
 function frameOf(f) {
   let w = f.want || 'idle'; const dog = f.ch === 'gus', c = clock, step = (k, n) => ((Math.floor(c * k / (Math.PI * 2) * n) + f.i * 2) % n + n) % n; let kind = '', n = 0;
   if (f.spin) { w = 'win'; kind = 's'; n = Math.round(f.spin / 45) & 7; }
@@ -1655,9 +1681,9 @@ const HURT = ['hurt||0|hurt|', 'fall||0|hurt|', 'down||0|hurt|', 'fall||0|ko|', 
 const SETS = {
   gus: [...many('idle|b', 4), ...many('run|r', 6), ...one(['jump', 'block', 'crouch'], ''), ...one(NORMAL, 'bite'), ...HURT, ...many('run|r', 6, 'bite'), 'shake||0|mad|', ...many('win|g', 4, 'win')],
   human: [...many('idle|b', 4), ...many('idle|w', 8), ...one(['jump', 'block', 'crouch'], ''), ...one(NORMAL, 'mad'), ...HURT, 'win||0|win|'],
-  mandi: [...one(['throwW', 'throw', 'palm', 'glare'], 'mad'), ...many('win|s', 8, 'mad')], davenn: [...one(['throwW', 'throw', 'low', 'point'], 'mad'), ...many('ram|r', 6, 'mad')], cory: [...one(['throwW', 'bowl'], 'mad'), ...many('ram|r', 6, 'mad'), 'flop||0|win|', 'sit||0|win|1'],
-  cali: ['throwW||0|mad|', 'throw||0|mad|', 'flop||0|win|', 'hook||0|mad|', 'sax||0||'], levi: one(['ski', 'dunkW', 'dunk', 'point'], 'mad'),
-  sarah: [...one(['throwW', 'throw', 'liftW', 'stompW', 'stomp'], 'mad'), ...one(['lift', 'grin'], 'win')], austin: one(['throwW', 'throw', 'batW', 'bat', 'slide'], 'mad'), reed: one(['throwW', 'throw', 'flex', 'legW', 'leg'], 'mad'),
+  mandi: [...one(['pitchW', 'pitch', 'warrior', 'net', 'glare'], 'mad'), 'lotus||0||'], davenn: [...one(['throwW', 'throw', 'low', 'point'], 'mad'), ...many('ram|r', 6, 'mad')], cory: [...one(['throwW', 'bowl'], 'mad'), ...many('ram|r', 6, 'mad'), 'flop||0|win|', 'sit||0|win|1'],
+  cali: ['throwW||0|mad|', 'throw||0|mad|', 'flop||0|win|', 'hook||0|mad|', 'sax||0||'], levi: one(['throwW', 'palm', 'dunkW', 'dunk', 'point'], 'mad'),
+  sarah: [...one(['throwW', 'throw', 'liftW', 'stompW', 'stomp'], 'mad'), ...one(['lift', 'grin'], 'win')], austin: one(['throwW', 'throw', 'batW', 'bat', 'slide'], 'mad'), dave: [...one(['throwW', 'throw', 'palm', 'point'], 'mad'), 'throwW||0|win|', 'throw||0|win|'], reed: [...one(['throwW', 'throw', 'flex', 'punt', 'tdW', 'td'], 'mad'), ...many('ram|r', 6, 'mad')],
 };
 let warmSig = '';
 function warm(list) {   // list of [ch, look, alt]
@@ -1674,8 +1700,9 @@ function warmWords(fs) {
   for (const f of fs) { const n = f.c.name.toUpperCase(); w(n, 8); w(n + ' WINS', 34, 'gold'); f.c.wins.forEach(l => w(l, 8)); w(f.c.su[0].toUpperCase(), 30, f.i ? 'ice' : 'gold'); }
   w('Nobody wins that one', 8); for (const f of fs) for (const t of [', without a scratch', ' takes the round']) w(f.c.name + t, 8);
   for (let i = 3; i < 14; i++) w(i + ' HITS', 18, 'red'); for (const t of BANNERS) w(t, 38, t === 'BRAWL!' ? 'red' : 'gold');
-  w('CPU', 8, '#8f93a6'); w('SUPER', 8, '#ffcf4a'); w('SUPER', 8, '#ff7a2e'); w('PRESS ANY BUTTON', 8, '#f0b53a'); w('slurp', 8, '#d0687a'); for (const t of ['SHRUG', 'NOPE', 'GUARD BROKEN']) w(t, 8, '#f0c45a'); for (const t of ['{ }', '</>', '404', 'git', ';']) w(t, 8, '#b8ffd2');
-  for (const c of [...Object.values(SHINE), '#ff8a2e88', '#5fb8ff99', '#ff5a7a99']) queue.push(() => disc(c)); for (const [r, c] of [[6, '#b5c832'], [9, '#4a3078'], [8, '#e6dfcd'], [7, '#e8e8ee'], [5, '#f0ebde'], [10, '#f3eee2'], [7, '#a3abbc']]) queue.push(() => ball(r, c));
+  if (fs.some(f => f.ch === 'dave')) for (const s of [2, 5]) queue.push(() => woodWord(s));
+  w('CPU', 8, '#8f93a6'); w('SUPER', 8, '#ffcf4a'); w('SUPER', 8, '#ff7a2e'); w('PRESS ANY BUTTON', 8, '#f0b53a'); w('slurp', 8, '#d0687a'); for (const t of ['SHRUG', 'OMMM', 'DENIED', 'TOUCHDOWN', 'HEY, BUDDY!', 'GUARD BROKEN']) w(t, 8, '#f0c45a'); for (const t of ['{ }', '</>', '404', 'git', ';']) w(t, 8, '#b8ffd2');
+  for (const c of [...Object.values(SHINE), '#ff8a2e88', '#5fb8ff99', '#ff5a7a99']) queue.push(() => disc(c)); for (const [r, c] of [[6, '#b5c832'], [9, '#4a3078'], [8, '#e6dfcd'], [7, '#e8e8ee'], [5, '#f0ebde'], [10, '#f3eee2'], [7, '#a3abbc'], [7, '#d2dc48']]) queue.push(() => ball(r, c));
 }
 // A slice of that work each frame, leaving the picture time to move.
 function warmStep(ms) { const t = performance.now(); while (queue.length) { warmOne(queue.shift()); if (performance.now() - t > ms) break; } }
@@ -1690,21 +1717,31 @@ function putFighter(f, x, y, o = {}) {
 }
 let camX = W / 2, camAt = 0; const l0 = () => Math.round(camX - VW / 2);
 const balls = {}, ball = (r, c) => { if (!balls[c]) { const k = mk(2 * r + 2, 2 * r + 2), x = k.getContext('2d'); x.translate(r + 1, r + 1); const q = x.createRadialGradient(-r * 0.35, -r * 0.4, 0, 0, 0, r); q.addColorStop(0, shade(c, 0.55)); q.addColorStop(0.35, c); q.addColorStop(1, shade(c, -0.8)); x.fillStyle = q; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); balls[c] = freeze(k); } return balls[c]; }, sphere = (r, c) => cx.drawImage(ball(r, c), -r - 1, -r - 1);
-const SHINE = { ball: '#b8d02a66', flop: '#d8487a66', code: '#3cf08a77', bowl: '#8a5af066', volley: '#e8e2d466', soccer: '#cfe0ff55', note: '#ffd24a66', base: '#e8e2d466', tray: '#8fdcff77', bell: '#cfe0ff55' };
-const dumbbell = r => { g = cx; ln(4, INK, -8, 0, 8, 0); ln(2, '#b9bec8', -8, 0, 8, 0); for (const x of [-8, 8]) { cx.save(); cx.translate(x, 0); sphere(r, r === 5 ? '#a3abbd' : '#a3abbc'); cx.restore(); } };
+const SHINE = { ball: '#b8d02a66', code: '#3cf08a77', bowl: '#8a5af066', volley: '#e8e2d466', soccer: '#cfe0ff55', note: '#ffd24a66', base: '#e8e2d466', bell: '#cfe0ff55', foot: '#e0a06a55', soft: '#d2dc4855', fk: '#ffcf8a55' };
+// Dave's little wooden word, cut from one plank. s: how many pixels to a dot.
+const woods = {}, WORD = ['1111 1001 0111 1001', '1000 1001 1000 1010', '1110 1001 1000 1100', '1000 1001 1000 1010', '1000 0110 0111 1001'];
+function woodWord(s) {
+  if (woods[s]) return woods[s]; const n = Math.round(s * 1.5), k = mk(19 * n + 5, 5 * n + 6), x = k.getContext('2d'), on = (dx, dy, f) => WORD.forEach((l, j) => [...l].forEach((c, i) => { if (c === '1') { x.fillStyle = f(i, j); x.fillRect(2 + i * n + dx, 2 + j * n + dy, n, n); } }));
+  for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]]) on(a, b, () => INK); on(1, 1, () => '#5c3a1e'); on(1, 2, () => '#5c3a1e'); on(0, 0, (i, j) => (i * 3 + j) % 4 ? '#d09a58' : '#bd8544');
+  WORD.forEach((l, j) => [...l].forEach((c, i) => { if (c === '1' && (!j || WORD[j - 1][i] !== '1')) { x.fillStyle = '#f0c88c'; x.fillRect(2 + i * n, 2 + j * n, n, 1); } })); return woods[s] = freeze(k);
+}
+const football = s => { g = cx; ell(0, 0, 9.6 * s, 6 * s, INK); ell(0, 0, 8.6 * s, 5 * s, '#6a3418'); ell(0.6 * s, -1 * s, 7 * s, 3.4 * s, '#9a5830'); ell(1.6 * s, -2.2 * s, 3.4 * s, 1.1 * s, '#c98452'); ln(1, '#f1ece0', -3 * s, -0.6 * s, 3 * s, -0.6 * s); for (const i of [-2, 0, 2]) ln(1, '#f1ece0', i * s, -2 * s, i * s, 0.8 * s); };
+const dumbbell = r => { g = cx; ln(4, INK, -8, 0, 8, 0); ln(2, '#b9bec8', -8, 0, 8, 0); for (const x of [-8, 8]) { cx.save(); cx.translate(x, 0); sphere(r, '#a3abbc'); cx.restore(); } };
 // All that is left of Sarah when the aligners are in.
 function smile(x, y, s) { const q = (a, b, w, h, c) => rect(cx, c, Math.round(x + a * s), Math.round(y + b * s), Math.round(w * s), Math.round(h * s)); q(-7, -3, 14, 3, INK); q(-6, 0, 12, 2, INK); q(-4, 2, 8, 2, INK); q(-6, -2, 12, 2, '#ffffff'); q(-4, 0, 8, 2, '#dff3ff'); for (const a of [-4, -2, 0, 2, 4]) q(a, -2, 0.6, 3, '#8fb8cc'); const k = clock >> 3 & 7; if (k < 3) { q(6, -7 + k, 1, 5, '#ffffff'); q(4, -5 + k, 5, 1, '#ffffff'); } }
 function drawProj(p) {
-  cx.save(); cx.translate(Math.round(p.x), Math.round(FLOOR - p.y)); g = cx; if (p.k !== 'crate') { cx.globalCompositeOperation = 'lighter'; glow(cx, SHINE[p.k], 0, 0, 20); cx.globalCompositeOperation = 'source-over'; }
+  cx.save(); cx.translate(Math.round(p.x), Math.round(FLOOR - p.y)); g = cx; if (p.k !== 'crate' && p.k !== 'guy') { cx.globalCompositeOperation = 'lighter'; glow(cx, SHINE[p.k], 0, 0, 20); cx.globalCompositeOperation = 'source-over'; }
   if (p.k === 'ball') { sphere(6, '#b5c832'); cx.rotate(p.rot); ln(1, '#eef2c4', -5, -2, -2, 0, -5, 3); ln(1, '#eef2c4', 5, -2, 2, 0, 5, 3); }
-  else if (p.k === 'flop') { cx.rotate(p.rot * 1.6); limb(-8, 0, 4.4, 8, 0, 4.8, '#2f8a96'); ln(1.6, '#c23a63', 6, 0, -1, -3.4); ln(1.6, '#c23a63', 6, 0, -1, 3.4); }
   else if (p.k === 'code') { for (let i = 1; i < 5; i++) { cx.globalAlpha = 0.5 - i * 0.1; cx.fillStyle = '#3cf08a'; cx.fillRect(-p.d * (12 + i * 8) - 4, -3 + i % 3 * 3, 7, 1); } cx.globalAlpha = 1; txt(p.txt, 1, 4, 8, '#b8ffd2'); }
   else if (p.k === 'bowl') { sphere(9, '#4a3078'); cx.rotate(p.rot); for (const [a, b] of [[3, -2], [5.4, 1.4], [1.4, 1.8]]) ell(a, b, 1.1, 1.1, INK); }
   else if (p.k === 'volley') { sphere(8, '#e6dfcd'); cx.rotate(p.rot); ln(1, '#5b6bb0', -7, -2, 0, 1, 7, -2); ln(1, '#5b6bb0', 0, 1, 0, 8); ln(1, '#c9a23a', -6, 3, -1, 3); }
   else if (p.k === 'soccer') { sphere(7, '#e8e8ee'); cx.rotate(p.rot); ell(0, 0, 2.4, 2.4, INK); for (let i = 0; i < 5; i++) ell(Math.cos(i * 1.257) * 6, Math.sin(i * 1.257) * 6, 1.5, 1.5, INK); }
   else if (p.k === 'base') { const r = p.big ? 10 : 5; for (let i = 1; i < 4; i++) { cx.globalAlpha = 0.4 - i * 0.1; rect(cx, '#fff6e0', -p.d * (r + i * 9) - 4, -1, 8, 2); } cx.globalAlpha = 1; sphere(r, p.big ? '#f3eee2' : '#f0ebde'); cx.rotate(p.rot); ln(1, '#c8322a', -r * 0.6, -r * 0.7, -r * 0.2, 0, -r * 0.6, r * 0.7); ln(1, '#c8322a', r * 0.6, -r * 0.7, r * 0.2, 0, r * 0.6, r * 0.7); }
   else if (p.k === 'bell') { cx.rotate(p.rot * 0.5); dumbbell(7); }
-  else if (p.k === 'tray') { const o = (clock >> 2 & 1) * 3 + 1, d = p.d; for (const s of [-1, 1]) { rect(cx, INK, -10, s > 0 ? o - 1 : -o - 6, 20, 7); rect(cx, '#bfeaff', -9, s > 0 ? o : -o - 5, 18, 5); rect(cx, '#ffffff', -9, s > 0 ? o : -o - 2, 18, 2); for (let i = -6; i < 9; i += 4) rect(cx, '#6aa8c4', i, s > 0 ? o : -o - 5, 1, 5); } rect(cx, INK, d > 0 ? -12 : 9, -o - 4, 3, 2 * o + 8); rect(cx, '#8fd0ea', d > 0 ? -11 : 9, -o - 3, 2, 2 * o + 6); }
+  else if (p.k === 'fk') { const q = woodWord(p.big ? 5 : 2); cx.rotate(p.big ? Math.sin(p.t * 0.2) * 0.08 : Math.sin(p.t * 0.25) * 0.3); cx.drawImage(q, -(q.width >> 1), -(q.height >> 1)); }
+  else if (p.k === 'guy') { const q = sprite('gus', 0, false, `run|r|${Math.floor(p.t * 0.55 / 6.283 * 6) % 6}||`, SIZE); if (p.d < 0) cx.scale(-1, 1); cx.drawImage(q.c, q.x, q.y + Math.round(p.y)); }
+  else if (p.k === 'foot') { cx.rotate(Math.atan2(-p.vy, p.vx)); football(1.15); }
+  else if (p.k === 'soft') { sphere(7, '#d2dc48'); cx.rotate(p.rot); ln(1, '#b8402e', -4, -5, -2, 0, -4, 5); ln(1, '#b8402e', 4, -5, 2, 0, 4, 5); }
   else if (p.k === 'note') { for (const [o, c] of [[1, INK], [0, p.c]]) { ell(-4 + o, 6 + o, 4, 3, c, -0.3); rect(cx, c, -2 + o, -9 + o, 2, 15); rect(cx, c, o, -9 + o, 7, 3); rect(cx, c, 5 + o, -7 + o, 2, 5); } }
   else if (p.k === 'crate') { cx.rotate(p.rot); rect(cx, INK, -17, -16, 34, 32); rect(cx, '#6b4526', -16, -15, 32, 30); for (let i = 0; i < 4; i++) { rect(cx, '#8f6236', -16, -14 + i * 7.6, 32, 5); rect(cx, '#b5834c', -16, -14 + i * 7.6, 32, 1); } ln(4, '#4a2c18', -13, -12, 13, 12); ln(2, '#a87642', -13, -12, 13, 12); }
   cx.restore();
@@ -1735,6 +1772,10 @@ function paintFight() {
     if (f.beam) { const x0 = f.x + f.face * 14, y0 = FLOOR - 92, n = 6 + Math.sin(clock) * 2; g = cx; cx.globalCompositeOperation = 'lighter'; for (const [w, c] of [[n + 12, '#4a0a20'], [n + 5, '#b01f4a'], [n, '#ff7a90'], [n * 0.4, '#ffffff']]) ln(w * f.beam, c, x0, y0, x0 + f.face * 600, y0 + 8); glow(cx, '#ff5a7a99', x0, y0, 26); cx.globalCompositeOperation = 'source-over'; }
     if (f.yarn > 0) { const s = f.face, x0 = f.x + s * 40, n = Math.max(0, f.yarn - 14), y0 = FLOOR - 66, pts = q => { const a = []; for (let i = 0; i <= 12; i++) a.push(x0 + s * n * i / 12, y0 + Math.sin(i * 1.5 + clock * 0.5) * (f.snag ? 1 : 4) + q); return a; }; g = cx; ln(4, INK, ...pts(0)); ln(2, '#e56aa8', ...pts(0)); const x = x0 + s * n; ln(3.4, INK, x, y0, x + s * 9, y0, x + s * 11, y0 + 4, x + s * 7, y0 + 5); ln(1.6, '#d6dbe4', x, y0, x + s * 9, y0, x + s * 11, y0 + 4, x + s * 7, y0 + 5); }
     if (f.storm > 0) for (const s of [-1, 1]) { const x = Math.round(f.x + s * f.storm), x1 = s > 0 ? W + 20 : -20; cx.globalAlpha = 0.42; rect(cx, '#5a2aa8', Math.min(x, x1), 0, Math.abs(x1 - x), H); cx.globalAlpha = 1; for (let i = 0; i < 18; i++) rect(cx, i & 1 ? '#c9a2ff' : '#ffffff', x + Math.round(Math.sin(i * 2.1 + clock * 0.4) * 3) - 1, i * 15, 3, 15); }
+    if (f.fort > 0) {   // Levi's wall, seen a little from the side
+      const h = Math.round(100 * f.fort), x = Math.round(f.x + f.face * 48) - 15, y = FLOOR + 2 - h; rect(cx, INK, x - 1, y - 1, 32, h + 2);
+      for (let i = 0; i < h; i += 13) { const n = Math.min(12, h - i); rect(cx, i / 13 & 1 ? '#96683a' : '#a87642', x, y + i, 30, n); rect(cx, '#cf9f66', x, y + i, 30, 1); rect(cx, '#5c3a1e', x, y + i + n - 1, 30, 1); rect(cx, '#7a5228', x + 7 + i % 11, y + i + 5, 9, 1); }
+      g = cx; if (h > 60) { ln(5, '#4a2c16', x + 4, y + h - 5, x + 26, y + 5); ln(3, '#c08a4e', x + 4, y + h - 5, x + 26, y + 5); } for (const q of [0, 26]) { rect(cx, '#6b4526', x + q, y, 4, h); rect(cx, '#8f6236', x + q, y, 1, h); } }
     if (f.tape > 0) { const x0 = Math.round(f.x + f.face * 28), n = Math.round(f.tape), lx = f.face > 0 ? x0 : x0 - n; rect(cx, INK, lx, FLOOR - 11, n, 6); rect(cx, '#d9a82a', lx, FLOOR - 10, n, 4); rect(cx, '#fbe08a', lx, FLOOR - 10, n, 1); for (let i = 6; i < n; i += 7) rect(cx, INK, x0 + f.face * i, FLOOR - 8, 1, 2); rect(cx, INK, x0 - 7, FLOOR - 19, 14, 15); rect(cx, '#8f2a22', x0 - 6, FLOOR - 18, 12, 13); rect(cx, '#d0584a', x0 - 6, FLOOR - 18, 12, 1); }
     if (f.st === 'dizzy') for (let i = 0; i < 4; i++) { const q = clock * 0.12 + i * 1.57; rect(cx, '#f0c45a', Math.round(f.x + Math.cos(q) * 15), Math.round(FLOOR - f.c.h * 1.32 - 12 + Math.sin(q) * 4), 3, 3); }
   }
@@ -1830,7 +1871,7 @@ if (HL) {
 // ════════════════════════════════════════════════════════════════════
 const homeErr = s => { $('homeErr').textContent = s; };
 function portrait(c, ch, look) { figure(c, ch, POSES(ch).idle, lookOf(look, DEF[ch]), { face: 'mad' }, c.width * 0.47, c.height * 0.95, ch === 'gus' ? 1.05 : 1.12, 1); }
-function paintHome() { const c = $('cast4'), x = c.getContext('2d'), t = mk(220, 140); x.clearRect(0, 0, c.width, c.height); [['cali', 130, 'win', 1], ['levi', 344, 'win', -1], ['cory', 176, 'win', 1], ['mandi', 30, 'jab', 1], ['davenn', 402, 'jab', -1], ['austin', 92, 'batW', 1], ['sarah', 268, 'idle', -1], ['reed', 306, 'flex', -1], ['gus', 222, 'jab', -1]].forEach(([ch, px, pose, d]) => { figure(t, ch, POSES(ch)[pose], lookOf(myLook(ch), DEF[ch]), { face: pose === 'win' ? 'win' : 'mad', prop: pose }, 110, 125, 1.18, d); x.drawImage(t, px - 110, 0); }); }
+function paintHome() { const c = $('cast4'), x = c.getContext('2d'), t = mk(220, 140); x.clearRect(0, 0, c.width, c.height); [['cali', 116, 'win', 1], ['levi', 362, 'win', -1], ['cory', 158, 'win', 1], ['dave', 250, 'point', -1], ['mandi', 24, 'jab', 1], ['davenn', 410, 'jab', -1], ['austin', 80, 'batW', 1], ['sarah', 290, 'idle', -1], ['reed', 326, 'flex', -1], ['gus', 204, 'jab', -1]].forEach(([ch, px, pose, d]) => { figure(t, ch, POSES(ch)[pose], lookOf(myLook(ch), DEF[ch]), { face: pose === 'win' || ch === 'dave' ? 'win' : 'mad', prop: pose }, 110, 125, 1.18, d); x.drawImage(t, px - 110, 0); }); }
 let shown = '', paintedMode = '';
 function paint() {
   $('stat').textContent = last && last.s && last.s[0] ? `TV: ${last.s[0]} pictures a second${last.s[1] ? ', slow mode ' + last.s[1] : ''}${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms` : 'Buttons: slow link'}.` : '';
