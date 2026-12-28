@@ -932,7 +932,7 @@ async function castClick() {
   if (!window.cast || !cast.framework) { toast('Cast is still loading. Try again in a moment.'); return; }
   const ctx = cast.framework.CastContext.getInstance();
   if (ctx.getCurrentSession()) {
-    openSheet(`<h2>Casting to the TV</h2><button class="btn" onclick="closeSheet(); cast.framework.CastContext.getInstance().endCurrentSession(true); $('castbtn').classList.remove('on')">Stop casting</button><button class="btn" onclick="closeSheet()">Keep casting</button>`);
+    openSheet(`<h2>Casting to the TV</h2><button class="btn" onclick="castStop()">Stop casting</button><button class="btn" onclick="closeSheet()">Keep casting</button>`);
     return;
   }
   try { await ctx.requestSession(); }
@@ -942,6 +942,15 @@ async function castClick() {
     if (code === 'receiver_unavailable') toast('No TV here can open the Sheepshead Cast app (receiver_unavailable). Check the app is published in the Cast console and the phone is on the TV’s Wi-Fi.', 12000);
     else toast(`Cast did not start (${code}; devices: ${ctx.getCastState()}).`, 12000);
   }
+}
+// Tells the TV to close (it ignores a phone merely disconnecting, which
+// happens whenever the screen locks), then ends the session.
+async function castStop() {
+  closeSheet();
+  const ctx = cast.framework.CastContext.getInstance(), ses = ctx.getCurrentSession();
+  if (ses) { try { await Promise.race([ses.sendMessage(CAST_NS, { stop: true }), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+  try { ctx.endCurrentSession(true); } catch (e) {}
+  castSent = ''; $('castbtn').classList.remove('on'); toast('Stopped casting.');
 }
 // The TV link, for Roku and anything else that cannot run a Cast app: open
 // the TV page on a laptop or tablet and mirror that screen.
