@@ -793,7 +793,7 @@ function stepGame() {
   if (G.stop > 0) { G.stop--; return; }
   if (G.slow > 0) { G.slow--; if (G.slow % 3) return; }
   const [a, b] = G.f;
-  for (const f of G.f) { const p = P.get(f.pid), on = p && p.here; if (G.ph !== 'fight') { f.held = 0; f.buf = null; } else if (on) f.held = p.h; else think(f, f === a ? b : a); }
+  for (const f of G.f) { const p = P.get(f.pid), on = p && p.here; if (G.ph !== 'fight') { f.held = 0; f.buf = null; if (p) p.tap = 0; } else if (on) f.held = heldBy(p); else think(f, f === a ? b : a); }
   const ax = a.x, bx = b.x; stepFighter(a, b); stepFighter(b, a);
   // Neither can leave the screen: past its width, whoever is backing off stops.
   a.wall = b.wall = 0; if (Math.abs(a.x - b.x) > 336) { const s = Math.sign(b.x - a.x); if ((a.x - ax) * s < 0) { a.x = ax; a.wall = -s; } if ((b.x - bx) * s > 0) { b.x = bx; b.wall = s; } }
@@ -870,7 +870,7 @@ function stepOne(f, dt, on) {
   f.cd -= dt; f.sc -= dt; f.swing -= dt; f.act -= dt; f.inv -= dt; f.van -= dt; f.ba -= dt; f.bb -= dt; if (f.sz && (f.szT -= dt) <= 0) f.sz = 0;
   if (f.st === 1) { f.stT -= dt; f.k = Math.min(100, (2.4 - f.stT) / 1.1 * 100); if (f.stT <= 0 && on) { place(f); pev('back', f.x, f.y); } return; }
   const p = P.get(f.pid); let mx = 0, my = 0, ctl = 1;
-  if (on) { if (p && p.here) { const h = p.h; mx = (h & RT ? 1 : 0) - (h & L ? 1 : 0); my = (h & DN ? 1 : 0) - (h & UP ? 1 : 0); if (h & 32) f.ba = 0.05; } else { botMind(f, dt); mx = f.mx; my = f.my; } }
+  if (on) { if (p && p.here) { const h = heldBy(p); mx = (h & RT ? 1 : 0) - (h & L ? 1 : 0); my = (h & DN ? 1 : 0) - (h & UP ? 1 : 0); if (h & 32) f.ba = 0.05; } else { botMind(f, dt); mx = f.mx; my = f.my; } }
   const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
   if (f.st) { f.stT -= dt; ctl = 0;
     if (f.st === 5) { f.k = Math.min(100, (1 - f.stT / 0.55) * 100); f.x += f.ax * 170 * dt; f.y += f.ay * 170 * dt; if (f.stT <= 0) { f.st = 0; land(f); } }
@@ -978,7 +978,7 @@ const pview = () => ({ sid: SID, ht: Math.round(performance.now()), ph: G.ph, mn
 // after a match the loser goes to the back of the line if anyone is waiting.
 // ════════════════════════════════════════════════════════════════════
 const P = new Map(); let order = [];      // P: phone number → what that phone last sent
-const newPhone = pid => ({ pid, sel: IDS[(pid + 2) % IDS.length], look: '', rd: 0, h: 0, c: null, here: true, gone: 0, relay: false });
+const newPhone = pid => ({ pid, sel: IDS[(pid + 2) % IDS.length], look: '', rd: 0, h: 0, tap: 0, n: 0, at: 0, c: null, here: true, gone: 0, relay: false });
 const upNext = () => order.map(id => P.get(id)).filter(p => p && p.here);
 function addPhone(pid) { if (P.has(pid)) return; P.set(pid, newPhone(pid)); order.push(pid); sfx('join'); pushNow(); }
 function dropPhone(pid) { P.delete(pid); order = order.filter(x => x !== pid); closePeer(pid); pushNow(); }
@@ -1001,8 +1001,14 @@ function stepSelect() {
 // One message from a phone: controls held, a running count of presses of each
 // button, the fighter and look picked, and the match it is ready for.
 function fromPhone(p, m) {
-  if (!m || !Array.isArray(m.c)) return;
-  p.gone = 0; p.here = true; p.h = m.h | 0;
+  if (!m || !Array.isArray(m.c)) return; p.gone = 0; p.here = true;
+  // Messages can overtake each other on Wi-Fi. n only grows, so an old one is dropped
+  // rather than undoing a newer one (a phone whose clock was set back starts afresh).
+  if (m.n) { if (p.n && m.n <= p.n && p.n - m.n < 9000) return; p.n = m.n; const t = performance.now(); if (p.at && (G.ph === 'fight' || G.ph === 'pplay')) { if (waitMn !== G.mn) { waitMn = G.mn; longWait = 0; } longWait = Math.max(longWait, t - p.at); } p.at = t; }
+  // tap: pressed since the fight last looked, so a tap shorter than a picture still counts.
+  const h = m.h | 0; p.tap |= h & ~p.h; p.h = h;
+  // And counted, like the buttons, so one is still felt if its release got here first.
+  if (Array.isArray(m.t)) { if (p.dirs) m.t.forEach((n, i) => { if (n > p.dirs[i]) p.tap |= 1 << i; }); p.dirs = m.t.slice(0, 4); }
   if (IDS.includes(m.s) && p.sel !== m.s) { p.sel = m.s; if (G.ph === 'select') sfx('tick'); pushNow(); }
   if (typeof m.l === 'string') p.look = m.l;
   if (p.rd !== m.rd) { p.rd = m.rd; if (m.rd === G.mn) sfx('join'); pushNow(); }
@@ -1012,7 +1018,9 @@ function fromPhone(p, m) {
 }
 // What the phones are told: enough for the bars, the buzz and the waiting line.
 // In a party: z is [phone, number, hearts, points, hits taken, special ready %, fighter] for each.
-const view = () => ({ g: 'rumpus', md: G.mode, nt: HL ? 1 : 0, b: G.mode === 'party' ? botCount() : 0, ln: G.len, cd: G.wait > 30 ? Math.ceil((1200 - G.wait) / 60) : 0, z: G.p ? G.p.pl.filter(f => P.has(f.pid)).map(f => [f.pid, f.n, f.hp, f.score, f.hc, Math.round(100 * clamp(1 - f.sc / PSP[f.ch][2], 0, 1) / 5) * 5, f.ch]) : [], won: G.p && G.p.a ? G.p.a[0][1] : 0, ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0, drawn, drawMs] });
+const view = () => ({ g: 'rumpus', md: G.mode, nt: HL ? 1 : 0, b: G.mode === 'party' ? botCount() : 0, ln: G.len, cd: G.wait > 30 ? Math.ceil((1200 - G.wait) / 60) : 0, z: G.p ? G.p.pl.filter(f => P.has(f.pid)).map(f => [f.pid, f.n, f.hp, f.score, f.hc, Math.round(100 * clamp(1 - f.sc / PSP[f.ch][2], 0, 1) / 5) * 5, f.ch]) : [], won: G.p && G.p.a ? G.p.a[0][1] : 0, ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0, drawn, drawMs, Math.round(longWait / 10) * 10] });
+// The longest a phone in this match went unheard, which is what makes a fighter stutter.
+let longWait = 0, waitMn = 0; const heldBy = p => { const h = p.h | p.tap; p.tap = 0; return h; };
 let pushAt = 0; const pushNow = () => { pushAt = 0; };
 
 // ════════════════════════════════════════════════════════════════════
@@ -1078,17 +1086,26 @@ const tellCast = () => { if (parent !== window && net.code) parent.postMessage({
 
 // ── The phone's side ──
 let mode = 'relay', pc = null, dc = null, pollAfter = 0, tries = 0, relayOn = false, last = null, lastAt = 0, sentAt = 0, sentS = '', joined = false;
-const inp = { h: 0, c: [0, 0, 0, 0] }, me = { sel: store.get('sel', ''), rd: 0, k: [0, ''], mode: /[?&]party\b/.test(location.search) ? 'party' : store.get('mode', 'duel') };
+const inp = { h: 0, c: [0, 0, 0, 0], t: [0, 0, 0, 0] }, me = { sel: store.get('sel', ''), rd: 0, k: [0, ''], mode: /[?&]party\b/.test(location.search) ? 'party' : store.get('mode', 'duel') };
 const ask = what => { me.k = [me.k[0] + 1, what]; send(true); };
 // Without a TV: the frame, out of sight, that runs the game on this phone for everyone.
 let box0 = null;
 const myLook = ch => { const s = store.get('look_' + ch, ''); return /^\d{6}$/.test(s) ? s : DEF[ch]; };
-const myMsg = () => ({ h: inp.h, c: inp.c, s: me.sel, l: myLook(me.sel), rd: me.rd, k: me.k });
+const myMsg = () => ({ h: inp.h, t: inp.t, c: inp.c, s: me.sel, l: myLook(me.sel), rd: me.rd, k: me.k });
 function send(force) {
   if (box0) { const s = JSON.stringify(myMsg()), now = performance.now(); if (force || s !== sentS || now - sentAt > 200) { sentS = s; sentAt = now; box0.contentWindow.postMessage({ phone: s }, location.origin); } return; }
-  if (!dc || dc.readyState !== 'open') return; const s = JSON.stringify(myMsg()), now = performance.now();
-  if (!force && s === sentS && now - sentAt < 45) return; sentS = s; sentAt = now; try { dc.send(s); } catch (e) {}
+  const s = JSON.stringify(myMsg()), now = performance.now(), fresh = s !== sentS, ago = now - sentAt; if (fresh) freshAt = now;
+  if (!dc || dc.readyState !== 'open') {
+    // No direct link, but this is the phone that is casting: Cast reaches the TV without the server.
+    const ses = mode === 'relay' && curCast(); if (!ses || castBusy > 2 || !fresh && ago < 120) return; sentS = s; sentAt = now; castBusy++;
+    Promise.resolve(ses.sendMessage(CAST_NS, { rumpus: { in: { pid: net.pid, m: numbered() } } })).catch(() => {}).then(() => { castBusy--; }); return;
+  }
+  // A change goes at once and again on every tick for a moment, in case one is lost. The
+  // rest is a steady trickle, which also keeps the Wi-Fi awake. If messages are
+  // queueing, more would only arrive later still.
+  if (!force && !fresh && (ago < (now - freshAt < 100 ? 12 : 30) || dc.bufferedAmount > 600)) return; sentS = s; sentAt = now; try { dc.send(JSON.stringify(numbered())); } catch (e) {}
 }
+let freshAt = 0, castBusy = 0, msgN = 0; const numbered = () => Object.assign(myMsg(), { n: msgN = Math.max(msgN + 1, Date.now()) });
 // No press is ever lost: messages carry running counts, and repeat.
 setInterval(() => { if (joined) send(); }, 16);
 // How long a press takes to reach the TV: half of there and back.
@@ -1131,7 +1148,7 @@ async function connect() {
 // picking a fighter, slow for fighting, and the phone says so.
 async function relay() {
   if (relayOn) return; relayOn = true;
-  while (joined && mode === 'relay') { try { const j = await api('bk_relay', { input: JSON.stringify(myMsg()) }); if (j.snap && mode === 'relay') heard(JSON.parse(j.snap)); } catch (e) { if (e.status === 401 && joined) { closed('The TV closed that room.'); break; } await sleep(1000); } await sleep(200); }
+  while (joined && mode === 'relay') { try { const j = await api('bk_relay', { input: JSON.stringify(numbered()) }); if (j.snap && mode === 'relay') heard(JSON.parse(j.snap)); } catch (e) { if (e.status === 401 && joined) { closed('The TV closed that room.'); break; } await sleep(1000); } await sleep(200); }
   relayOn = false;
 }
 function heard(v) {
@@ -1155,10 +1172,12 @@ document.addEventListener('visibilitychange', () => { if (joined || TV) wake(); 
 // (record), and then only played.
 // ════════════════════════════════════════════════════════════════════
 // loud: whether this page makes the noise. The TV does, and so does each phone when there is no TV.
+// On the TV it asks for a tenth of a second of sound in hand: with the usual hundredth, a
+// busy Chromecast runs dry and the music breaks up.
 let loud = TV && !HL, AC = null, out = null, nz = null, tape = null; const REC = {};
 function audio() {
   if (!loud) return null;
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } const c = AC.createDynamicsCompressor(); out = AC.createGain(); out.gain.value = 0.55; out.connect(c); c.connect(AC.destination); nz = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; recordAll(); }
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(TV ? { latencyHint: 0.1 } : {}); } catch (e) { return null; } const c = AC.createDynamicsCompressor(); out = AC.createGain(); out.gain.value = 0.55; out.connect(c); c.connect(AC.destination); nz = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; recordAll(); }
   if (AC.state === 'suspended') AC.resume().catch(() => {}); return AC;
 }
 // Run fn once to time it and once onto a tape; tone and hiss write to `tape` if set.
@@ -1814,7 +1833,7 @@ function drawSelect() {
   [0, 1].forEach(i => { const p = q[i], x = i ? 322 : 62, rd = p && p.rd === G.mn, c = i ? '#3aa0c0' : '#e0602a'; cx.globalCompositeOperation = 'lighter'; glow(cx, c + '55', x, 130, 74); cx.globalCompositeOperation = 'source-over'; circ(cx, INK, x, 185, 52, 9); circ(cx, shade(c, -0.55), x, 183, 48, 7); circ(cx, shade(c, -0.75), x, 183, 42, 5);
     if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184 + (rd ? 0 : clock >> 5 & 1), { name: rd ? 'win||0|win|' : 'idle||0||', s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
     else { txt('?', x, 160, 64, i ? 'ice' : 'red'); txt(i && q.length ? 'OR FIGHT CPU' : 'JOIN IN', x, 205, 8, clock % 60 < 40 ? BONE : '#8f93a6'); } });
-  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${drawn} FPS OF ${fps}, ${drawMs} MS`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
+  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${drawn} FPS OF ${fps}, ${drawMs} MS${[...P.values()].some(p => p.relay) ? ', SLOW LINK' : ''}${longWait ? `, BUTTON GAP ${Math.round(longWait)} MS` : ''}`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
 }
 function drawVs() {
   const e = 1 - Math.pow(1 - Math.min(1, G.t / 16), 3); rect(cx, grad(cx, 0, VH, '#2c0a0c', '#7a2412', '#1a060a'), 0, 0, VW, VH); cx.save(); cx.beginPath(); cx.moveTo(218, 0); cx.lineTo(VW, 0); cx.lineTo(VW, VH); cx.lineTo(166, VH); cx.clip(); rect(cx, grad(cx, 0, VH, '#060c1c', '#154a66', '#050a16'), 0, 0, VW, VH); cx.restore(); embers();
@@ -1857,7 +1876,7 @@ if (HL) {
 } else if (TV) {
   document.body.classList.add('tv'); $('tv').hidden = false;
   if (document.fonts) Promise.all([document.fonts.load(`8px ${PIX}`), document.fonts.load(`20px ${BIG}`)]).then(() => { baked.length = 0; TX.clear(); hudSig = ''; }).catch(() => {});
-  addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.rumpus) { audio(); tellCast(); } });
+  addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.rumpus) { const i = e.data.rumpus.in; if (i) { if (i.pid > 0 && P.has(i.pid)) fromPhone(P.get(i.pid), i.m); return; } audio(); tellCast(); } });
   if (parent !== window) parent.postMessage('rumpus-ready', location.origin);
   // A computer's keyboard can play too, as phone -1: arrows or WASD, then
   // J punch, K kick, L special, I super, Shift block, and Enter for ready.
@@ -1881,7 +1900,7 @@ function portrait(c, ch, look) { figure(c, ch, POSES(ch).idle, lookOf(look, DEF[
 function paintHome() { const c = $('cast4'), x = c.getContext('2d'), t = mk(220, 140); x.clearRect(0, 0, c.width, c.height); [['cali', 116, 'win', 1], ['levi', 362, 'win', -1], ['cory', 158, 'win', 1], ['dave', 250, 'point', -1], ['mandi', 24, 'jab', 1], ['davenn', 410, 'jab', -1], ['austin', 80, 'batW', 1], ['sarah', 290, 'idle', -1], ['reed', 326, 'flex', -1], ['gus', 204, 'jab', -1]].forEach(([ch, px, pose, d]) => { figure(t, ch, POSES(ch)[pose], lookOf(myLook(ch), DEF[ch]), { face: pose === 'win' || ch === 'dave' ? 'win' : 'mad', prop: pose }, 110, 125, 1.18, d); x.drawImage(t, px - 110, 0); }); }
 let shown = '', paintedMode = '';
 function paint() {
-  $('stat').textContent = last && last.s && last.s[0] ? `TV: draws ${last.s[3]} of ${last.s[0]} pictures a second, ${last.s[4]} ms each${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms` : 'Buttons: slow link'}.` : '';
+  $('stat').textContent = last && last.s && last.s[0] ? `TV: draws ${last.s[3]} of ${last.s[0]} pictures a second, ${last.s[4]} ms each${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms, longest gap ${last.s[5]} ms` : 'Buttons: slow link'}.` : '';
   if (TV) return; const v = last, party = !!v && v.md === 'party'; if (v && v.ph === 'select' && v.md !== paintedMode) { paintedMode = v.md; if (shown === 'pick') paintPick(); }
   $('pad').classList.toggle('party', party); $('pad').classList.toggle('pic', !!v && !!v.nt); $('pic').hidden = !(v && v.nt); if (v && v.nt && $('cv').parentNode !== $('pic')) { $('pic').appendChild($('cv')); $('cv').style.display = 'block'; }
   const seat = mySeat(v), q = v ? v.q : [], at = q.findIndex(p => p[0] === net.pid);
@@ -1947,7 +1966,7 @@ $('theme').onclick = () => { const d = document.documentElement, t = d.getAttrib
 
 // ── Controls ──
 const dz = $('dz'), nub = $('nub'); let stickId = null;
-function setHeld(mask, bits) { const h = inp.h & ~mask | bits; if (h !== inp.h) { inp.h = h; send(true); } }
+function setHeld(mask, bits) { const h = inp.h & ~mask | bits; if (h !== inp.h) { for (let i = 0; i < 4; i++) if (h & ~inp.h & 1 << i) inp.t[i]++; inp.h = h; send(true); } }
 function moveStick(e) {
   const r = $('stick').getBoundingClientRect(), R = r.width / 2, dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R, d = Math.hypot(dx, dy), k = Math.min(1, 0.62 / (d || 1));
   nub.style.transform = `translate(calc(-50% + ${dx * k * R}px), calc(-50% + ${dy * k * R}px))`;

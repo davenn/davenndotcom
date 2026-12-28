@@ -165,6 +165,16 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   picker corner and the phone's (`#stat`) show pictures drawn (`drawn`), turns
   offered and the time each takes; the phone adds how long a press takes to
   arrive, which tells drawing lag from network lag.
+- **Controls must survive bad Wi-Fi.** The data channel may lose or reorder
+  messages, so each carries a growing number (`n`) and the TV ignores an older one,
+  and every press is counted (`c` for buttons, `t` for directions), so a tap is felt even
+  if its release arrives first. `heldBy` keeps a tap shorter than one picture.
+  A phone with no direct link that is also the one casting sends its controls over
+  the Cast session (`{ rumpus: { in } }`) instead of waiting on the server. The TV's
+  picker corner shows `SLOW LINK` for a phone on the server route, and `BUTTON GAP`,
+  the longest any phone went unheard in the last match.
+- On the TV the sound asks for a tenth of a second in hand (`latencyHint`); the
+  browser's usual hundredth is too little for a busy Chromecast.
 - **A cast session outlives the page.** Chrome hands a running one back when the
   page opens, even if the TV is showing a dead page, so the phone offers "Stop
   casting", and `onCast` ends a session that does not answer in 20 seconds.
