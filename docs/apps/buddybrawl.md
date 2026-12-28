@@ -53,8 +53,9 @@ cannot undo a newer one: keep it first.
 
 Browsers hide a phone's address on the Wi-Fi behind an mDNS name (`….local`), which some TVs cannot look up,
 and then no direct link opens although both are on one network. They give the real address to a page
-that may use the microphone, so a phone still on the slow route after eight seconds offers
-"Faster controls" on the picker (`faster`): it asks for the microphone, connects again and lets it go. Only one side needs
+that may use the microphone, so every phone asks for the microphone when it joins (`faster`), while it already tries
+without, then connects again if it must and lets the microphone go. "Faster controls" on the picker asks again,
+and the picker always says whether the link is direct (`paintFast`). Only one side needs
 a real address. The sound is never read or sent; `privacy.html` promises that.
 
 A phone quiet for four seconds steps aside and the computer finishes its fight;

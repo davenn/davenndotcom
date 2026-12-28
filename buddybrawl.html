@@ -1135,7 +1135,7 @@ async function join(code) {
   try { sessionStorage.setItem('rumpus_net', JSON.stringify(net)); } catch (e) {}
   enter();
 }
-function enter() { joined = true; fast = ''; joinAt = performance.now(); setTimeout(paint, 8200); me.rd = 0; last = null; lastAt = performance.now(); mode = box0 ? 'direct' : 'relay'; pollAfter = 0; tries = 0; homeErr(''); clearPic(); if (!box0) { relay(); connect(); } wake(); paint(); }
+function enter() { joined = true; fast = ''; me.rd = 0; last = null; lastAt = performance.now(); mode = box0 ? 'direct' : 'relay'; pollAfter = 0; tries = 0; homeErr(''); clearPic(); if (!box0) { relay(); connect(); faster(); } wake(); paint(); }
 function hostHere() {
   quitRoom(); homeErr('Opening a room…'); const f = document.createElement('iframe'); f.src = '/buddybrawl.html?tv&phones'; f.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;border:0;opacity:0;pointer-events:none'; f.title = 'The game itself'; f.setAttribute('aria-hidden', 'true');
   f.onload = () => { if (box0 !== f) return; if (!IDS.includes(me.sel)) me.sel = 'davenn'; net = { code: '', pid: -2, token: '' }; enter(); send(true); }; box0 = f; document.body.appendChild(f);
@@ -1148,32 +1148,33 @@ function quitRoom() {
 function closed(why) { joined = false; micOff(); fast = ''; if (box0) { const f = box0; box0 = null; try { f.contentWindow.postMessage({ phone: '{"bye":1}' }, location.origin); } catch (e) {} setTimeout(() => f.remove(), 400); } const p = pc; pc = dc = null; setTimeout(() => { try { p && p.close(); } catch (e) {} }, 200); net = { code: '', pid: -1, token: '' }; try { sessionStorage.removeItem('rumpus_net'); } catch (e) {} paint(); homeErr(why || ''); }
 // Faster controls. Browsers hide a phone's address on the Wi-Fi behind a made-up name, which
 // many TVs cannot look up, so no direct link opens. While a page may use the microphone they
-// give the real address, so a phone on the slow route offers to ask for it. The sound is
-// never read or sent, and the microphone is let go as soon as the link opens or fails.
-let mic = null, micOk = false, fast = '', joinAt = 0;
+// give the real address, so every phone asks for it on joining, while it already tries
+// without; the button asks again. The sound is never read or sent, and the microphone is
+// let go as soon as the link opens or fails.
+let mic = null, micOk = false, fast = '';
 const micOff = () => { if (mic) mic.getTracks().forEach(t => t.stop()); mic = null; };
-const canFast = () => joined && !box0 && mode === 'relay' && !!window.RTCPeerConnection && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const canFast = () => joined && !box0 && !!window.RTCPeerConnection && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 async function faster() {
   if (!canFast() || fast === 'try') return; const room = net, here = () => joined && net === room; fast = 'try'; paint();
   try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!here()) return void m.getTracks().forEach(t => t.stop()); mic = m; micOk = true; }
   catch (e) { if (!here()) return; fast = e.name === 'NotAllowedError' ? 'no' : 'nomic'; if (micOk) connect(); return paint(); }
   tries = 0; if (mode !== 'direct') connect();
   for (let i = 0; i < 100 && here() && mode !== 'direct'; i++) await sleep(200);
-  if (!here()) return; micOff(); fast = mode === 'direct' ? 'done' : 'fail'; paint(); if (fast === 'done') setTimeout(() => { if (fast === 'done') { fast = ''; paint(); } }, 5000);
+  if (!here()) return; micOff(); fast = mode === 'direct' ? '' : 'fail'; paint();
 }
 function paintFast(v) {
-  const host = v && v.nt ? 'the phone running the game' : 'the TV', busy = fast === 'try';
-  $('fast').hidden = !(fast === 'done' || v && canFast() && (fast || performance.now() - joinAt > 8000)); $('fastBtn').hidden = fast === 'done'; $('fastBtn').disabled = busy; $('fastBtn').textContent = busy ? 'Connecting…' : fast === 'fail' ? 'Try again' : 'Faster controls';
+  const host = v && v.nt ? 'the phone running the game' : 'the TV', busy = fast === 'try', now = mode === 'direct' ? 'done' : fast;
+  $('fast').hidden = !canFast(); $('fastBtn').hidden = now === 'done'; $('fastBtn').disabled = busy; $('fastBtn').textContent = busy ? 'Connecting…' : fast === 'fail' ? 'Try again' : 'Faster controls';
   $('fastMsg').textContent = { '': `Your presses are going through the website, which is slow. To connect straight to ${host}, your browser needs microphone permission. Nothing is recorded, and the microphone turns off once you are connected.`,
-    try: 'If your browser asks for the microphone, tap Allow.', done: `Connected straight to ${host}.`, no: 'The microphone was not allowed, so your presses still go through the website. You can allow it in your browser’s settings for this site.', nomic: 'This phone’s microphone is not available right now, so your presses still go through the website.',
-    fail: `Could not connect straight to ${host}. Check that both are on the same Wi-Fi, and not a guest network.` }[fast];
+    try: `If your browser asks for the microphone, tap Allow. It lets this phone connect straight to ${host}, so your moves land faster. Nothing is recorded, and it turns off once you are connected.`, done: `Connected straight to ${host}.`, no: 'The microphone was not allowed, so your presses still go through the website. You can allow it in your browser’s settings for this site.', nomic: 'This phone’s microphone is not available right now, so your presses still go through the website.',
+    fail: `Could not connect straight to ${host}. Check that both are on the same Wi-Fi, and not a guest network.` }[now];
 }
 async function connect() {
   if (!joined || !window.RTCPeerConnection) return; tries++; try { pc && pc.close(); } catch (e) {}
   const q = pc = new RTCPeerConnection(RTC_CFG), ch = q.createDataChannel('g', { ordered: false, maxRetransmits: 0 }), oid = Math.random().toString(36).slice(2, 8), mine = () => joined && pc === q;
   ch.onopen = () => { if (mine()) { dc = ch; mode = 'direct'; tries = 0; send(true); paint(); } };
   ch.onmessage = e => { if (mine()) { try { heard(JSON.parse(e.data)); } catch (x) {} } };
-  ch.onclose = () => { if (dc === ch) { dc = null; mode = 'relay'; paint(); relay(); setTimeout(() => { if (micOk) faster(); else connect(); }, 1000); } };
+  ch.onclose = () => { if (dc === ch) { dc = null; mode = 'relay'; paint(); relay(); setTimeout(() => { if (micOk && fast !== 'try') faster(); else connect(); }, 1000); } };
   try {
     await q.setLocalDescription(await q.createOffer()); await iceDone(q);
     await api('bk_send', { to: 0, body: JSON.stringify({ k: 'offer', g: 'rumpus', oid, sdp: q.localDescription.sdp }) });

@@ -380,8 +380,8 @@ against a local env file.
   directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
   purpose**: no third party sees anyone's address, which `privacy.html`
   promises, at the cost that only phones on one network connect directly.
-  The rest fall back to `bk_relay` through `api.php`, and are offered
-  "Faster controls", which asks for the microphone only because browsers then
+  The rest fall back to `bk_relay` through `api.php`. Phones ask
+  for the microphone on joining, only because browsers then
   reveal the phone's real local address; no sound is ever used. Do not add a public
   STUN server without updating the privacy page.
 - **MileSplit** (`*.milesplit.com`) — WildcatsXC's `xc_milesplit` imports one
