@@ -151,16 +151,19 @@ boards drew at, enlarged with hard edges under a scanline overlay (`#crt`).
   screens always do. `?tv&2d` forces that, `?tv&gl` forces the other.
 - Sounds and tunes are recorded once at the start (`record`) and then played;
   building them live kept a slow TV busy.
-- The clock moves the fight one step a picture with a little slack (`STEP - 5`).
-  Without it, tiny wobbles in screen timing doubled some steps and dropped others.
+- The clock rounds to the nearest step and lets the remainder fade, so each
+  picture moves the fight by the same amount on a 60 or a 30 Hz TV.
 - `STAGES` are drawn in code once, reduced to fewer colours with an ordered
   dither (`dither`), and kept: a slow `far` layer and a `near` one. Fire, rain
   and lightning are drawn live. The stage is 600 wide and the camera scrolls.
-- If the TV draws under 47 frames a second, `rough` first drops the scanlines (and
-  the layered backdrop, without the graphics chip), then settles at an even 30.
-  The game speed does not change. After a fight, the phone's picker shows the TV's
-  rate and how long a press takes to arrive (`#stat`), which tells drawing lag
-  from network lag.
+- `pace` watches how many turns to draw the TV offers a second (`fps`). Under 47,
+  the scanlines go (and the layered backdrop, without the graphics chip). If it is
+  still between 36 and 46, every other turn is skipped for an even picture. **A TV
+  that only offers 30 must use them all**: skipping there once meant 15 pictures a
+  second while the screen said 29. The game speed does not change. The TV's
+  picker corner and the phone's (`#stat`) show pictures drawn (`drawn`), turns
+  offered and the time each takes; the phone adds how long a press takes to
+  arrive, which tells drawing lag from network lag.
 - **A cast session outlives the page.** Chrome hands a running one back when the
   page opens, even if the TV is showing a dead page, so the phone offers "Stop
   casting", and `onCast` ends a session that does not answer in 20 seconds.

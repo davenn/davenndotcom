@@ -1012,7 +1012,7 @@ function fromPhone(p, m) {
 }
 // What the phones are told: enough for the bars, the buzz and the waiting line.
 // In a party: z is [phone, number, hearts, points, hits taken, special ready %, fighter] for each.
-const view = () => ({ g: 'rumpus', md: G.mode, nt: HL ? 1 : 0, b: G.mode === 'party' ? botCount() : 0, ln: G.len, cd: G.wait > 30 ? Math.ceil((1200 - G.wait) / 60) : 0, z: G.p ? G.p.pl.filter(f => P.has(f.pid)).map(f => [f.pid, f.n, f.hp, f.score, f.hc, Math.round(100 * clamp(1 - f.sc / PSP[f.ch][2], 0, 1) / 5) * 5, f.ch]) : [], won: G.p && G.p.a ? G.p.a[0][1] : 0, ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0] });
+const view = () => ({ g: 'rumpus', md: G.mode, nt: HL ? 1 : 0, b: G.mode === 'party' ? botCount() : 0, ln: G.len, cd: G.wait > 30 ? Math.ceil((1200 - G.wait) / 60) : 0, z: G.p ? G.p.pl.filter(f => P.has(f.pid)).map(f => [f.pid, f.n, f.hp, f.score, f.hc, Math.round(100 * clamp(1 - f.sc / PSP[f.ch][2], 0, 1) / 5) * 5, f.ch]) : [], won: G.p && G.p.a ? G.p.a[0][1] : 0, ph: G.ph, mn: G.mn, q: upNext().map(p => [p.pid, p.sel, p.rd === G.mn ? 1 : 0]), f: G.f.map(f => [f.pid, f.ch, Math.ceil(f.hp), Math.floor(f.meter), f.wins, f.hc]), w: G.ph === 'mend' && G.rw ? G.rw.i : -1, s: [fps, rough, gpu ? 1 : 0, drawn, drawMs] });
 let pushAt = 0; const pushNow = () => { pushAt = 0; };
 
 // ════════════════════════════════════════════════════════════════════
@@ -1814,7 +1814,7 @@ function drawSelect() {
   [0, 1].forEach(i => { const p = q[i], x = i ? 322 : 62, rd = p && p.rd === G.mn, c = i ? '#3aa0c0' : '#e0602a'; cx.globalCompositeOperation = 'lighter'; glow(cx, c + '55', x, 130, 74); cx.globalCompositeOperation = 'source-over'; circ(cx, INK, x, 185, 52, 9); circ(cx, shade(c, -0.55), x, 183, 48, 7); circ(cx, shade(c, -0.75), x, 183, 42, 5);
     if (p) { putFighter(still(p.sel, i, p.look, rd ? 'win' : 'idle', i ? -1 : 1), x, 184 + (rd ? 0 : clock >> 5 & 1), { name: rd ? 'win||0|win|' : 'idle||0||', s: p.sel === 'gus' ? 1.6 : 1.45 }); txt(CH[p.sel].name.toUpperCase(), x, 201, 8); txt(rd ? 'READY' : 'CHOOSING', x, 213, 8, rd ? '#ffcf4a' : '#8f93a6'); }
     else { txt('?', x, 160, 64, i ? 'ice' : 'red'); txt(i && q.length ? 'OR FIGHT CPU' : 'JOIN IN', x, 205, 8, clock % 60 < 40 ? BONE : '#8f93a6'); } });
-  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${fps} FPS`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
+  if (q.length > 2) txt('NEXT: ' + q.slice(2).map(p => CH[p.sel].name).join(', '), VW / 2, 213, 8, '#ffcf4a'); if (fps) txt(`${drawn} FPS OF ${fps}, ${drawMs} MS`, 4, 10, 8, '#57536a', 'left'); if (G.err) txt(G.err, VW / 2, 120, 8);
 }
 function drawVs() {
   const e = 1 - Math.pow(1 - Math.min(1, G.t / 16), 3); rect(cx, grad(cx, 0, VH, '#2c0a0c', '#7a2412', '#1a060a'), 0, 0, VW, VH); cx.save(); cx.beginPath(); cx.moveTo(218, 0); cx.lineTo(VW, 0); cx.lineTo(VW, VH); cx.lineTo(166, VH); cx.clip(); rect(cx, grad(cx, 0, VH, '#060c1c', '#154a66', '#050a16'), 0, 0, VW, VH); cx.restore(); embers();
@@ -1827,20 +1827,27 @@ function drawVs() {
 // A picture that will not draw must not take the join code or the game with it:
 // the reason goes in the corner of the TV instead of leaving it black.
 let oopsed = ''; const oops = e => { const m = String(e && e.message || e); if (m !== oopsed) { oopsed = m; console.error(e); $('oops').textContent = 'Drawing problem: ' + m; } };
-const STEP = 1000 / 60; let lastT = 0, acc = 0, fN = 0, fT = 0, fps = 0, odd = false;
+const STEP = 1000 / 60; let lastT = 0, acc = 0, fN = 0, fT = 0, fps = 0, odd = false, half = 0, dN = 0, dT = 0, drawn = 0, drawMs = 0;
+// Too slow for 60 pictures a second? First the scanlines go (rough 1). If that is not
+// enough, an even 30 looks better than an uneven 45, so every other turn is skipped
+// (half 1). But a TV that only offers 30 turns a second must use them all, or it shows
+// 15: so never halve one of those, and stop for good (half 2) if halving did not help.
+// fps: turns the screen offers. drawn: pictures really drawn.
+function pace() {
+  if (half === 1) { if (fps < 50) half = 2; return; } if (fps >= 47) return;
+  if (!rough) { rough = 1; $('crt').hidden = true; } else if (!half && fps > 35) half = 1;
+}
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(100, t - lastT); lastT = t; acc += dt;
-  // One step a picture, exactly, on a 60 Hz TV: screen times wobble by a hair, and
-  // without the slack some pictures would move twice and the next not at all.
-  while (acc >= STEP - 5) { acc -= STEP; stepGame(); }
+  // The same number of steps every picture, on a 60 or a 30 Hz TV: screen times wobble
+  // by a hair, so round to the nearest step and keep what is left over close to none.
+  while (acc >= STEP / 2) { acc -= STEP; stepGame(); } acc *= 0.9;
   // Sprites are made between fights; what is left is made a few at a time.
-  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs' || G.ph === 'pvs') { warmStep(10); fN = fT = 0; } }
-  else if (G.ph === 'fight' || G.ph === 'pplay') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); fN = fT = 0; if (fps < 47 && rough < 2) { rough++; $('crt').hidden = true; } } }
+  if (queue.length) { if (G.ph === 'select' || G.ph === 'vs' || G.ph === 'pvs') { warmStep(10); fN = fT = dN = dT = 0; } }
+  else if (G.ph === 'fight' || G.ph === 'pplay') { fN++; fT += dt; if (fT > 2000) { fps = Math.round(fN * 1000 / fT); drawn = Math.round(dN * 1000 / fT); drawMs = dN ? Math.round(dT / dN) : 0; fN = fT = dN = dT = 0; pace(); } }
   $('join').hidden = G.ph !== 'select' || !net.code; broadcast(t); music();
-  // Too slow for 60 pictures a second? First the scanlines go (rough 1). If that is
-  // not enough, an even 30 looks better than an uneven 45 (rough 2).
-  if (rough > 1 && (odd = !odd)) return;
-  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.p) { if (G.ph === 'pvs') warmParty(G.p.pl.map(f => [f.ch, f.look, f.alt]), G.stage); drawPartyTv(); } else if (G.ph === 'select') { if (G.mode === 'party') drawPartySelect(); else drawSelect(); } else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); }
+  if (half === 1 && (odd = !odd)) return; const d0 = performance.now(), on = !queue.length && (G.ph === 'fight' || G.ph === 'pplay');
+  try { cx.setTransform(1, 0, 0, 1, 0, 0); if (G.p) { if (G.ph === 'pvs') warmParty(G.p.pl.map(f => [f.ch, f.look, f.alt]), G.stage); drawPartyTv(); } else if (G.ph === 'select') { if (G.mode === 'party') drawPartySelect(); else drawSelect(); } else if (G.ph === 'vs') drawVs(); else drawFight(); if (G.ph === 'select' || G.ph === 'vs') clearHud(); } catch (e) { oops(e); } if (on) { dN++; dT += performance.now() - d0; }
 }
 // Out of sight, for phones with no TV: no picture, no sound, just the game and the room.
 if (HL) {
@@ -1874,7 +1881,7 @@ function portrait(c, ch, look) { figure(c, ch, POSES(ch).idle, lookOf(look, DEF[
 function paintHome() { const c = $('cast4'), x = c.getContext('2d'), t = mk(220, 140); x.clearRect(0, 0, c.width, c.height); [['cali', 116, 'win', 1], ['levi', 362, 'win', -1], ['cory', 158, 'win', 1], ['dave', 250, 'point', -1], ['mandi', 24, 'jab', 1], ['davenn', 410, 'jab', -1], ['austin', 80, 'batW', 1], ['sarah', 290, 'idle', -1], ['reed', 326, 'flex', -1], ['gus', 204, 'jab', -1]].forEach(([ch, px, pose, d]) => { figure(t, ch, POSES(ch)[pose], lookOf(myLook(ch), DEF[ch]), { face: pose === 'win' || ch === 'dave' ? 'win' : 'mad', prop: pose }, 110, 125, 1.18, d); x.drawImage(t, px - 110, 0); }); }
 let shown = '', paintedMode = '';
 function paint() {
-  $('stat').textContent = last && last.s && last.s[0] ? `TV: ${last.s[0]} pictures a second${last.s[1] ? ', slow mode ' + last.s[1] : ''}${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms` : 'Buttons: slow link'}.` : '';
+  $('stat').textContent = last && last.s && last.s[0] ? `TV: draws ${last.s[3]} of ${last.s[0]} pictures a second, ${last.s[4]} ms each${last.s[2] ? '' : ', no graphics chip'}. ${mode === 'direct' ? `Buttons: ${Math.max(1, Math.round(rtt / 2))} ms` : 'Buttons: slow link'}.` : '';
   if (TV) return; const v = last, party = !!v && v.md === 'party'; if (v && v.ph === 'select' && v.md !== paintedMode) { paintedMode = v.md; if (shown === 'pick') paintPick(); }
   $('pad').classList.toggle('party', party); $('pad').classList.toggle('pic', !!v && !!v.nt); $('pic').hidden = !(v && v.nt); if (v && v.nt && $('cv').parentNode !== $('pic')) { $('pic').appendChild($('cv')); $('cv').style.display = 'block'; }
   const seat = mySeat(v), q = v ? v.q : [], at = q.findIndex(p => p[0] === net.pid);
