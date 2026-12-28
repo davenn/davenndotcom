@@ -324,14 +324,16 @@
         .tir-row { display: flex; align-items: center; gap: 9px; font-size: 13px; }
         .tir-swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; }
         .tir-name { color: var(--text-secondary); }
-        .tir-pct { margin-left: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+        .tir-pct { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-        /* Four tiles: 2x2 on a phone, one row once there is width for it. */
-        .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 2px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
-        @media (min-width: 480px) { .stats { grid-template-columns: repeat(4, 1fr); gap: 2px; } }
+        /* Four tiles, always one row; smaller type on a phone so they fit. */
+        .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
         .stat { text-align: center; }
         .stat-v { font-size: 20px; font-weight: 700; }
+        .stat-v, .stat-l { white-space: nowrap; }
         .stat-l { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px; }
+        @media (max-width: 479px) { .stat-v { font-size: 17px; letter-spacing: -0.02em; } .stat-l { font-size: 9px; letter-spacing: 0; } }
+        @media (max-width: 359px) { .stat-v { font-size: 15px; } .stat-l { font-size: 8px; } }
 
         /* ── DAY STRIP ── */
         .days { display: grid; gap: 9px; }
@@ -1070,14 +1072,14 @@
 
         var segs = [
             { name: 'Basal', note: 'with automatic', u: t.basal, pct: share, color: 'var(--basal)' },
-            { name: 'Bolus', note: 'meals, corrections', u: t.bolus, pct: 100 - share, color: 'var(--dose)' }
+            { name: 'Bolus', note: '', u: t.bolus, pct: 100 - share, color: 'var(--dose)' }
         ];
         el['dose-bar'].innerHTML = segs.filter(function (s) { return s.u > 0; }).map(function (s) {
             return '<div class="tir-seg" style="flex:' + s.u + ';background:' + s.color + '" title="' + s.name + ' ' + fmtNum(s.u, 1) + ' units"></div>';
         }).join('');
         el['dose-rows'].innerHTML = segs.map(function (s) {
             return '<div class="tir-row"><span class="tir-swatch" style="background:' + s.color + '"></span>' +
-                   '<span class="tir-name">' + s.name + ' <span style="color:var(--text-muted)">· ' + s.note + '</span></span>' +
+                   '<span class="tir-name">' + s.name + (s.note ? ' <span style="color:var(--text-muted)">· ' + s.note + '</span>' : '') + '</span>' +
                    '<span class="tir-pct">' + fmtNum(s.u, 1) + 'u · ' + s.pct + '%</span></div>';
         }).join('');
 
@@ -1221,10 +1223,10 @@
         show(el['days-dose'], most > 0);
         if (most) {
             el['days-dose'].innerHTML =
-                '<span class="dose-key"><span class="dose-sw basal"></span>Basal, with automatic insulin &nbsp; ' +
+                '<span class="dose-key"><span class="dose-sw basal"></span>Basal &nbsp; ' +
                 '<span class="dose-sw meal"></span>Bolus</span>' +
-                (full ? '<br>Average <b>' + Math.round((basal + bolus) / full) + ' units a day</b>: ' + Math.round(basal / full) +
-                        ' basal (' + Math.round(basal / (basal + bolus) * 100) + '%), ' + Math.round(bolus / full) + ' bolus.' : '');
+                (full ? '<br>Avg <b>' + Math.round((basal + bolus) / full) + ' units a day</b>: ' + Math.round(basal / full) +
+                        ' basal, ' + Math.round(bolus / full) + ' bolus.' : '');
         }
         show(el['days-card'], true);
     }
