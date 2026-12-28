@@ -1,4 +1,4 @@
-const CACHE = 'davenn-v177';
+const CACHE = 'davenn-v178';
 const SHELL = [
   '/index.html',
   '/tracktimer.html',
@@ -58,7 +58,9 @@ self.addEventListener('fetch', e => {
   if (e.request.url.includes('/api.php')) return;
 
   // Network-first for HTML — always get fresh code, fall back to cache if offline
-  if (e.request.destination === 'document') {
+  // A page in a frame counts too: that is how the TV shows Buddy Brawl, Ski Patrol
+  // and Cribbage, and from the cache it would play the version before the last deploy.
+  if (e.request.destination === 'document' || e.request.destination === 'iframe') {
     e.respondWith(
       // no-cache: ask the server every time. It sends no Cache-Control, so browsers
       // would otherwise reuse an old copy for a while after a deploy.
