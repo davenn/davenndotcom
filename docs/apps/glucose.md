@@ -114,6 +114,14 @@ free text, so they stay groupable.
 - `bgcast.html` is a stripped-back view for a wall display or cast target.
 - A **Reports** card, shown once unlocked, links to `glucose-report.html`.
 
+The app's chart shows boluses in a lane under the glucose line, on the same
+time axis: bar height is units, the number below is carbs. Filled bars had
+carbs entered and outlined ones did not, which is not the same as a correction,
+since food can go unentered. Crowded labels are dropped, largest bolus kept;
+the tooltip gives every one. `bg_pump` is optional to the page, so a failure
+there never hides the glucose. Insulin the Omnipod 5 delivers automatically is
+not included: the feeds read so far give its timing but not its amount.
+
 ## Clinic report
 
 `glucose-report.html` is a fixed snapshot for an endocrinology visit
