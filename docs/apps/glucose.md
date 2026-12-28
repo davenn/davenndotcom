@@ -114,14 +114,31 @@ free text, so they stay groupable.
 - `bgcast.html` is a stripped-back view for a wall display or cast target.
 - A **Reports** card, shown once unlocked, links to `glucose-report.html`.
 
-The app shows boluses in their own panel under the glucose chart, drawn on the
-same time axis so the two line up: bar height is units, the number below is
+The app draws boluses on the glucose chart itself, as bars standing on the
+floor of the plot behind the line: bar height is units, the number below is
 carbs. Filled bars had carbs entered and outlined ones did not, which is not
 the same as a correction, since food can go unentered. Crowded labels are
-dropped, largest bolus kept; tapping a bar gives its details and the glucose at
-that moment. `bg_pump` is optional to the page, so a failure there hides only
-the panel. Insulin the Omnipod 5 delivers automatically is not included: the
+dropped, largest bolus kept; pointing at a bar gives its details. The newest
+stretch is hatched when the pump data does not reach it yet, so a late upload
+is not mistaken for no insulin. The Boluses
+panel below holds the window's totals and the last insulin-on-board figure.
+`bg_pump` is optional to the page, so a failure there hides only
+the bars and the panel. Insulin the Omnipod 5 delivers automatically is not included: the
 feeds read so far give its timing but not its amount.
+
+**Insulin habits** is a panel of 90-day patterns worked out in the browser from
+`bg_export` and `bg_pump`, once per page load: meal boluses given after glucose
+was already climbing, fast rises with no carbs entered, meal boluses with no
+glucose entered, doses that differed from the calculator's, and average glucose by
+pod age against the usual for the same hours. Pod age needs that comparison
+because pods are changed at particular times, and often when glucose is already
+rising. The definitions are in the comments in `habitStats()`.
+
+Glooko sends insulin on board with every bolus (`detail=1` on `bg_pump`): the
+pump's own figure, before counting that bolus. The app shows it per bolus,
+always with its time. It does not estimate a live figure, on purpose. Pump data arrives
+up to an hour or more late and leaves out automatic insulin, so an estimate
+would read low just when someone was deciding on another dose.
 
 ## Clinic report
 
