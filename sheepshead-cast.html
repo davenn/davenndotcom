@@ -30,8 +30,11 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
    a square (.ring) as big as the table area allows; tableSVG() works out the
    shape and render() puts each seat on the middle of its side, in percent
    of the ring. The money is in the side panel, so the seats are name tags. */
-.table { position: relative; container-type: size; }
-.ring { position: absolute; left: 50%; top: 50%; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transform: translate(-50%, -50%); }
+.table { position: relative; }
+/* Sized from the screen, not with container units, which a Chromecast's
+   older browser does not know: the table column is the screen less the
+   side panel, the gap and the padding. */
+.ring { position: absolute; left: 50%; top: 50%; width: min(100vw - var(--u) * 31.6, 100vh - var(--u) * 4.8); height: min(100vw - var(--u) * 31.6, 100vh - var(--u) * 4.8); transform: translate(-50%, -50%); }
 .ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 calc(var(--u) * 0.8) calc(var(--u) * 2.4) rgba(0,0,0,0.6)); }
 .seat {
   position: absolute; z-index: 3; transform: translate(-50%, -50%); width: calc(var(--u) * 14); text-align: center;
@@ -427,7 +430,7 @@ function tableGeo(n) {
   const pt = r => Array.from({ length: n }, (_, k) => { const p = ang(k) + half; return `${(50 + r * Math.cos(p)).toFixed(2)},${(50 + r * Math.sin(p)).toFixed(2)}`; }).join(' ');
   const R = a / Math.cos(half), Rin = (a - rail / 2) / Math.cos(half), Rout = (a + rail / 2) / Math.cos(half);
   const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>
-      <radialGradient id="tfelt" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="var(--felt-edge)"/><stop offset="1" stop-color="var(--felt)"/></radialGradient>
+      <radialGradient id="tfelt" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1f5a96"/><stop offset="1" stop-color="#123a66"/></radialGradient>
       <linearGradient id="tleather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3836"/><stop offset="0.45" stop-color="#151413"/><stop offset="1" stop-color="#232120"/></linearGradient></defs>
     <polygon points="${pt(R)}" fill="url(#tfelt)" stroke="url(#tleather)" stroke-width="${rail}" stroke-linejoin="round"/>
     <polygon points="${pt(Rout - 0.15)}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.2" stroke-linejoin="round"/>
@@ -518,9 +521,11 @@ function final() {
 //   plays media, which is what both of those wait for.
 // - The receiver library stops the app when the last phone disconnects,
 //   and a phone disconnects whenever Chrome goes to the background or the
-//   screen locks. ctx.stop is replaced so that does nothing: the table stays
-//   up until someone stops casting, from the phone's Cast logo or the TV,
-//   which the Cast platform handles itself without calling ctx.stop.
+//   screen locks. ctx.stop is replaced so that does nothing, and the real
+//   stop is kept for when a phone asks: a { stop: true } message (sent by
+//   "Stop casting" before it ends the session), or a sender that leaves
+//   with reason REQUESTED_BY_SENDER. A sender's stop request reaches the app
+//   through ctx.stop too, so without this "Stop casting" did nothing.
 const CAST_NS = 'urn:x-cast:com.davenn.sheepshead';
 if (!code || /CrKey/.test(navigator.userAgent)) {
   if (!code) $('app').innerHTML = '<div class="msg">Connecting to the game…<br><small>Tap the Cast icon in a Sheepshead or Cribbage game to put it here.</small></div>';
@@ -530,7 +535,11 @@ if (!code || /CrKey/.test(navigator.userAgent)) {
   sc.onload = () => {
     try {
       const ctx = window.castCtx = cast.framework.CastReceiverContext.getInstance();
-      ctx.addCustomMessageListener(CAST_NS, e => e.data && e.data.rumpus ? rumShow(e.data.rumpus) : e.data && e.data.ski ? skiShow(e.data.ski) : e.data && e.data.cr ? crShow(e.data.cr) : watch(e.data && e.data.code));
+      const realStop = ctx.stop.bind(ctx);
+      ctx.addCustomMessageListener(CAST_NS, e => e.data && e.data.stop ? realStop() : e.data && e.data.rumpus ? rumShow(e.data.rumpus) : e.data && e.data.ski ? skiShow(e.data.ski) : e.data && e.data.cr ? crShow(e.data.cr) : watch(e.data && e.data.code));
+      ctx.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, e => {
+        if (e.reason === cast.framework.system.DisconnectReason.REQUESTED_BY_SENDER) realStop();
+      });
       ctx.stop = () => {};
       const opts = new cast.framework.CastReceiverOptions();
       opts.disableIdleTimeout = true;

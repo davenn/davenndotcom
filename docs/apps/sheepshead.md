@@ -94,7 +94,7 @@ without waiting.
 
 ## The TV
 
-`sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table, shaped like the phones' (square, pentagon or hexagon, blue felt, leather rail; `tableGeo`), with name tags for seats,
+`sheepshead-cast.html?g=CODE` (or, on a Chromecast, the code sent by the phone) is a read-only table, shaped like the phones' (square, pentagon or hexagon, blue felt, leather rail; `tableGeo`), with name tags for seats (the table is sized from `vw`/`vh`, not container units, which a Chromecast's older browser may not know),
 the cards played in front of each player, whose turn it is, the dice, the
 result of each hand, the money, and a QR code linking to
 `davenn.com/join?CODE`, which goes on to `sheepshead.html?join=CODE`. The QR code is drawn by an encoder in the page
@@ -123,8 +123,11 @@ Android only casts registered Cast apps, never an arbitrary page.
 - The CAF library stops the app when the last phone disconnects, and a phone
   disconnects whenever Chrome goes to the background or the screen locks: the
   first live cast closed this way. The page replaces `ctx.stop` with a no-op,
-  so the table stays up until someone stops casting from the phone's Cast
-  logo or the TV, which the Cast platform handles without `ctx.stop`.
+  so the table stays up while phones come and go. A sender's stop request
+  also arrives through `ctx.stop`, so the real one is kept and called when a
+  phone asks: "Stop casting" sends `{ stop: true }` before ending the
+  session, and a sender leaving with `REQUESTED_BY_SENDER` stops it too
+  (that covers the other apps sharing this receiver).
 - If the app ID ever changes, or the receiver URL moves, both the constant
   and the registration in the Cast console have to change together.
 - Ski Patrol shares this Cast app: a message with `{ ski }` puts that game over
