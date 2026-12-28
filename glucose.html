@@ -65,7 +65,7 @@
             --warn:       #fab219;
             --crit:       #d03b3b;
             --dose:       #3a82dc;
-            --basal:      #b794f0;
+            --basal:      repeating-linear-gradient(135deg, #7fb4ef 0 2.5px, #bfdaf8 2.5px 5px);
             --font-ui:    system-ui, -apple-system, 'Segoe UI', sans-serif;
             --font-mono:  'DM Mono', ui-monospace, monospace;
             --nav-h:      52px;
@@ -259,7 +259,7 @@
         }
         .tip.on { opacity: 1; }
 
-        /* Boluses panel: summary under the bars. */
+        /* Insulin keys and the line under Last 14 days. */
         .curve-key { margin-top: 8px; }
         .dose-sum { font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
         .dose-sum b { color: var(--text-primary); }
@@ -272,7 +272,7 @@
             border-color: var(--text-muted);
             background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px);
         }
-        .dose-sw.basal { background: var(--basal); border-color: var(--basal); }
+        .dose-sw.basal { background: var(--basal); border-color: #7fb4ef; }
         .dose-sw.meal { background: var(--dose); }
 
         /* ── COLLAPSIBLE PANELS ── */
@@ -448,14 +448,16 @@
         <div class="dose-key curve-key hidden" id="dose-key"><span class="dose-sw meal"></span>Bolus with carbs &nbsp; <span class="dose-sw"></span>No carbs entered<span id="key-pending"><br><span class="dose-sw pend"></span>Pump data not in yet</span></div>
     </section>
 
-    <!-- Boluses: totals for the window; the bars themselves are on the curve above -->
+    <!-- Insulin: basal against bolus for the day so far, laid out like Time in range -->
     <section class="card hidden" id="bolus-card">
         <button class="card-title" type="button" data-panel="bolus" aria-expanded="true">
-            <span>Boluses</span>
+            <span>Insulin</span>
             <span class="ct-right"><span id="bolus-window"></span><span class="card-caret">▾</span></span>
         </button>
         <div class="card-body">
-            <div class="dose-sum" id="dose-sum"></div>
+            <div class="tir-bar" id="dose-bar"></div>
+            <div class="tir-key" id="dose-rows"></div>
+            <div class="stats" id="dose-stats"></div>
         </div>
     </section>
 
@@ -565,7 +567,7 @@
      'hero-status-text','hero-age','filter-row','curve-card','chart-holder','tip','ranges','tir-card','tir-bar',
      'tir-key','tir-window','stats','days-card','days','days-note','reports-card','loading','refresh',
      'stale-banner','stale-text','theme-toggle','toggle-icon','hero-run',
-     'events-card','events-list','events-count','btn-cast','cast-tip','dose-sum','dose-key','key-pending','bolus-card','bolus-window','days-dose',
+     'events-card','events-list','events-count','btn-cast','cast-tip','dose-bar','dose-rows','dose-stats','dose-key','key-pending','bolus-card','bolus-window','days-dose',
      'add-note','sheet-back','sheet-title','sheet-when','chips','sheet-note',
      'sheet-msg','sheet-save','sheet-cancel','sheet-delete'].forEach(function (id) { el[id] = document.getElementById(id); });
 
@@ -1014,12 +1016,7 @@
 
         show(el['dose-key'], lane);
         show(el['key-pending'], pending);
-        // Never synced, or the request failed: no panel rather than an empty one.
-        if (doses.length || pumpSynced) {
-            el['bolus-window'].textContent = 'last ' + hours + 'h';
-            renderDoses(doses);
-            show(el['bolus-card'], true);
-        }
+        renderInsulin();
     }
 
     // Hours to label between two times, as many as the width has room for.
@@ -1035,6 +1032,12 @@
         return out;
     }
 
+    function toBolus(r) {
+        var d = r.detail || {};
+        return { t: new Date(r.start_at).getTime(), units: r.units, carbs: r.carbs,
+                 iob: num(d.insulinOnBoard), suggested: num(d.totalInsulinRecommendation) };
+    }
+
     function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
 
     function fmtNum(n, places) { return String(+n.toFixed(places)); }
@@ -1046,31 +1049,49 @@
 
     /* ───────────────────────────── boluses ──────────────────────────── */
 
-    // Says how fresh the pump data is, because it trails the glucose line: an
-    // empty last hour here usually means "not uploaded yet", not "no insulin".
-    function renderDoses(doses) {
-        var units = 0, carbs = 0;
-        doses.forEach(function (b) { units += b.units; carbs += b.carbs || 0; });
-        el['dose-sum'].innerHTML =
-            (doses.length
-                ? '<b>' + fmtNum(units, 2) + ' units</b> in ' + doses.length + (doses.length === 1 ? ' bolus' : ' boluses') +
-                  ', <b>' + fmtNum(carbs, 0) + ' g</b> carbs entered.<br>'
-                : 'No boluses in this window.<br>') +
-            iobLine(doses) +
-            '<span class="dose-key">Boluses only, without automatic insulin. ' +
-            (pumpThrough ? 'Pump data runs to ' + fmtWhen(pumpThrough, null) + '; anything after that is not in yet.'
-                         : 'No pump data has arrived for this window yet.') +
-            (pumpSynced ? ' Last checked ' + hhmm(new Date(pumpSynced)) + '.' : '') + '</span>';
+    function dayKey(date) {
+        return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2);
     }
 
-    // The pump's own insulin-on-board figure, which it records only when a bolus
-    // is given and before counting that bolus. Always shown with its time, never
-    // as a current value: see docs/apps/glucose.md for why there is no estimate.
-    function iobLine(doses) {
-        var last = doses[doses.length - 1];
-        if (!last || last.iob === null) return '';
-        return 'Insulin on board at ' + hhmm(new Date(last.t)) + ', before that bolus: <b>' + fmtNum(last.iob, 2) +
-               ' u</b>. Not a current value.<br>';
+    // One calendar day, because that is the only way Glooko states basal: today,
+    // or yesterday until today's first upload. Every figure is for that same day,
+    // whatever window is picked above, and the header says how far the data runs.
+    function renderInsulin() {
+        var now = new Date();
+        var today = dayKey(now), yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+        function usable(k) { var t = totals[k]; return t && t.basal !== null && t.bolus !== null && t.basal + t.bolus > 0; }
+        var key = usable(today) ? today : usable(yesterday) ? yesterday : null;
+        show(el['bolus-card'], !!key);
+        if (!key) return;
+
+        var t = totals[key], sum = t.basal + t.bolus, share = Math.round(t.basal / sum * 100);
+        el['bolus-window'].textContent = key === yesterday ? 'yesterday' :
+            'today' + (pumpThrough && dayKey(new Date(pumpThrough)) === today ? ' to ' + hhmm(new Date(pumpThrough)) : ' so far');
+
+        var segs = [
+            { name: 'Basal', note: 'with automatic', u: t.basal, pct: share, color: 'var(--basal)' },
+            { name: 'Bolus', note: 'meals, corrections', u: t.bolus, pct: 100 - share, color: 'var(--dose)' }
+        ];
+        el['dose-bar'].innerHTML = segs.filter(function (s) { return s.u > 0; }).map(function (s) {
+            return '<div class="tir-seg" style="flex:' + s.u + ';background:' + s.color + '" title="' + s.name + ' ' + fmtNum(s.u, 1) + ' units"></div>';
+        }).join('');
+        el['dose-rows'].innerHTML = segs.map(function (s) {
+            return '<div class="tir-row"><span class="tir-swatch" style="background:' + s.color + '"></span>' +
+                   '<span class="tir-name">' + s.name + ' <span style="color:var(--text-muted)">· ' + s.note + '</span></span>' +
+                   '<span class="tir-pct">' + fmtNum(s.u, 1) + 'u · ' + s.pct + '%</span></div>';
+        }).join('');
+
+        // Insulin on board is the pump's own figure from just before that day's
+        // last bolus, so its label is a time: it is never a current value.
+        var list = dayBoluses[key] || [], last = list[list.length - 1], carbs = 0;
+        list.forEach(function (b) { carbs += b.carbs || 0; });
+        function stat(v, l) { return '<div class="stat"><div class="stat-v">' + v + '</div><div class="stat-l">' + l + '</div></div>'; }
+        el['dose-stats'].innerHTML =
+            stat(fmtNum(sum, 1), 'Total units') +
+            stat(list.length, list.length === 1 ? 'Bolus' : 'Boluses') +
+            stat(fmtNum(carbs, 0) + 'g', 'Carbs') +
+            stat(last && last.iob !== null ? fmtNum(last.iob, 2) + 'u' : '—',
+                 last && last.iob !== null ? 'IOB at ' + hhmm(new Date(last.t)) : 'IOB');
     }
 
     /* ──────────────────────── daily insulin totals ──────────────────── */
@@ -1079,19 +1100,26 @@
     // so they are fetched every half hour rather than with each refresh, and a
     // failure only means the strip shows glucose alone.
     var totals = {};          // 'YYYY-MM-DD' -> { basal, bolus }
+    var dayBoluses = {};      // 'YYYY-MM-DD' -> that day's boluses, oldest first
     var totalsAt = 0, lastDaily = null;
     function loadTotals() {
         if (Date.now() - totalsAt < 30 * 60000) return;
         totalsAt = Date.now();
-        api('bg_pump', { hours: 24 * 16 }).then(function (res) {
-            var byDay = {};
+        api('bg_pump', { hours: 24 * 16, detail: 1 }).then(function (res) {
+            var byDay = {}, given = {};
             (res.records || []).forEach(function (r) {
+                if (r.kind === 'bolus' && r.units > 0) {
+                    var b = toBolus(r), k = dayKey(new Date(b.t));
+                    (given[k] = given[k] || []).push(b);
+                }
                 if (r.kind !== 'day_basal' && r.kind !== 'day_bolus') return;
                 var d = byDay[r.label] = byDay[r.label] || { basal: null, bolus: null };
                 d[r.kind === 'day_basal' ? 'basal' : 'bolus'] = r.units;
             });
             totals = byDay;
+            dayBoluses = given;
             if (lastDaily) renderDays(lastDaily);
+            renderInsulin();
         }).catch(function () { totalsAt = Date.now() - 25 * 60000; });
     }
 
@@ -1145,8 +1173,7 @@
         if (!daily.length) { show(el['days-card'], false); return; }
 
         // Insulin bars share one scale, so a longer bar is a bigger day.
-        var now = new Date();
-        var today = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+        var today = dayKey(new Date());
         var most = 0, full = 0, basal = 0, bolus = 0;
         function dose(day) { var t = totals[day]; return t && t.basal !== null && t.bolus !== null ? t : null; }
         daily.forEach(function (d) {
@@ -1411,11 +1438,7 @@
             events = (res[3] && res[3].events) || [];
             boluses = ((res[4] && res[4].records) || []).filter(function (r) {
                 return r.kind === 'bolus' && r.units > 0;
-            }).map(function (r) {
-                var d = r.detail || {};
-                return { t: new Date(r.start_at).getTime(), units: r.units, carbs: r.carbs,
-                         iob: num(d.insulinOnBoard), suggested: num(d.totalInsulinRecommendation) };
-            });
+            }).map(toBolus);
             pumpSynced = res[4] && res[4].last_synced_at ? new Date(res[4].last_synced_at).getTime() : null;
             // Mode and delivery intervals run right up to the pump's last upload,
             // so the newest end time says how far the data reaches.

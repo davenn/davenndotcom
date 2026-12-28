@@ -120,8 +120,9 @@ carbs. Filled bars had carbs entered and outlined ones did not, which is not
 the same as a correction, since food can go unentered. Crowded labels are
 dropped, largest bolus kept; pointing at a bar gives its details. The newest
 stretch is hatched when the pump data does not reach it yet, so a late upload
-is not mistaken for no insulin. The Boluses
-panel below holds the window's totals and the last insulin-on-board figure.
+is not mistaken for no insulin. The Insulin
+panel below is laid out like Time in range and covers one calendar day, whatever
+window is picked: today, or yesterday until today's first upload.
 `bg_pump` is optional to the page, so a failure there hides only
 the bars and the panel. Insulin the Omnipod 5 delivers
 automatically is not in the bolus totals. Glooko states it only as an amount per
