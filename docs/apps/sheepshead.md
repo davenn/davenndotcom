@@ -22,7 +22,7 @@ The rules live in one place: the comment above the `SH-ENGINE` block in
 |---|---|---|
 | 4 | 8 each, no blind, no picker | whoever plays the first two jacks; one player playing both is alone; 60–60 is a push |
 | 5 | 6 each, 2 in the blind | the J♦, secret until played. A picker who holds it is alone, unless they were forced to pick: then they choose alone or call the next jack they lack (J♥, J♠, J♣) |
-| 6 | joker added as top trump; 5 each, 3 in the blind | the picker takes 2 blind cards and the player on their left gets the third; they bury 2 and 1. The picker rolls a die: 1–5 count left from the dealer, 6 counts as 1, a roll on the picker goes to the player on their left |
+| 6 | joker added as top trump; 5 each, 3 in the blind | the picker takes 2 blind cards and the player on their left gets the third; they bury 2 and 1. The picker rolls a die: 1–5 count left from the picker, 6 counts as 1; the dealer can be the partner |
 
 If everyone passes, the dealer must pick (no leasters, no doublers). The
 picker's side needs 61. Buried cards count for the burier's side only if

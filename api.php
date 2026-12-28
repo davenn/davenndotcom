@@ -6342,9 +6342,9 @@ if ($method === 'POST' && $action === 'cr_push') {
 //   6 players: the joker is added as the top trump, 5 each, 3 in the blind.
 //     The picker takes 2 of the 3 and the player on their left gets the
 //     third; the picker buries 2 and that player buries 1. The picker rolls a
-//     die for a partner: 1-5 count seats left from the dealer, skipping the
-//     dealer, and 6 counts as 1, so the dealer's left is twice as likely. A
-//     roll that lands on the picker goes to the player on their left.
+//     die for a partner: 1-5 count seats left from the picker, and 6 counts
+//     as 1, so the picker's left is twice as likely. It never lands on the
+//     picker; it can land on the dealer.
 // The picker's side needs 61 of the 120 points. Buried cards count for the
 // burier's side only if that side takes a trick. A losing side under 30
 // points pays double (schneider), with none it pays triple (reinert). One
@@ -6604,8 +6604,7 @@ function shMove(array &$S, int $me, array $b): ?string {
     if ($kind === 'roll') {
         if ($m !== 'roll') return 'Roll for your partner.';
         $r = random_int(1, 6);
-        $p = ($S['dealer'] + ($r === 6 ? 1 : $r)) % $n;
-        if ($p === $me) $p = ($me + 1) % $n;
+        $p = ($me + ($r === 6 ? 1 : $r)) % $n;   // counted left from the picker
         $S['dice'] = $r; $S['partner'] = $p; $S['pknown'] = true;
         $S['phase'] = 'bury';
         $S['ev'] = ['e' => 'roll', 'p' => $me, 'r' => $r, 'to' => $p];

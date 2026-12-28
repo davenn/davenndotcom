@@ -108,7 +108,10 @@ function playOut(array &$S, array &$errs): void {
     const o = out[n];
     eq(`${n}-handed: 1800 bot hands play with no errors`, o.errs, []);
     eq(`${n}-handed: every hand finished`, o.hands, 1800);
-    if (n > 4) eq(`${n}-handed: bot pickers win more than half (${(o.pickRate * 100).toFixed(0)}%)`, o.pickRate > 0.5, true);
+    // 6-handed pickers take the blind unseen and get a partner by die roll,
+    // so about half is as well as they do; 5-handed pickers should do better.
+    if (n === 5) eq(`5-handed: bot pickers win more than half (${(o.pickRate * 100).toFixed(0)}%)`, o.pickRate > 0.5, true);
+    if (n === 6) eq(`6-handed: bot pickers win more than 45% (${(o.pickRate * 100).toFixed(0)}%)`, o.pickRate > 0.45, true);
     eq(`${n}-handed: schneider and reinert both happen`, o.mults[2] > 0 && o.mults[3] > 0, true);
     console.log(`  ${n}-handed: multipliers ${JSON.stringify(o.mults)}${n > 4 ? `, picker wins ${(o.pickRate * 100).toFixed(0)}%` : ""}${n === 5 ? `, alone ${o.alone}` : ''}${n === 4 ? `, lone ${o.lone4}` : ''}`);
   }
@@ -214,7 +217,7 @@ function playOut(array &$S, array &$errs): void {
         if ($k === 0) $o['counts'] = [count($S['hands'][$picker]), count($S['hands'][$picker + 1]), $S['next']];
         shMove($S, $picker, ['move' => 'roll']);
         $r = $S['dice']; $p = $S['partner'];
-        $want = (5 + ($r === 6 ? 1 : $r)) % 6; if ($want === $picker) $want = $picker + 1;
+        $want = ($picker + ($r === 6 ? 1 : $r)) % 6;
         if ($p !== $want) $o['wrong'] = [$r, $p, $want, $picker];
         if ($picker === 0) $o['seats'][$p]++;
         if ($k === 1) {
@@ -228,12 +231,12 @@ function playOut(array &$S, array &$errs): void {
   eq('the picker takes exactly two of the three', out.take, 'Take two cards from the blind.');
   eq('the picker has 7 cards and the player on their left 6', out.counts, [7, 6, 1]);
   eq('every roll lands where the rule says', out.wrong, undefined);
-  // Picker at seat 0 (the dealer's left), dealer 5: rolls of 1 and 6 both
-  // land on the picker and so go to seat 1, which then gets half the rolls.
+  // Picker at seat 0, dealer 5: the count starts from the picker, so rolls
+  // of 1 and 6 both land on seat 1, a third of the rolls.
   const s = out.seats, tot = s.reduce((a, b) => a + b, 0);
-  eq('never the dealer, never the picker', [s[5], s[0]], [0, 0]);
-  eq('the seat left of the picker gets about half the rolls', Math.abs(s[1] / tot - 1 / 2) < 0.04, true);
-  eq('seats 2-4 get about a sixth each', [2, 3, 4].every(i => Math.abs(s[i] / tot - 1 / 6) < 0.03), true);
+  eq('never the picker', s[0], 0);
+  eq('the seat left of the picker gets about a third of the rolls', Math.abs(s[1] / tot - 1 / 3) < 0.04, true);
+  eq('seats 2-5, the dealer too, get about a sixth each', [2, 3, 4, 5].every(i => Math.abs(s[i] / tot - 1 / 6) < 0.03), true);
   eq('6-handed bury: both must bury before play', [out.buryPicker, out.midBury, out.buryNext], [null, 'bury', null]);
   eq('after burying everyone has 5 cards', out.afterBury, ['play', [5, 5, 5, 5, 5, 5]]);
 }

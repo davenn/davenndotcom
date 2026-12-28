@@ -548,7 +548,7 @@ function rulesHTML() {
     <li>Points: ace 11, ten 10, king 4, queen 3, jack 2. 120 in all. The picker’s side needs 61.</li>
     <li><b>4 players:</b> 8 cards, no blind. Whoever plays the first two jacks are partners (one player who plays both is alone). 60–60 is a push.</li>
     <li><b>5 players:</b> 6 cards, 2 in the blind. Pick or pass from the dealer’s left; if everyone passes the dealer must pick. The J♦ is the secret partner. Picking it up means going alone, unless you were forced: then you may call the next jack you don’t hold instead.</li>
-    <li><b>6 players:</b> the joker is the top trump. 5 cards, 3 in the blind: the picker takes 2, the player on their left gets 1; they bury 2 and 1. The picker rolls a die for a partner, counting left from the dealer (6 counts as 1).</li>
+    <li><b>6 players:</b> the joker is the top trump. 5 cards, 3 in the blind: the picker takes 2, the player on their left gets 1; they bury 2 and 1. The picker rolls a die for a partner, counting left from the picker (6 counts as 1).</li>
     <li>Buried cards count for your side only if it takes a trick. Losers under 30 points pay double (schneider), with none triple (reinert).</li>
     <li>One payout is 25¢ and each defender pays or gets one. The partner’s share is one, the picker’s the rest; alone, the picker takes them all. Buy back in for $3 any time.</li>
   </ul></details>`;
@@ -655,7 +655,7 @@ function tableHTML(old) {
   } else if (v.phase === 'roll' || (v.n === 6 && v.dice && v.phase === 'bury')) {
     center = v.dice
       ? `${diceHTML(v.dice, rolled ? 'roll' : '')}<div class="felt-msg">${nm(v.partner)} ${v.partner === v.me ? 'are' : 'is'} the partner</div>`
-      : `<div class="felt-msg"><b>${v.picker === v.me ? 'Roll for your partner' : `${nm(v.picker)} is rolling`}</b>1–5 count left from the dealer; 6 counts as 1</div>`;
+      : `<div class="felt-msg"><b>${v.picker === v.me ? 'Roll for your partner' : `${nm(v.picker)} is rolling`}</b>1–5 count left from the picker; 6 counts as 1</div>`;
     rolled = false;
   } else if (v.need === 'take') {
     // Face down: the picker chooses two of the three without seeing them.
