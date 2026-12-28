@@ -103,7 +103,7 @@ itself (byte mode, level M, versions 1–10).
 **Chromecast** goes through Google's Cast SDK and a Cast app registered in
 the owner's Google Cast developer account: app ID `6FFA7BCC` (`CAST_APP` in
 `sheepshead.html`), whose receiver URL is `https://davenn.com/sheepshead-cast.html`.
-The Presentation API that Pomodoro and Glucose use cannot do this: Chrome on
+The Presentation API that Pomodoro uses cannot do this: Chrome on
 Android only casts registered Cast apps, never an arbitrary page.
 
 - The phone loads `cast_sender.js` only for the host of a running game, and

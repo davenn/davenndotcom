@@ -370,7 +370,8 @@ against a local env file.
   page in a frame). Ski Patrol's cast button does too, and so does
   Cribbage's (`{ cr }` messages, drawn by `cribbage-cast.html` in a frame;
   `cast_sender.js` loads on the first tap, or at load once that phone has cast).
-  Pomodoro and Glucose cast with the Presentation API instead, which works
+  Glucose does as well (`{ bg }` messages carrying the read token, its
+  `bgcast.html` in a frame). Pomodoro casts with the Presentation API instead, which works
   only from Chrome on a computer.
   Pages that run on the TV (`sheepshead-cast.html` and what it frames) must
   not depend on CSS container units (`cqi`, `cqw`, `cqh`): a Chromecast's

@@ -111,7 +111,14 @@ free text, so they stay groupable.
 - The client passes it as `?token=`, not the header — both are accepted.
 - Range switcher is 3H / 6H / 12H / 24H; the curve is hand-drawn SVG.
 - Shows time in range, excursions, and current-run / longest-run figures.
-- `bgcast.html` is a stripped-back view for a wall display or cast target.
+- `bgcast.html` is the view for a wall display or cast target: the number
+  first, then the 24-hour chart with boluses, time in range, the day's insulin
+  and the last 7 days. It polls glucose each minute and the pump every ten.
+- The Cast button uses the same registered Cast app as the games (`6FFA7BCC`,
+  receiver `sheepshead-cast.html`), so it works from Chrome on Android as well as
+  a computer. The phone sends `{ bg: { token, tz } }`, the receiver shows
+  `bgcast.html` in a frame and hands it the token, and the TV fetches readings on
+  its own from then on. The token is held in memory on the TV, never stored.
 - A **Reports** card, shown once unlocked, links to `glucose-report.html`.
 
 The app draws boluses on the glucose chart itself, as bars standing on the

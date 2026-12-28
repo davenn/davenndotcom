@@ -10,72 +10,88 @@
 
 /* Dark only. This lives on a wall, often overnight. */
 :root {
-  --bg: #0a0a0a; --ink: #f0f0f0; --muted: rgba(255,255,255,0.32);
-  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
+  --bg: #0a0a0a; --card: #131313; --line: #262626; --track: #1e1e1e;
+  --ink: #f0f0f0; --soft: #c3c2b7; --muted: #8b8983;
+  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --dose: #3a82dc;
+  --basal: repeating-linear-gradient(135deg, #7fb4ef 0 2.5px, #bfdaf8 2.5px 5px);
   --state: var(--ink);
+  /* One hundredth of a 16:9 screen's width. Everything is sized from it, and not
+     from container units, which a Chromecast's browser does not know. */
+  --u: min(1vw, 1.7778vh);
+  --mono: ui-monospace, 'Roboto Mono', monospace;
 }
 html, body {
   height: 100%; background: var(--bg); color: var(--ink);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, Roboto, sans-serif;
   overflow: hidden; user-select: none; -webkit-user-select: none;
 }
 body.idle { cursor: none; }
 
 .wrap {
-  height: 100vh; display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 2vh; padding: 5vh 6vw;
+  height: 100vh; display: grid; padding: calc(var(--u) * 2.2) calc(var(--u) * 2.6);
+  gap: calc(var(--u) * 1.4);
+  grid-template-columns: 1fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto;
+}
+.wrap.alone { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.wrap.alone > :not(.now) { display: none; }
+
+/* The number comes first: it is what gets read from across the room. */
+.now {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   transition: opacity 0.4s;
 }
-/* Stale readings fade rather than disappear, so the display never looks broken
-   — it looks old, which is the honest signal. */
-.wrap.stale { opacity: 0.45; }
-
-.row { display: flex; align-items: center; justify-content: center; gap: 3vw; }
-.value {
-  font-size: clamp(96px, 34vw, 660px); font-weight: 800;
-  letter-spacing: -0.05em; line-height: 0.9; color: var(--state);
-}
-.arrow { font-size: clamp(48px, 15vw, 280px); line-height: 1; color: var(--state); }
-
-.state {
-  font-family: ui-monospace, monospace;
-  font-size: clamp(13px, 2.4vw, 34px); letter-spacing: 0.22em; text-transform: uppercase;
-  color: var(--state); min-height: 1.4em;
-}
-.age {
-  font-family: ui-monospace, monospace;
-  font-size: clamp(11px, 1.6vw, 22px); letter-spacing: 0.12em;
-  color: var(--muted); min-height: 1.4em;
-}
+/* A stale reading fades rather than disappears, so the display never looks
+   broken — it looks old, which is the honest signal. */
+.now.stale { opacity: 0.45; }
+.row { display: flex; align-items: center; justify-content: center; }
+.value { font-size: calc(var(--u) * 14); font-weight: 800; letter-spacing: -0.05em; line-height: 0.95; color: var(--state); }
+.arrow { font-size: calc(var(--u) * 6.4); line-height: 1; color: var(--state); margin-left: calc(var(--u) * 1.4); }
+.state { font-family: var(--mono); font-size: calc(var(--u) * 1.9); letter-spacing: 0.2em; text-transform: uppercase; color: var(--state); min-height: 1.4em; }
+.age { font-family: var(--mono); font-size: calc(var(--u) * 1.4); letter-spacing: 0.08em; color: var(--muted); min-height: 1.4em; margin-top: calc(var(--u) * 0.8); }
 .age.warn { color: var(--warn); }
 
-.spark { width: min(1100px, 82vw); height: clamp(48px, 12vh, 150px); }
-.spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart { grid-column: 2 / 4; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#chart { flex: 1; min-height: 0; position: relative; }
+#chart svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.key { font-family: var(--mono); font-size: calc(var(--u) * 1.05); color: var(--muted); text-align: right; min-height: 1.4em; }
+.key span { margin-left: calc(var(--u) * 1.6); }
+.sw { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 2px; border: 1.5px solid var(--dose); margin-right: 0.45em; }
+.sw.meal { background: var(--dose); }
+.sw.pend { border-color: var(--muted); background: repeating-linear-gradient(135deg, var(--muted) 0 1px, transparent 1px 3px); }
 
-/* Today's summary. Quiet by design — it must not compete with the number. */
-.strip {
-  display: flex; align-items: baseline; gap: clamp(18px, 4vw, 56px);
-  font-family: ui-monospace, monospace;
-  font-size: clamp(11px, 1.7vw, 24px); letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--muted); min-height: 1.4em;
-}
-.strip b { color: var(--ink); font-weight: 700; font-size: 1.35em; letter-spacing: 0.02em; }
-/* The label sits closer to the first figure than the figures do to each other,
-   so it reads as a prefix rather than a third column. */
-.strip-label { margin-right: calc(clamp(18px, 4vw, 56px) * -0.55); }
-/* A day the sensor mostly missed still reports a percentage; fading it keeps
-   that from reading as a real figure. */
-.strip.thin { opacity: 0.45; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--u) * 1); padding: calc(var(--u) * 1.3) calc(var(--u) * 1.5); min-width: 0; }
+.title { display: flex; justify-content: space-between; font-family: var(--mono); font-size: calc(var(--u) * 1.1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: calc(var(--u) * 1); }
+.bar { display: flex; height: calc(var(--u) * 1.8); border-radius: calc(var(--u) * 0.4); overflow: hidden; background: var(--track); margin-bottom: calc(var(--u) * 0.9); }
+.bar > div + div { margin-left: 2px; }
+.line { display: flex; align-items: center; font-size: calc(var(--u) * 1.35); line-height: 1.65; color: var(--soft); }
+.line i { width: 0.75em; height: 0.75em; border-radius: 3px; margin-right: 0.6em; flex: none; }
+.line b { margin-left: auto; font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.stats { display: flex; border-top: 1px solid var(--line); margin-top: calc(var(--u) * 0.9); padding-top: calc(var(--u) * 0.9); }
+.stats > div { flex: 1; text-align: center; min-width: 0; }
+.stats b { display: block; font-size: calc(var(--u) * 2.2); line-height: 1.15; }
+.stats small { font-family: var(--mono); font-size: calc(var(--u) * 0.95); color: var(--muted); text-transform: uppercase; white-space: nowrap; }
 
-.watermark {
-  position: fixed; bottom: 3vh; right: 4vw;
-  font-family: ui-monospace, monospace; font-size: clamp(10px, 1vw, 16px);
-  color: rgba(255,255,255,0.1); letter-spacing: 0.06em;
+.day { display: flex; align-items: center; font-family: var(--mono); font-size: calc(var(--u) * 1.15); color: var(--muted); height: calc(var(--u) * 2.42); }
+.day.part { opacity: 0.55; }
+.day > :first-child { width: 4.6em; }
+.day > :last-child { width: 6.4em; text-align: right; }
+.day b { color: var(--ink); font-weight: 500; }
+.two { flex: 1; min-width: 0; }
+.two .bar { height: calc(var(--u) * 0.95); margin: 0; border-radius: 3px; }
+.two .bar + .bar { height: calc(var(--u) * 0.55); margin-top: 2px; background: none; }
+
+/* A tablet or phone held upright: one column that scrolls. */
+@media (max-aspect-ratio: 1/1) {
+  :root { --u: min(2.3vw, 14px); }
+  html, body { height: auto; overflow: visible; }
+  .wrap { height: auto; min-height: 100vh; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .chart { grid-column: 1; }
+  #chart { flex: none; height: calc(var(--u) * 26); }
+  .now { padding: calc(var(--u) * 2) 0; }
 }
 
 /* Token entry, shown only when there is nothing stored. */
-.gate { display: flex; flex-direction: column; gap: 2vh; align-items: center; width: min(420px, 80vw); }
+.gate { display: flex; flex-direction: column; gap: 2vh; align-items: center; justify-content: center; width: min(420px, 80vw); height: 100vh; margin: 0 auto; }
 .gate p { font-size: clamp(13px, 1.6vw, 18px); color: var(--muted); text-align: center; line-height: 1.6; }
 .gate input, .gate button {
   width: 100%; font-family: ui-monospace, monospace; font-size: 16px;
@@ -88,15 +104,22 @@ body.idle { cursor: none; }
 </head>
 <body>
 
-<div class="wrap" id="wrap" hidden>
-  <div class="state" id="state"></div>
-  <div class="row">
-    <div class="value" id="value">—</div>
-    <div class="arrow" id="arrow"></div>
+<div class="wrap alone" id="wrap" hidden>
+  <div class="now" id="now">
+    <div class="state" id="state"></div>
+    <div class="row">
+      <div class="value" id="value">—</div>
+      <div class="arrow" id="arrow"></div>
+    </div>
+    <div class="age" id="age"></div>
   </div>
-  <div class="spark" id="spark"></div>
-  <div class="strip" id="strip"></div>
-  <div class="age" id="age"></div>
+  <div class="chart">
+    <div id="chart"></div>
+    <div class="key" id="key"></div>
+  </div>
+  <div class="card" id="tir"></div>
+  <div class="card" id="insulin"></div>
+  <div class="card" id="days"></div>
 </div>
 
 <form class="gate" id="gate" hidden>
@@ -105,31 +128,35 @@ body.idle { cursor: none; }
   <button type="submit">Start</button>
 </form>
 
-<div class="watermark">davenn.com</div>
-
 <script>
 (function () {
   'use strict';
 
   var API = '/api.php';
   var LOW = 70, HIGH = 180;
-  var POINTS = 48;              // 4 hours at one reading per 5 minutes
+  var HOURS = 24;
   var REFRESH_MS = 60000;
+  var SLOW_MS = 600000;         // pump data and daily figures move slowly
   var STALE_MIN = 15;           // dim past this
-  var DAILY_MS = 600000;        // today's summary moves slowly; no need to chase it
   var HIDE_MIN = 60;            // stop showing a number past this
+  var GAP_MS = 15 * 60000;      // break the line rather than draw across a gap
 
-  var ARROWS = ['', '⇈', '↑', '↗', '→', '↘', '↓', '⇊'];
+  var ARROWS = { DoubleUp: '⇈', SingleUp: '↑', FortyFiveUp: '↗', Flat: '→', FortyFiveDown: '↘', SingleDown: '↓', DoubleDown: '⇊' };
 
   var el = {};
-  ['wrap', 'state', 'value', 'arrow', 'spark', 'strip', 'age', 'gate', 'token'].forEach(function (id) {
+  ['wrap', 'now', 'state', 'value', 'arrow', 'age', 'chart', 'key', 'tir', 'insulin', 'days', 'gate', 'token'].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
 
   // A kiosk is easiest to set up by URL. Take the token from the query string,
   // store it, then strip it so it is not left sitting in the address bar.
+  //
+  // On a Chromecast this page sits in a frame of the Cast receiver
+  // (sheepshead-cast.html), which passes on the token the phone sent. That one is
+  // kept in memory only, so nothing is left stored on the TV.
+  var framed = window.parent !== window;
   var token = '';
-  try {
+  if (!framed) try {
     var q = new URLSearchParams(location.search).get('token');
     if (q) {
       localStorage.setItem('bg_token', q);
@@ -140,43 +167,27 @@ body.idle { cursor: none; }
 
   function show(node, on) { node.hidden = !on; }
 
-  /* ── sparkline ── */
-  function drawSpark(values) {
-    if (!values || values.length < 2) { el['spark'].innerHTML = ''; return; }
-
-    var W = 1000, H = 200, pad = 8;
-    var lo = Math.min(LOW - 10, Math.min.apply(null, values) - 10);
-    var hi = Math.max(HIGH + 20, Math.max.apply(null, values) + 10);
-    var X = function (i) { return pad + (i / (values.length - 1)) * (W - pad * 2); };
-    var Y = function (v) { return pad + (1 - (v - lo) / (hi - lo)) * (H - pad * 2); };
-
-    var parts = ['<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'];
-    // Target band, so the line reads as in or out by position, not colour alone.
-    parts.push('<rect x="0" y="' + Y(HIGH).toFixed(1) + '" width="' + W +
-               '" height="' + (Y(LOW) - Y(HIGH)).toFixed(1) + '" fill="rgba(12,163,12,0.14)"/>');
-
-    // 0 means no reading for that slot — break the line rather than invent one.
-    var run = [], segs = [];
-    values.forEach(function (v, i) {
-      if (v > 0) run.push(X(i).toFixed(1) + ',' + Y(v).toFixed(1));
-      else if (run.length) { segs.push(run); run = []; }
-    });
-    if (run.length) segs.push(run);
-    segs.forEach(function (pts) {
-      if (pts.length > 1) {
-        parts.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="rgba(255,255,255,0.5)" ' +
-                   'stroke-width="4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>');
-      }
-    });
-    parts.push('</svg>');
-    el['spark'].innerHTML = parts.join('');
+  /* ── time ── */
+  // A TV's own clock zone is not always set, so a casting phone sends its zone.
+  var tz;
+  function parts(t) {
+    var o = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).forEach(function (p) { o[p.type] = p.value; });
+    return o;
   }
+  function hhmm(t) { var p = parts(t); return p.hour + ':' + p.minute; }
+  function dayKey(t) { var p = parts(t); return p.year + '-' + p.month + '-' + p.day; }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function fmt(n, places) { return String(+n.toFixed(places)); }
 
-  /* ── render ── */
-  function render(mgdl, trend, mins, inRangeFlag, spark) {
+  /* ── what is known ── */
+  var history = [], summary = null, daily = [];
+  var boluses = [], totals = {}, pumpSynced = null, pumpThrough = null;
+
+  /* ── the number ── */
+  function render(mgdl, trend, mins) {
     var hidden = mins > HIDE_MIN || mgdl <= 0;
-    var stale = mins > STALE_MIN;
-
     var colour = mgdl <= 0 ? 'var(--muted)'
       : mgdl < LOW ? 'var(--crit)'
       : mgdl > HIGH ? 'var(--warn)'
@@ -190,66 +201,236 @@ body.idle { cursor: none; }
     el['state'].textContent = mgdl <= 0 ? 'No data'
       : hidden ? 'Stale'
       : mgdl < LOW ? 'Low' : mgdl > HIGH ? 'High' : 'In range';
-
     el['age'].textContent = mgdl <= 0 ? 'nothing stored yet'
       : mins <= 0 ? 'just now'
       : mins + ' min ago';
-    el['age'].classList.toggle('warn', stale);
-    el['wrap'].classList.toggle('stale', stale);
-
-    drawSpark(hidden ? null : spark);
-    el['strip'].hidden = hidden;
+    el['age'].classList.toggle('warn', mins > STALE_MIN);
+    el['now'].classList.toggle('stale', mins > STALE_MIN);
   }
 
-  /* ── today's summary ── */
-  function fetchDaily() {
-    if (!token) return;
-    fetch(API + '?action=bg_daily&days=1&token=' + encodeURIComponent(token), { cache: 'no-store' })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (data) {
-        var d = data && data.daily && data.daily[data.daily.length - 1];
-        if (!d || !d.readings) { el['strip'].innerHTML = ''; return; }
-        el['strip'].innerHTML =
-          '<span class="strip-label">Today:</span>' +
-          '<span><b>' + d.in_range_pct + '%</b> in range</span>' +
-          '<span><b>' + d.avg_mgdl + '</b> avg</span>';
-        // The day is partial by definition; only flag it when the sensor has
-        // actually missed most of it, which is when the figures mislead.
-        el['strip'].classList.toggle('thin', d.coverage_pct < 50);
-      })
-      // Leave whatever was last shown rather than blanking on a blip.
-      .catch(function () {});
+  /* ── 24 hours, with boluses ── */
+  // The same picture as the app's chart: boluses stand on the floor of the plot,
+  // filled when carbs were entered, and the stretch pump data has not reached
+  // yet is hatched so that a late upload does not look like no insulin.
+  function drawChart() {
+    var W = el['chart'].clientWidth, H = el['chart'].clientHeight;
+    if (history.length < 2 || W < 50 || H < 50) { el['chart'].innerHTML = ''; el['key'].innerHTML = ''; return; }
+    var f = Math.max(10, parseFloat(getComputedStyle(el['age']).fontSize) * 0.86);
+    var lane = boluses.length > 0 || pumpSynced !== null;
+    var padL = f * 2.6, padR = f * 0.6, padT = f * 1.6, padB = f * (lane ? 3.1 : 1.8);
+    var floor = H - padB, barMax = lane ? (floor - padT) * 0.24 : 0;
+    var bottom = floor - barMax * 0.75;
+    var vals = history.map(function (r) { return r.v; });
+    var t0 = history[0].t, t1 = history[history.length - 1].t, span = Math.max(t1 - t0, 60000);
+    var lo = Math.min(LOW - 15, Math.min.apply(null, vals) - 10), hi = Math.max(HIGH + 30, Math.max.apply(null, vals) + 10);
+    var X = function (t) { return padL + (t - t0) / span * (W - padL - padR); };
+    var Y = function (v) { return padT + (1 - (v - lo) / (hi - lo)) * (bottom - padT); };
+    var out = ['<svg viewBox="0 0 ' + W + ' ' + H + '" font-family="ui-monospace, Roboto Mono, monospace" font-size="' + f.toFixed(1) + '">'];
+    function text(x, y, str, fill, anchor) {
+      out.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (anchor || 'middle') + '" fill="' + fill +
+               '" stroke="#0a0a0a" stroke-width="' + (f / 4).toFixed(1) + '" paint-order="stroke">' + str + '</text>');
+    }
+
+    out.push('<rect x="' + padL + '" y="' + Y(HIGH) + '" width="' + (W - padL - padR) + '" height="' + (Y(LOW) - Y(HIGH)) + '" fill="rgba(12,163,12,0.16)"/>');
+    [LOW, HIGH].forEach(function (v) {
+      out.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#3a3a38"/>');
+      text(padL - f * 0.5, Y(v) + f * 0.35, v, 'var(--muted)', 'end');
+    });
+
+    var doses = boluses.filter(function (b) { return b.t >= t0 && b.t <= t1; });
+    var maxU = Math.max.apply(null, doses.map(function (b) { return b.units; }));
+    var tall = function (b) { return Math.max(3, b.units / maxU * barMax); };
+    var pending = false;
+    if (lane) {
+      var ux = X(Math.max(t0, Math.min(t1, pumpThrough === null ? t0 : pumpThrough)));
+      pending = W - padR - ux >= 4;
+      if (pending) {
+        out.push('<defs><pattern id="pend" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+                 '<line x1="0" y1="0" x2="0" y2="8" stroke="#8b8983" stroke-width="2" opacity="0.5"/></pattern></defs>' +
+                 '<rect x="' + ux + '" y="' + (floor - barMax * 0.65) + '" width="' + (W - padR - ux) + '" height="' + barMax * 0.65 + '" fill="url(#pend)"/>');
+      }
+      out.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + floor + '" y2="' + floor + '" stroke="#3a3a38"/>');
+      var bw = Math.max(5, f * 0.5);
+      doses.forEach(function (b) {
+        out.push('<rect class="dose" x="' + (X(b.t) - bw / 2) + '" y="' + (floor - tall(b)) + '" width="' + bw + '" height="' + tall(b) +
+                 '" rx="1.5" fill="' + (b.carbs ? 'var(--dose)' : 'var(--bg)') + '" stroke="var(--dose)" stroke-width="2"/>');
+      });
+    }
+
+    // The line, split where the sensor dropped out.
+    var seg = [], prev = null;
+    function flush() {
+      if (seg.length > 1) out.push('<polyline points="' + seg.join(' ') + '" fill="none" stroke="var(--ink)" stroke-width="' +
+                                   Math.max(2.5, f / 5) + '" stroke-linejoin="round" stroke-linecap="round"/>');
+      seg = [];
+    }
+    history.forEach(function (r) {
+      if (prev !== null && r.t - prev > GAP_MS) flush();
+      seg.push(X(r.t).toFixed(1) + ',' + Y(r.v).toFixed(1));
+      prev = r.t;
+    });
+    flush();
+
+    // Largest bolus first; a label that would collide is left out.
+    function label(list, str, yOf, fill) {
+      var taken = [];
+      list.forEach(function (b) {
+        var s = str(b), half = s.length * f * 0.31 + f * 0.2, y = yOf(b);
+        var x = Math.min(Math.max(X(b.t), padL + half), W - padR - half);
+        if (taken.some(function (o) { return Math.abs(o[0] - x) < o[1] + half && Math.abs(o[2] - y) < f * 1.2; })) return;
+        if (yOf(b) < floor && doses.some(function (o) { return o !== b && Math.abs(X(o.t) - x) < half + 3 && floor - tall(o) < y + 2; })) return;
+        taken.push([x, half, y]);
+        text(x, y, s, fill);
+      });
+    }
+    var bySize = doses.slice().sort(function (a, b) { return b.units - a.units; });
+    label(bySize, function (b) { return fmt(b.units, 2); }, function (b) { return floor - tall(b) - f * 0.4; }, 'var(--ink)');
+    label(bySize.filter(function (b) { return b.carbs; }), function (b) { return fmt(b.carbs, 0) + 'g'; }, function () { return floor + f * 1.15; }, 'var(--muted)');
+
+    // The day's highest and lowest, named.
+    var least = history[0], most = history[0];
+    history.forEach(function (r) { if (r.v < least.v) least = r; if (r.v > most.v) most = r; });
+    [[least, 1], [most, -1]].forEach(function (m) {
+      var r = m[0], x = X(r.t);
+      out.push('<circle cx="' + x + '" cy="' + Y(r.v) + '" r="' + f * 0.36 + '" fill="' + (r.v < LOW ? 'var(--crit)' : r.v > HIGH ? 'var(--warn)' : 'var(--ink)') +
+               '" stroke="#0a0a0a" stroke-width="2"/>');
+      text(Math.min(Math.max(x, padL + f), W - padR - f), Y(r.v) + (m[1] > 0 ? f * 1.5 : -f * 0.75), r.v, 'var(--soft)');
+    });
+
+    var step = (W - padL - padR) / (span / 3600000) * 3 > f * 4.2 ? 3 : 6;
+    for (var t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += 3600000) {
+      if (+parts(t).hour % step === 0 && X(t) > padL + f && X(t) < W - padR - f) text(X(t), H - f * 0.4, hhmm(t), 'var(--muted)');
+    }
+    out.push('</svg>');
+    el['chart'].innerHTML = out.join('');
+    el['key'].innerHTML = !lane ? '' : '<span><i class="sw meal"></i>Bolus with carbs</span><span><i class="sw"></i>No carbs entered</span>' +
+      (pending ? '<span><i class="sw pend"></i>Pump data not in yet</span>' : '');
   }
+
+  /* ── cards ── */
+  function title(a, b) { return '<div class="title"><span>' + a + '</span><span>' + b + '</span></div>'; }
+  function bar(segs) {
+    return '<div class="bar">' + segs.map(function (s) { return s[0] > 0 ? '<div style="flex:' + s[0] + ';background:' + s[1] + '"></div>' : ''; }).join('') + '</div>';
+  }
+  function line(color, name, value) { return '<div class="line"><i style="background:' + color + '"></i>' + name + '<b>' + value + '</b></div>'; }
+  function stats(list) {
+    return '<div class="stats">' + list.map(function (s) { return '<div><b>' + s[0] + '</b><small>' + s[1] + '</small></div>'; }).join('') + '</div>';
+  }
+  function put(id, html) { el[id].innerHTML = html; }
+
+  function drawTir() {
+    if (!summary || !summary.readings) { put('tir', title('Time in range', '')); return; }
+    var n = summary.readings, low = summary.low_count, high = summary.high_count, good = n - low - high;
+    var pct = function (c) { return Math.round(c / n * 100) + '%'; };
+    put('tir', title('Time in range', 'last ' + HOURS + 'h') +
+      bar([[low, 'var(--crit)'], [good, 'var(--good)'], [high, 'var(--warn)']]) +
+      line('var(--crit)', 'Low', pct(low)) + line('var(--good)', 'In range', pct(good)) + line('var(--warn)', 'High', pct(high)) +
+      stats([[summary.avg_mgdl, 'Average'], [summary.min_mgdl, 'Lowest'], [summary.max_mgdl, 'Highest']]));
+  }
+
+  function dose(key) { var t = totals[key]; return t && num(t.basal) !== null && num(t.bolus) !== null && t.basal + t.bolus > 0 ? t : null; }
+
+  // One calendar day, the only way Glooko states basal: today, or yesterday until
+  // today's first upload. Insulin on board carries its time, because it is the
+  // pump's figure from just before that bolus and never a current value.
+  function drawInsulin() {
+    var now = Date.now(), today = dayKey(now), yesterday = dayKey(now - 86400000);
+    var key = dose(today) ? today : dose(yesterday) ? yesterday : null;
+    if (!key) { put('insulin', title('Insulin', '') + '<div class="line">No pump data yet</div>'); return; }
+    var t = totals[key], sum = t.basal + t.bolus, share = Math.round(t.basal / sum * 100);
+    var list = boluses.filter(function (b) { return dayKey(b.t) === key; }), last = list[list.length - 1], carbs = 0;
+    list.forEach(function (b) { carbs += b.carbs || 0; });
+    var when = key === yesterday ? 'yesterday' : 'today' + (pumpThrough && dayKey(pumpThrough) === today ? ' to ' + hhmm(pumpThrough) : ' so far');
+    put('insulin', title('Insulin', when) +
+      bar([[t.basal, 'var(--basal)'], [t.bolus, 'var(--dose)']]) +
+      line('var(--basal)', 'Basal, with automatic', fmt(t.basal, 1) + 'u · ' + share + '%') +
+      line('var(--dose)', 'Bolus', fmt(t.bolus, 1) + 'u · ' + (100 - share) + '%') +
+      line('transparent', 'Carbs entered', fmt(carbs, 0) + 'g') +
+      stats([[fmt(sum, 1), 'Units'], [list.length, list.length === 1 ? 'Bolus' : 'Boluses'],
+             last && last.iob !== null ? [fmt(last.iob, 2) + 'u', 'IOB at ' + hhmm(last.t)] : ['—', 'IOB']]));
+  }
+
+  function drawDays() {
+    var rows = daily.slice(-7).reverse(), today = dayKey(Date.now()), most = 0;
+    rows.forEach(function (d) { var t = dose(d.day); if (t) most = Math.max(most, t.basal + t.bolus); });
+    put('days', title('Last 7 days', most ? 'avg · units' : 'avg') + rows.map(function (d) {
+      var p = d.day.split('-'), t = dose(d.day), good = d.readings - d.low_count - d.high_count;
+      var name = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(+p[0], p[1] - 1, +p[2]).getDay()] + ' ' + (+p[2]);
+      return '<div class="day' + (d.coverage_pct < 70 ? ' part' : '') + '"><span>' + name + '</span><div class="two">' +
+        bar([[d.low_count, 'var(--crit)'], [good, 'var(--good)'], [d.high_count, 'var(--warn)']]) +
+        (t ? '<div class="bar"><div style="width:' + (t.basal / most * 100) + '%;background:var(--basal)"></div><div style="width:' +
+             (t.bolus / most * 100) + '%;background:var(--dose)"></div></div>' : '') +
+        '</div><span><b>' + d.avg_mgdl + '</b>' + (t ? ' · ' + Math.round(t.basal + t.bolus) + 'u' + (d.day >= today ? '…' : '') : '') + '</span></div>';
+    }).join(''));
+  }
+
+  function draw() {
+    el['wrap'].classList.toggle('alone', !history.length);
+    if (!history.length) return;
+    drawTir(); drawInsulin(); drawDays(); drawChart();
+  }
+  var sizeT;
+  window.addEventListener('resize', function () { clearTimeout(sizeT); sizeT = setTimeout(draw, 150); });
 
   /* ── fetch ── */
-  function tick() {
+  function get(action, query) {
+    return fetch(API + '?action=' + action + (query || '') + '&token=' + encodeURIComponent(token), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) { var e = new Error('HTTP ' + res.status); e.code = res.status; throw e; }
+      return res.json();
+    });
+  }
+
+  // Pump records and daily figures. Each part is optional: whatever fails keeps
+  // what was last shown, and never touches the number.
+  function fetchSlow() {
     if (!token) return;
-    fetch(API + '?action=bg_embed&spark=' + POINTS + '&token=' + encodeURIComponent(token), { cache: 'no-store' })
-      .then(function (res) {
-        if (res.status === 401) { var e = new Error('unauthorized'); e.code = 401; throw e; }
-        return res.text();
-      })
-      .then(function (text) {
-        var lines = text.trim().split('\n');
-        var f = lines[0].split(',').map(Number);
-        var spark = lines[1] ? lines[1].split(',').map(Number) : null;
-        render(f[0], f[1], f[2], f[3], spark);
-        show(el['wrap'], true);
-        show(el['gate'], false);
-      })
-      .catch(function (err) {
-        if (err.code === 401) {
-          try { localStorage.removeItem('bg_token'); } catch (e) {}
-          token = '';
-          show(el['wrap'], false);
-          show(el['gate'], true);
-        } else {
-          // A network blip should not blank the wall — hold the last reading and
-          // let the age climb, which already says the display is not current.
-          el['age'].textContent = 'offline';
-          el['age'].classList.add('warn');
+    get('bg_daily', '&days=7').then(function (d) { daily = d.daily || []; draw(); }).catch(function () {});
+    get('bg_pump', '&hours=192&detail=1').then(function (d) {
+      var sum = {}, given = [], through = null;
+      pumpSynced = d.last_synced_at ? new Date(d.last_synced_at).getTime() : null;
+      (d.records || []).forEach(function (r) {
+        if (r.kind === 'day_basal' || r.kind === 'day_bolus') {
+          var t = sum[r.label] = sum[r.label] || {};
+          t[r.kind === 'day_basal' ? 'basal' : 'bolus'] = r.units;
+          return;
+        }
+        var end = Math.min(new Date(r.end_at || r.start_at).getTime(), pumpSynced || Infinity);
+        if (through === null || end > through) through = end;
+        if (r.kind === 'bolus' && r.units > 0) {
+          given.push({ t: new Date(r.start_at).getTime(), units: r.units, carbs: r.carbs, iob: num((r.detail || {}).insulinOnBoard) });
         }
       });
+      totals = sum; boluses = given; pumpThrough = through;
+      draw();
+    }).catch(function () {});
+  }
+
+  function tick() {
+    if (!token) return;
+    get('bg_latest').then(function (d) {
+      var r = d.reading;
+      render(r ? r.mgdl : 0, r ? r.trend : null, r ? r.minutes_ago : 0);
+      show(el['wrap'], true);
+      show(el['gate'], false);
+      return get('bg_history', '&hours=' + HOURS + '&low=' + LOW + '&high=' + HIGH).then(function (h) {
+        history = (h.readings || []).map(function (x) { return { t: new Date(x.at).getTime(), v: x.mgdl }; });
+        summary = h.summary;
+        draw();
+      });
+    }).catch(function (err) {
+      if (err.code === 401) {
+        token = '';
+        if (framed) { say('Not signed in', 'Cast again from the glucose app'); return; }
+        try { localStorage.removeItem('bg_token'); } catch (e) {}
+        show(el['wrap'], false);
+        show(el['gate'], true);
+      } else {
+        // A network blip should not blank the wall — hold the last reading and
+        // say so, which already tells the room the display is not current.
+        el['age'].textContent = 'offline';
+        el['age'].classList.add('warn');
+      }
+    });
   }
 
   /* ── keep the screen alive ── */
@@ -262,7 +443,7 @@ body.idle { cursor: none; }
     }).catch(function () { /* denied or unsupported — nothing to do */ });
   }
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { if (!lock) holdScreen(); tick(); fetchDaily(); }
+    if (!document.hidden) { if (!lock) holdScreen(); tick(); fetchSlow(); }
   });
 
   /* ── kiosk niceties ── */
@@ -292,13 +473,36 @@ body.idle { cursor: none; }
     try { localStorage.setItem('bg_token', v); } catch (err) {}
     el['token'].value = '';
     tick();
-    fetchDaily();
+    fetchSlow();
   });
 
-  if (token) { show(el['wrap'], true); tick(); fetchDaily(); holdScreen(); }
+  // A message in place of a reading.
+  function say(state, age) {
+    history = [];
+    draw();
+    render(0, null, 0);
+    el['state'].textContent = state;
+    el['age'].textContent = age;
+    show(el['wrap'], true);
+  }
+
+  if (framed) {
+    say('Connecting', '');
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || e.source !== window.parent || !e.data || !e.data.bg) return;
+      if (typeof e.data.bg.token !== 'string' || !e.data.bg.token) return;
+      token = e.data.bg.token;
+      try { new Intl.DateTimeFormat('en-US', { timeZone: e.data.bg.tz }); tz = e.data.bg.tz; } catch (err) { tz = undefined; }
+      tick();
+      fetchSlow();
+    });
+    window.parent.postMessage('bg-ready', location.origin);
+    holdScreen();
+  }
+  else if (token) { show(el['wrap'], true); tick(); fetchSlow(); holdScreen(); }
   else show(el['gate'], true);
   setInterval(tick, REFRESH_MS);
-  setInterval(fetchDaily, DAILY_MS);
+  setInterval(fetchSlow, SLOW_MS);
 })();
 </script>
 <script>

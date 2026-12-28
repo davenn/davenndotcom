@@ -384,7 +384,7 @@
     <a class="nav-logo" href="index.html"><strong>davenn</strong>dotcom</a>
     <div class="nav-right">
         <button class="nav-back" id="refresh" type="button">Refresh</button>
-        <button class="btn-cast" id="btn-cast" type="button" title="Cast to a display" aria-label="Cast to a display">
+        <button class="btn-cast" id="btn-cast" type="button" title="Cast to a TV" aria-label="Cast to a TV">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5c-1.1 0-2 .9-2 2v3h2v-3h14v12h-5v2h5c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-18 3v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg>
         </button>
         <div class="cast-tip" id="cast-tip"></div>
@@ -1485,7 +1485,16 @@
 
     /* ────────────────────────────── cast ────────────────────────────── */
 
-    var castReq = null, castConn = null, castTipTimer = null;
+    // Chrome on Android only casts registered Cast apps, so this borrows
+    // Sheepshead's (receiver sheepshead-cast.html), as the other apps here do: a
+    // { bg } message makes that page show bgcast.html in a frame. The phone sends
+    // only the read token and its time zone, over Cast's own connection and never in an address;
+    // the TV then fetches readings itself and keeps going when the phone leaves.
+    // Google's Cast script loads on the first tap, so nobody who does not cast
+    // talks to Google, and at load once this device has cast, so that the first
+    // tap can open Chrome's list of TVs at once.
+    var CAST_APP = '6FFA7BCC', CAST_NS = 'urn:x-cast:com.davenn.sheepshead', CAST_KEY = 'glucose_cast';
+    var castCtx = null, castReady = null, casting = null, castTipTimer = null;
 
     function hideCastTip() {
         clearTimeout(castTipTimer);
@@ -1499,50 +1508,82 @@
         castTipTimer = setTimeout(hideCastTip, 6000);
     }
 
-    // Tap anywhere else to dismiss. Clicks inside the tip are spared so the
-    // open-on-another-screen link stays usable, and so is the cast button, which
-    // has its own behaviour.
+    // Tap anywhere else to dismiss. The cast button has its own behaviour.
     document.addEventListener('click', function (e) {
         if (!el['cast-tip'].classList.contains('show')) return;
         if (el['cast-tip'].contains(e.target) || el['btn-cast'].contains(e.target)) return;
         hideCastTip();
     });
 
-    // Built only once a token exists: the receiving screen loads the URL cold,
-    // with no storage of its own, so the token has to travel in it.
-    function setupCast() {
-        if (castReq || !token || !('presentation' in navigator) || typeof PresentationRequest === 'undefined') return;
-        try {
-            castReq = new PresentationRequest(['/bgcast.html?token=' + encodeURIComponent(token)]);
-        } catch (e) { return; }
+    function castCan() { return !!window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent); }
 
-        // Visible wherever the API exists, and nothing takes it away again.
-        //
-        // getAvailability was gating this, which worked on desktop and hid the
-        // button on Android — it reports false there even when the picker finds
-        // devices perfectly well. A false from it is not evidence that casting
-        // will fail, so start() is the real test: it runs its own discovery, and
-        // if that finds nothing the tip offers the open-on-another-screen link.
+    // Runs on every load of the readings, so only the first does anything.
+    var castSet = false;
+    function setupCast() {
+        if (castSet || !token || !castCan()) return;
+        castSet = true;
         el['btn-cast'].classList.add('available');
+        try { if (localStorage.getItem(CAST_KEY) === '1') loadCast().catch(function () {}); } catch (e) {}
     }
 
-    function endCast() {
-        castConn = null;
-        el['btn-cast'].classList.remove('casting');
+    function loadCast() {
+        return castReady = castReady || new Promise(function (ok, no) {
+            var fail = function () { castReady = null; no(new Error('no cast')); };
+            var t = setTimeout(fail, 8000);
+            window.__onGCastApiAvailable = function (yes) {
+                clearTimeout(t);
+                if (!yes) return fail();
+                var F = cast.framework, ctx = F.CastContext.getInstance();
+                ctx.setOptions({ receiverApplicationId: CAST_APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+                ctx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
+                    var S = F.SessionState;
+                    // A resumed session can be a game on the same Cast app: leave it
+                    // alone unless this page was already casting.
+                    if (e.sessionState === S.SESSION_STARTED || (e.sessionState === S.SESSION_RESUMED && casting)) castTo(ctx.getCurrentSession());
+                    else if (e.sessionState === S.SESSION_ENDED && casting) castTo(null);
+                });
+                castCtx = ctx;
+                ok(ctx);
+            };
+            var sc = document.createElement('script');
+            sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+            sc.onerror = function () { clearTimeout(t); fail(); };
+            document.head.appendChild(sc);
+        });
+    }
+
+    function castTo(ses) {
+        var was = !!casting, label = ses ? 'Stop casting to the TV' : 'Cast to a TV';
+        casting = ses;
+        if (ses) {
+            var lost = function () { castTip('Connected, but the TV did not get the message. Stop casting and try again.'); };
+            try { ses.sendMessage(CAST_NS, { bg: { token: token, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }).catch(lost); } catch (e) { lost(); }
+        }
+        el['btn-cast'].classList.toggle('casting', !!ses);
+        el['btn-cast'].title = label;
+        el['btn-cast'].setAttribute('aria-label', label);
+        el['btn-cast'].setAttribute('aria-pressed', String(!!ses));
+        if (was !== !!ses) castTip(ses ? 'Glucose is on the TV.' : 'Stopped casting.');
     }
 
     el['btn-cast'].addEventListener('click', function () {
-        if (castConn) { castConn.terminate(); return; }
-        if (!castReq) return;
-        castReq.start().then(function (conn) {
-            castConn = conn;
-            el['btn-cast'].classList.add('casting');
-            conn.addEventListener('close', endCast);
-            conn.addEventListener('terminate', endCast);
-        }).catch(function (err) {
-            if (err && err.name === 'AbortError') return;   // picker dismissed
-            castTip('No cast devices found. <a href="/bgcast.html?token=' +
-                    encodeURIComponent(token) + '" target="_blank" rel="noopener">Open on another screen ↗</a>');
+        if (casting) { castCtx.endCurrentSession(true); return; }
+        var first = !castCtx;
+        if (first) castTip('Getting ready to cast…');
+        loadCast().then(function () {
+            try { localStorage.setItem(CAST_KEY, '1'); } catch (e) {}
+            if (castCtx.getCurrentSession()) { castTo(castCtx.getCurrentSession()); return; }
+            return castCtx.requestSession().catch(function (e) {
+                var code = String(e && e.code || e);
+                // Chrome opens its list of TVs only straight from a tap, which the
+                // first tap may have used up while the script loaded.
+                if (code === 'cancel') hideCastTip();
+                else if (first) castTip('Ready. Tap the Cast button again to pick a TV.');
+                else if (code === 'receiver_unavailable') castTip('No Chromecast found. Check this device is on the same Wi-Fi as the TV.');
+                else castTip('Casting did not start. Tap the Cast button to try again.');
+            });
+        }, function () {
+            castTip('Could not load Google’s Cast software. Check the connection and try again.');
         });
     });
 
