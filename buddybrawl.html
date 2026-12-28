@@ -93,6 +93,7 @@ h1, .disp { font-family: 'Russo One', Impact, sans-serif; font-weight: 400; lett
 .bar i { display: block; height: 100%; width: 100%; background: var(--pc); transform-origin: left; transition: transform 0.12s; }
 .bar.m { height: 5px; } .bar.m i { background: var(--go); }
 #stat { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+#fast { margin: 0 0 14px; } #fast p { margin: 8px 0 0; }
 #quit { background: none; border: 0; padding: 12px 4px; color: var(--text-secondary); font-size: 13px; }
 #play { position: relative; overflow: hidden; }
 #dz { position: absolute; left: 0; top: 0; bottom: 0; width: 46%; }
@@ -167,6 +168,7 @@ body.tv { background: #120d20; cursor: none; }
   <div class="wrap">
     <div class="top"><span id="pickWho"></span><button id="stopTv" hidden>Stop casting</button><button id="leave">Leave</button></div>
     <div class="room" id="room" hidden></div>
+    <div id="fast" hidden><button class="big off" id="fastBtn">Faster controls</button><p class="hint" id="fastMsg" role="status"></p></div>
     <div class="modes slim" id="modes" role="group" aria-label="Which game">
       <button class="mode" data-m="duel"><b>1v1</b></button><button class="mode" data-m="party"><b>Party Brawl</b></button>
     </div>
@@ -1133,7 +1135,7 @@ async function join(code) {
   try { sessionStorage.setItem('rumpus_net', JSON.stringify(net)); } catch (e) {}
   enter();
 }
-function enter() { joined = true; me.rd = 0; last = null; lastAt = performance.now(); mode = box0 ? 'direct' : 'relay'; pollAfter = 0; tries = 0; homeErr(''); clearPic(); if (!box0) { relay(); connect(); } wake(); paint(); }
+function enter() { joined = true; fast = ''; joinAt = performance.now(); setTimeout(paint, 8200); me.rd = 0; last = null; lastAt = performance.now(); mode = box0 ? 'direct' : 'relay'; pollAfter = 0; tries = 0; homeErr(''); clearPic(); if (!box0) { relay(); connect(); } wake(); paint(); }
 function hostHere() {
   quitRoom(); homeErr('Opening a room…'); const f = document.createElement('iframe'); f.src = '/buddybrawl.html?tv&phones'; f.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;border:0;opacity:0;pointer-events:none'; f.title = 'The game itself'; f.setAttribute('aria-hidden', 'true');
   f.onload = () => { if (box0 !== f) return; if (!IDS.includes(me.sel)) me.sel = 'davenn'; net = { code: '', pid: -2, token: '' }; enter(); send(true); }; box0 = f; document.body.appendChild(f);
@@ -1143,13 +1145,35 @@ function quitRoom() {
   fetch(`${API}?action=bk_leave`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-BK-Token': t }, body: '{}' }).catch(() => {});
   closed();
 }
-function closed(why) { joined = false; if (box0) { const f = box0; box0 = null; try { f.contentWindow.postMessage({ phone: '{"bye":1}' }, location.origin); } catch (e) {} setTimeout(() => f.remove(), 400); } const p = pc; pc = dc = null; setTimeout(() => { try { p && p.close(); } catch (e) {} }, 200); net = { code: '', pid: -1, token: '' }; try { sessionStorage.removeItem('rumpus_net'); } catch (e) {} paint(); homeErr(why || ''); }
+function closed(why) { joined = false; micOff(); fast = ''; if (box0) { const f = box0; box0 = null; try { f.contentWindow.postMessage({ phone: '{"bye":1}' }, location.origin); } catch (e) {} setTimeout(() => f.remove(), 400); } const p = pc; pc = dc = null; setTimeout(() => { try { p && p.close(); } catch (e) {} }, 200); net = { code: '', pid: -1, token: '' }; try { sessionStorage.removeItem('rumpus_net'); } catch (e) {} paint(); homeErr(why || ''); }
+// Faster controls. Browsers hide a phone's address on the Wi-Fi behind a made-up name, which
+// many TVs cannot look up, so no direct link opens. While a page may use the microphone they
+// give the real address, so a phone on the slow route offers to ask for it. The sound is
+// never read or sent, and the microphone is let go as soon as the link opens or fails.
+let mic = null, micOk = false, fast = '', joinAt = 0;
+const micOff = () => { if (mic) mic.getTracks().forEach(t => t.stop()); mic = null; };
+const canFast = () => joined && !box0 && mode === 'relay' && !!window.RTCPeerConnection && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+async function faster() {
+  if (!canFast() || fast === 'try') return; const room = net, here = () => joined && net === room; fast = 'try'; paint();
+  try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!here()) return void m.getTracks().forEach(t => t.stop()); mic = m; micOk = true; }
+  catch (e) { if (!here()) return; fast = e.name === 'NotAllowedError' ? 'no' : 'nomic'; if (micOk) connect(); return paint(); }
+  tries = 0; if (mode !== 'direct') connect();
+  for (let i = 0; i < 100 && here() && mode !== 'direct'; i++) await sleep(200);
+  if (!here()) return; micOff(); fast = mode === 'direct' ? 'done' : 'fail'; paint(); if (fast === 'done') setTimeout(() => { if (fast === 'done') { fast = ''; paint(); } }, 5000);
+}
+function paintFast(v) {
+  const host = v && v.nt ? 'the phone running the game' : 'the TV', busy = fast === 'try';
+  $('fast').hidden = !(fast === 'done' || v && canFast() && (fast || performance.now() - joinAt > 8000)); $('fastBtn').hidden = fast === 'done'; $('fastBtn').disabled = busy; $('fastBtn').textContent = busy ? 'Connecting…' : fast === 'fail' ? 'Try again' : 'Faster controls';
+  $('fastMsg').textContent = { '': `Your presses are going through the website, which is slow. To connect straight to ${host}, your browser needs microphone permission. Nothing is recorded, and the microphone turns off once you are connected.`,
+    try: 'If your browser asks for the microphone, tap Allow.', done: `Connected straight to ${host}.`, no: 'The microphone was not allowed, so your presses still go through the website. You can allow it in your browser’s settings for this site.', nomic: 'This phone’s microphone is not available right now, so your presses still go through the website.',
+    fail: `Could not connect straight to ${host}. Check that both are on the same Wi-Fi, and not a guest network.` }[fast];
+}
 async function connect() {
   if (!joined || !window.RTCPeerConnection) return; tries++; try { pc && pc.close(); } catch (e) {}
   const q = pc = new RTCPeerConnection(RTC_CFG), ch = q.createDataChannel('g', { ordered: false, maxRetransmits: 0 }), oid = Math.random().toString(36).slice(2, 8), mine = () => joined && pc === q;
   ch.onopen = () => { if (mine()) { dc = ch; mode = 'direct'; tries = 0; send(true); paint(); } };
   ch.onmessage = e => { if (mine()) { try { heard(JSON.parse(e.data)); } catch (x) {} } };
-  ch.onclose = () => { if (dc === ch) { dc = null; mode = 'relay'; paint(); relay(); setTimeout(connect, 1000); } };
+  ch.onclose = () => { if (dc === ch) { dc = null; mode = 'relay'; paint(); relay(); setTimeout(() => { if (micOk) faster(); else connect(); }, 1000); } };
   try {
     await q.setLocalDescription(await q.createOffer()); await iceDone(q);
     await api('bk_send', { to: 0, body: JSON.stringify({ k: 'offer', g: 'rumpus', oid, sdp: q.localDescription.sdp }) });
@@ -1958,11 +1982,12 @@ function paint() {
     $('ready').textContent = rd ? 'Not ready after all' : line ? 'Ready for my turn' : party ? 'Ready' : q.length < 2 ? 'Fight the computer' : 'Ready'; $('ready').classList.toggle('off', !!rd); $('ready').disabled = !v;
     $('pickMsg').textContent = party && v.cd && q.some(p => !p[2]) ? `Starting in ${v.cd} seconds` : rd && party && !line ? (q.some(p => !p[2]) ? 'Waiting for everyone to be ready…' : '') : rd ? (line ? 'You are up after this match.' : q.length > 1 ? 'Waiting for the other player…' : '') : v && mode === 'relay' ? 'Linking to the TV…' : '';
   }
+  if (scr === 'pick') paintFast(v);
   if (scr === 'pad' && party) return paintParty(v);
   if (scr === 'pad') {
     document.documentElement.style.setProperty('--pc', seat ? (v.f[1][0] === net.pid ? 'var(--p2)' : 'var(--p1)') : 'var(--text-muted)');
     $('padWho').textContent = seat ? CH[seat[1]].name : ''; if (seat) { $('hpBar').style.transform = `scaleX(${seat[2] / 100})`; $('mBar').style.transform = `scaleX(${seat[3] / 100})`; $('bU').classList.toggle('full', seat[3] >= 100); }
-    $('lag').textContent = seat && mode === 'relay' ? 'Slow link. Put this phone on the same Wi-Fi as the TV.' : '';
+    $('lag').textContent = seat && mode === 'relay' ? 'Slow link. Use the TV’s Wi-Fi, or tap Faster controls when you pick a fighter.' : '';
     const w = $('wait'), end = v.ph === 'mend'; w.hidden = !!seat && !end;
     if (!w.hidden) w.innerHTML = end && seat ? `<div class="disp">${v.f[v.w] && v.f[v.w][0] === net.pid ? 'You win!' : 'Nap time.'}</div><button class="big" id="again">Go again</button>` : `<div class="disp">You’re up next</div><div class="hint">Watch the TV. The winner stays on.</div>`;
     const ag = $('again'); if (ag) ag.onclick = () => { inp.c[0]++; send(true); };
@@ -1973,7 +1998,7 @@ function paintParty(v) {
   const z = v.z.find(z => z[0] === net.pid), w = $('wait'), end = v.ph === 'pend', slow = z && mode === 'relay';
   document.documentElement.style.setProperty('--pc', z ? PCOL[(z[1] - 1) % 8] : 'var(--text-muted)'); $('padWho').textContent = z ? `${z[1]} ${CH[z[6]].name}: ${z[3]}` : '';
   if (z) { $('hpBar').style.transform = `scaleX(${z[2] / 3})`; $('mBar').style.transform = `scaleX(${z[5] / 100})`; } $('bS').classList.toggle('off', !!z && z[5] < 100);
-  $('pad').classList.toggle('over', !z || end); $('lag').textContent = slow ? (v.nt ? 'Slow link. Use the same Wi-Fi as the phone that opened the room.' : 'Slow link. Put this phone on the same Wi-Fi as the TV.') : '';
+  $('pad').classList.toggle('over', !z || end); $('lag').textContent = slow ? (v.nt ? 'Slow link. Use the same Wi-Fi as the phone that opened the room.' : 'Slow link. Use the TV’s Wi-Fi, or tap Faster controls when you pick a fighter.') : '';
   w.hidden = !!z && !end; if (w.hidden) return; const sig = v.ph + !!z + v.won; if (w.dataset.sig === sig && w.firstChild) return; w.dataset.sig = sig;
   w.innerHTML = z ? `${v.nt ? '' : `<div class="disp">${v.won === z[1] ? 'You win!' : 'Good brawl.'}</div>`}<button class="big" id="again">Go again</button>` : v.nt ? '<button class="big" disabled>You’re in the next round</button>' : '<div class="disp">You’re in the next round</div><div class="hint">Watch the TV. It won’t be long.</div>';
   const ag = $('again'); if (ag) ag.onclick = () => { inp.c[0]++; send(true); };
@@ -2006,6 +2031,7 @@ $('ready').onclick = () => { if (!last) return; me.rd = me.rd === last.mn ? 0 : 
 // Sideways and full screen where the browser allows it (Android); iPhones
 // play either way up, and the controls fit both.
 async function landscape() { if (!matchMedia('(pointer: coarse)').matches) return; try { const d = document.documentElement; if (d.requestFullscreen && !document.fullscreenElement) await d.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) {} }
+$('fastBtn').onclick = faster;
 $('leave').onclick = () => quitRoom();
 let quitT = 0; $('quit').onclick = () => { if (Date.now() - quitT < 2500) { quitT = 0; $('quit').textContent = 'Leave'; try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} return quitRoom(); } quitT = Date.now(); $('quit').textContent = 'Sure?'; setTimeout(() => { $('quit').textContent = 'Leave'; }, 2500); };
 $('joinForm').onsubmit = e => { e.preventDefault(); $('codeIn').blur(); join($('codeIn').value); };
