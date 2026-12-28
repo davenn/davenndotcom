@@ -3099,28 +3099,46 @@ if ($method === 'POST' && $action === 'bg_pump_ingest') {
     ]); exit;
 }
 
+// The numbers and flags in a stored Glooko record. Numeric strings count, since
+// Glooko sends some amounts that way.
+function bgPumpDetail(string $raw): array {
+    $row = json_decode($raw, true);
+    if (!is_array($row)) return [];
+    $out = [];
+    foreach ($row as $k => $v) {
+        if (preg_match('/guid|serial|token|user|patient|device|account|email|phone|(^|_)id$|Id$/i', (string)$k)) continue;
+        if (is_bool($v) || is_int($v) || is_float($v)) $out[$k] = $v;
+        elseif (is_string($v) && is_numeric($v)) $out[$k] = (float)$v;
+    }
+    return $out;
+}
+
 // GET ?action=bg_pump&token=…&hours=24
 // Insulin pump records overlapping a window, oldest first: boluses with insulin
 // and carbs, basal segments, pod events, alarms and Omnipod 5 mode intervals.
 // Up to 90 days. raw is left out; it exists to re-derive rows, not to display.
 // last_synced_at says how fresh the pump data is: Glooko itself trails the pump
 // by up to about an hour.
+// With detail=1, each bolus also carries the numbers and flags Glooko sent with
+// it, under Glooko's own names (what the bolus calculator saw and suggested).
+// Text is left out, and so is anything that identifies a device or account.
 if ($method === 'GET' && $action === 'bg_pump') {
     bgRequireRead();
+    $detail = ($_GET['detail'] ?? '') === '1';
     $hours = intval($_GET['hours'] ?? 24);
     if ($hours < 1 || $hours > 2160) {
         http_response_code(400); echo json_encode(['error' => 'hours must be 1-2160.']); exit;
     }
     $since = gmdate('Y-m-d H:i:s', time() - $hours * 3600);
     $stmt  = $pdo->prepare(
-        "SELECT kind, start_at, end_at, units, rate, carbs, label FROM bg_pump
+        "SELECT kind, start_at, end_at, units, rate, carbs, label" . ($detail ? ", IF(kind = 'bolus', raw, NULL) AS raw" : '') . " FROM bg_pump
          WHERE start_at >= ? OR (end_at IS NOT NULL AND end_at >= ?) ORDER BY start_at"
     );
     $stmt->execute([$since, $since]);
     $iso = function ($v) { return $v ? gmdate('c', strtotime($v . ' UTC')) : null; };
     $out = [];
     foreach ($stmt as $r) {
-        $out[] = [
+        $rec = [
             'kind'     => $r['kind'],
             'start_at' => $iso($r['start_at']),
             'end_at'   => $iso($r['end_at']),
@@ -3129,6 +3147,8 @@ if ($method === 'GET' && $action === 'bg_pump') {
             'carbs'    => $r['carbs'] === null ? null : (float)$r['carbs'],
             'label'    => $r['label'],
         ];
+        if ($detail && is_string($r['raw'])) $rec['detail'] = (object)bgPumpDetail($r['raw']);
+        $out[] = $rec;
     }
     $synced = $pdo->query('SELECT MAX(updated_at) FROM bg_pump_cursor')->fetchColumn();
     echo json_encode([

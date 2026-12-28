@@ -258,7 +258,7 @@
         }
         .tip.on { opacity: 1; }
 
-        /* Insulin lane: summary under the chart. */
+        /* Boluses panel: summary under the bars. */
         .dose-sum { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
         .dose-sum b { color: var(--text-primary); }
         .dose-key { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
@@ -434,7 +434,20 @@
         <div class="chart-holder" id="chart-holder">
             <div class="tip" id="tip"></div>
         </div>
-        <div class="dose-sum hidden" id="dose-sum"></div>
+    </section>
+
+    <!-- Boluses: same window and time axis as the curve above -->
+    <section class="card hidden" id="bolus-card">
+        <button class="card-title" type="button" data-panel="bolus" aria-expanded="true">
+            <span>Boluses</span>
+            <span class="ct-right"><span id="bolus-window"></span><span class="card-caret">▾</span></span>
+        </button>
+        <div class="card-body">
+            <div class="chart-holder" id="bolus-holder">
+                <div class="tip" id="bolus-tip"></div>
+            </div>
+            <div class="dose-sum" id="dose-sum"></div>
+        </div>
     </section>
 
     <!-- Time in range -->
@@ -541,7 +554,7 @@
      'hero-status-text','hero-age','filter-row','curve-card','chart-holder','tip','ranges','tir-card','tir-bar',
      'tir-key','tir-window','stats','days-card','days','days-note','reports-card','loading','refresh',
      'stale-banner','stale-text','theme-toggle','toggle-icon','hero-run',
-     'events-card','events-list','events-count','btn-cast','cast-tip','dose-sum',
+     'events-card','events-list','events-count','btn-cast','cast-tip','dose-sum','bolus-card','bolus-window','bolus-holder','bolus-tip',
      'add-note','sheet-back','sheet-title','sheet-when','chips','sheet-note',
      'sheet-msg','sheet-save','sheet-cancel','sheet-delete'].forEach(function (id) { el[id] = document.getElementById(id); });
 
@@ -729,7 +742,7 @@
         var H = W < 420 ? 210 : 250;
         var padL = 34, padR = 10, padT = 12, padB = 24;
         var plotW = W - padL - padR, plotH = H - padT - padB;
-        show(el['dose-sum'], false);
+        show(el['bolus-card'], false);
 
         if (history.length < 2) {
             holder.insertAdjacentHTML('afterbegin',
@@ -747,26 +760,18 @@
         var hi = Math.max(HIGH + 30, Math.max.apply(null, vals) + 10);
         var span = Math.max(t1 - t0, 60000);
 
-        // Boluses get their own lane under the glucose plot, sharing its time
-        // axis. The lane only takes room when there is something to put in it.
-        var doses = boluses.filter(function (b) { return b.t >= t0 && b.t <= t1; });
-        var laneH = doses.length ? 66 : 0;
-        H += laneH;
-        var laneBase = padT + plotH + laneH - 16;   // bars stand on this; carbs sit below
-
         function X(t) { return padL + ((t - t0) / span) * plotW; }
         function Y(v) { return padT + (1 - (v - lo) / (hi - lo)) * plotH; }
 
         var parts = [];
         parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Glucose over the last ' +
-                   hours + ' hours. Target range ' + LOW + ' to ' + HIGH + '.' +
-                   (doses.length ? ' ' + doses.length + ' insulin boluses shown below.' : '') + '">');
+                   hours + ' hours. Target range ' + LOW + ' to ' + HIGH + '.">');
 
         // Transparent capture layer, first so it sits beneath everything. It
         // gives the crosshair a surface to track across even where nothing is
         // painted, and leaves the bands above it free to take their own clicks.
         parts.push('<rect class="capture" x="' + padL + '" y="' + padT + '" width="' + plotW +
-                   '" height="' + (plotH + laneH) + '" fill="transparent"/>');
+                   '" height="' + plotH + '" fill="transparent"/>');
 
         // Target band — the in-range zone, so status reads by position.
         parts.push('<rect x="' + padL + '" y="' + Y(HIGH) + '" width="' + plotW +
@@ -819,20 +824,11 @@
         // Size it off the span actually plotted, not the requested window — early
         // on there is far less data than the range asks for, and using `hours`
         // here left a phone with a single tick.
-        var spanHours = span / 3600000;
-        var room = Math.max(3, Math.floor(plotW / 62));
-        var step = [1, 2, 3, 4, 6, 12].find(function (s) { return s >= spanHours / room; }) || 12;
-        var cur = new Date(t0); cur.setMinutes(0, 0, 0);
-        cur = cur.getTime() + 3600000;
-        while (cur < t1) {
-            var d = new Date(cur);
-            if (d.getHours() % step === 0) {
-                parts.push('<text x="' + X(cur) + '" y="' + (H - 7) + '" text-anchor="middle" ' +
-                           'fill="var(--text-muted)" font-family="DM Mono, monospace" font-size="10">' +
-                           hhmm(d) + '</text>');
-            }
-            cur += 3600000;
-        }
+        hourTicks(t0, t1, plotW).forEach(function (t) {
+            parts.push('<text x="' + X(t) + '" y="' + (H - 7) + '" text-anchor="middle" ' +
+                       'fill="var(--text-muted)" font-family="DM Mono, monospace" font-size="10">' +
+                       hhmm(new Date(t)) + '</text>');
+        });
 
         // The trace, split at sensor gaps — never draw a line across missing data.
         var seg = [], segs = [];
@@ -876,45 +872,8 @@
                        r.mgdl + '</text>');
         });
 
-        // Insulin lane. Bar height is units, against the window's largest bolus.
-        // Filled means carbs were entered with it; outlined means none were.
-        if (doses.length) {
-            var maxU = Math.max.apply(null, doses.map(function (b) { return b.units; }));
-            parts.push('<line x1="' + padL + '" y1="' + laneBase + '" x2="' + (W - padR) + '" y2="' + laneBase +
-                       '" stroke="var(--axis)" stroke-width="1"/>');
-            parts.push('<text x="' + (padL - 6) + '" y="' + (laneBase - 2) + '" text-anchor="end" ' +
-                       'fill="var(--text-muted)" font-family="DM Mono, monospace" font-size="10">u</text>');
-            parts.push('<text x="' + (padL - 6) + '" y="' + (laneBase + 11) + '" text-anchor="end" ' +
-                       'fill="var(--text-muted)" font-family="DM Mono, monospace" font-size="10">g</text>');
-            doses.forEach(function (b) {
-                var h = Math.max(3, (b.units / maxU) * 30);
-                parts.push('<rect x="' + (X(b.t) - 2.5).toFixed(1) + '" y="' + (laneBase - h).toFixed(1) +
-                           '" width="5" height="' + h.toFixed(1) + '" rx="1" fill="' +
-                           (b.carbs ? 'var(--dose)' : 'var(--surface)') + '" stroke="var(--dose)" stroke-width="1.5"/>');
-            });
-            // Label the largest first and skip any that would collide; the
-            // tooltip still gives every one.
-            var label = function (list, text, y, color) {
-                var taken = [];
-                list.forEach(function (b) {
-                    var str = text(b), half = str.length * 3 + 2;
-                    var x = Math.min(Math.max(X(b.t), padL + half), W - padR - half);
-                    var hit = taken.some(function (o) { return Math.abs(o[0] - x) < o[1] + half; });
-                    if (hit) return;
-                    taken.push([x, half]);
-                    parts.push('<text x="' + x.toFixed(1) + '" y="' + y(b).toFixed(1) + '" text-anchor="middle" fill="' +
-                               color + '" font-family="DM Mono, monospace" font-size="10">' + str + '</text>');
-                });
-            };
-            var bySize = doses.slice().sort(function (a, b) { return b.units - a.units; });
-            label(bySize, function (b) { return fmtNum(b.units, 2); },
-                  function () { return laneBase - 35; }, 'var(--text-primary)');
-            label(bySize.filter(function (b) { return b.carbs; }), function (b) { return fmtNum(b.carbs, 0); },
-                  function () { return laneBase + 11; }, 'var(--text-muted)');
-        }
-
         // Crosshair, hidden until a pointer lands.
-        parts.push('<line id="cross" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH + laneH) +
+        parts.push('<line id="cross" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) +
                    '" stroke="var(--axis)" stroke-width="1" opacity="0"/>');
         parts.push('<circle id="cross-dot" r="4.5" fill="var(--text-primary)" stroke="var(--surface)" stroke-width="2" opacity="0"/>');
         parts.push('</svg>');
@@ -942,12 +901,7 @@
             cross.setAttribute('x1', bx); cross.setAttribute('x2', bx); cross.setAttribute('opacity', '1');
             dot.setAttribute('cx', bx); dot.setAttribute('cy', by); dot.setAttribute('opacity', '1');
             var time = hhmm(new Date(best.at));
-            var lines = [best.mgdl + ' · ' + statusOf(best.mgdl).name + ' · ' + time];
-            // Any bolus under the pointer, or within a few minutes of the reading.
-            doses.forEach(function (b) {
-                if (Math.abs(X(b.t) - px) <= 8 || Math.abs(b.t - bt) <= 150000) lines.push(doseText(b));
-            });
-            tip.textContent = lines.join('\n');
+            tip.textContent = best.mgdl + ' · ' + statusOf(best.mgdl).name + ' · ' + time;
             tip.classList.add('on');
             // Keep the whole tooltip on the chart; it is centred on its point.
             var halfTip = tip.offsetWidth / 2;
@@ -976,7 +930,20 @@
         svg.addEventListener('pointerleave', off);
         svg.addEventListener('pointercancel', off);
 
-        renderDoses(doses);
+        drawBoluses(W, padL, padR, t0, t1);
+    }
+
+    // Hours to label between two times, as many as the width has room for.
+    function hourTicks(t0, t1, plotW) {
+        var spanHours = Math.max(t1 - t0, 60000) / 3600000;
+        var room = Math.max(3, Math.floor(plotW / 62));
+        var step = [1, 2, 3, 4, 6, 12].find(function (s) { return s >= spanHours / room; }) || 12;
+        var cur = new Date(t0), out = [];
+        cur.setMinutes(0, 0, 0);
+        for (var t = cur.getTime() + 3600000; t < t1; t += 3600000) {
+            if (new Date(t).getHours() % step === 0) out.push(t);
+        }
+        return out;
     }
 
     function fmtNum(n, places) { return String(+n.toFixed(places)); }
@@ -986,10 +953,112 @@
                ' · ' + hhmm(new Date(b.t));
     }
 
+    /* ───────────────────────────── boluses ──────────────────────────── */
+
+    // Takes the curve's width, padding and time span rather than measuring its
+    // own, so the two charts line up hour for hour, and so it can still be
+    // drawn while its panel is collapsed and has no width.
+    function drawBoluses(W, padL, padR, t0, t1) {
+        var holder = el['bolus-holder'], tip = el['bolus-tip'];
+        var old = holder.querySelector('svg');
+        if (old) old.remove();
+        tip.classList.remove('on');
+
+        var doses = boluses.filter(function (b) { return b.t >= t0 && b.t <= t1; });
+        // Never synced, or the request failed: no panel rather than an empty one.
+        if (!doses.length && !pumpSynced) return;
+        el['bolus-window'].textContent = 'last ' + hours + 'h';
+        renderDoses(doses);
+        show(el['bolus-card'], true);
+        if (!doses.length) return;
+
+        var barH = 64, base = 20 + barH, H = base + 38;
+        var plotW = W - padL - padR, span = Math.max(t1 - t0, 60000);
+        function X(t) { return padL + ((t - t0) / span) * plotW; }
+        var mono = 'font-family="DM Mono, monospace" font-size="10"';
+        var maxU = Math.max.apply(null, doses.map(function (b) { return b.units; }));
+        var parts = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + doses.length +
+                     (doses.length === 1 ? ' bolus' : ' boluses') + ' over the last ' + hours + ' hours.">'];
+        parts.push('<rect class="capture" x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>');
+        parts.push('<line x1="' + padL + '" y1="' + base + '" x2="' + (W - padR) + '" y2="' + base +
+                   '" stroke="var(--axis)" stroke-width="1"/>');
+        parts.push('<text x="' + (padL - 6) + '" y="' + (base - 3) + '" text-anchor="end" fill="var(--text-muted)" ' + mono + '>u</text>');
+        parts.push('<text x="' + (padL - 6) + '" y="' + (base + 12) + '" text-anchor="end" fill="var(--text-muted)" ' + mono + '>g</text>');
+
+        // Bar height is units, against the window's largest bolus. Filled means
+        // carbs were entered with it; outlined means none were.
+        doses.forEach(function (b) {
+            var h = Math.max(3, (b.units / maxU) * barH);
+            parts.push('<rect class="dose" x="' + (X(b.t) - 3).toFixed(1) + '" y="' + (base - h).toFixed(1) +
+                       '" width="6" height="' + h.toFixed(1) + '" rx="1" fill="' +
+                       (b.carbs ? 'var(--dose)' : 'var(--surface)') + '" stroke="var(--dose)" stroke-width="1.5"/>');
+        });
+
+        // Label the largest first and skip any that would collide with a label
+        // or a taller bar; the tooltip still gives every one.
+        function label(list, text, yOf, color, avoidBars) {
+            var taken = [];
+            list.forEach(function (b) {
+                var str = text(b), half = str.length * 3 + 2, y = yOf(b);
+                var x = Math.min(Math.max(X(b.t), padL + half), W - padR - half);
+                if (taken.some(function (o) { return Math.abs(o[0] - x) < o[1] + half && Math.abs(o[2] - y) < 12; })) return;
+                if (avoidBars && doses.some(function (o) {
+                    return o !== b && Math.abs(X(o.t) - x) < half + 3 && base - (o.units / maxU) * barH < y + 2;
+                })) return;
+                taken.push([x, half, y]);
+                parts.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" fill="' +
+                           color + '" ' + mono + '>' + str + '</text>');
+            });
+        }
+        var bySize = doses.slice().sort(function (a, b) { return b.units - a.units; });
+        label(bySize, function (b) { return fmtNum(b.units, 2); },
+              function (b) { return base - Math.max(3, (b.units / maxU) * barH) - 5; }, 'var(--text-primary)', true);
+        label(bySize.filter(function (b) { return b.carbs; }), function (b) { return fmtNum(b.carbs, 0); },
+              function () { return base + 12; }, 'var(--text-muted)', false);
+
+        // The same hours the curve above labels.
+        hourTicks(t0, t1, plotW).forEach(function (t) {
+            parts.push('<text x="' + X(t) + '" y="' + (H - 7) + '" text-anchor="middle" fill="var(--text-muted)" ' +
+                       mono + '>' + hhmm(new Date(t)) + '</text>');
+        });
+        parts.push('</svg>');
+        holder.insertAdjacentHTML('afterbegin', parts.join(''));
+
+        var svg = holder.querySelector('svg');
+        var bars = svg.querySelectorAll('.dose');
+        function off() {
+            tip.classList.remove('on');
+            Array.prototype.forEach.call(bars, function (n) { n.removeAttribute('opacity'); });
+        }
+        function at(clientX) {
+            var box = svg.getBoundingClientRect(), scale = W / box.width;
+            var px = (clientX - box.left) * scale, best = -1, bestD = 24;
+            doses.forEach(function (b, i) {
+                var d = Math.abs(X(b.t) - px);
+                if (d < bestD) { bestD = d; best = i; }
+            });
+            if (best < 0) { off(); return; }
+            var b = doses[best], near = null, nearD = 8 * 60000;
+            history.forEach(function (r) {
+                var d = Math.abs(new Date(r.at).getTime() - b.t);
+                if (d < nearD) { nearD = d; near = r; }
+            });
+            Array.prototype.forEach.call(bars, function (n, i) { n.setAttribute('opacity', i === best ? '1' : '0.4'); });
+            tip.textContent = doseText(b) + (near ? '\nGlucose then ' + near.mgdl : '');
+            tip.classList.add('on');
+            var half = tip.offsetWidth / 2;
+            tip.style.left = Math.max(half, Math.min(X(b.t) / scale, box.width - half)) + 'px';
+            tip.style.top = ((base - (b.units / maxU) * barH) / scale - 8) + 'px';
+        }
+        svg.addEventListener('pointermove', function (e) { at(e.clientX); });
+        svg.addEventListener('pointerdown', function (e) { at(e.clientX); });
+        svg.addEventListener('pointerleave', off);
+        svg.addEventListener('pointercancel', off);
+    }
+
     // Says how fresh the pump data is, because it trails the glucose line: an
     // empty last hour here usually means "not uploaded yet", not "no insulin".
     function renderDoses(doses) {
-        if (!doses.length && !pumpSynced) return;
         var units = 0, carbs = 0;
         doses.forEach(function (b) { units += b.units; carbs += b.carbs || 0; });
         el['dose-sum'].innerHTML =
@@ -1002,7 +1071,6 @@
             '<span class="dose-key">Automatic insulin not included. ' +
             (pumpSynced ? 'Pump checked ' + fmtWhen(pumpSynced, null) + '; ' : '') +
             'boluses can take an hour or more to appear.</span>';
-        show(el['dose-sum'], true);
     }
 
     /* ─────────────────────────── time in range ──────────────────────── */
@@ -1322,7 +1390,7 @@
         if (on) closeSheet();
         show(el['gate'], on);
         show(el['loading'], !on && !history.length);
-        [ 'hero', 'filter-row', 'curve-card', 'tir-card', 'events-card', 'days-card', 'reports-card' ].forEach(function (k) { if (on) show(el[k], false); });
+        [ 'hero', 'filter-row', 'curve-card', 'bolus-card', 'tir-card', 'events-card', 'days-card', 'reports-card' ].forEach(function (k) { if (on) show(el[k], false); });
         if (on && note) el['gate-input'].placeholder = note;
     }
 
@@ -1442,7 +1510,7 @@
         head.closest('.card').classList.toggle('collapsed', !open);
         head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-    ['tir', 'events'].forEach(function (name) {
+    ['tir', 'events', 'bolus'].forEach(function (name) {
         var open = true;
         try { open = localStorage.getItem('bg_panel_' + name) !== 'closed'; } catch (e) {}
         applyPanel(name, open);
