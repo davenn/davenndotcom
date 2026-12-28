@@ -18,7 +18,9 @@
   --page: #0b0d0c; --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.62); --text-muted: rgba(255,255,255,0.36);
   --felt: #123a66; --felt-edge: #1f5a96; --accent: #4cc27a; --gold: #ffd34d; --good: #2fa35a; --bad: #e0483d;
   --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23;
-  --u: min(1vw, 1.78vh);   /* one unit of a 16:9 screen, whichever way it is shaped */
+  --u: min(1vw, 1.78vh);
+  --ring: min(100vw - var(--u) * 31.6, 100vh - var(--u) * 4.8);   /* the table's square, as .ring */
+  --w: calc(var(--u) * 6);   /* a card's width, which sizes its face */   /* one unit of a 16:9 screen, whichever way it is shaped */
 }
 html, body { height: 100%; background: var(--page); color: var(--text-primary); font-family: 'DM Mono', monospace; overflow: hidden; cursor: none; }
 .screen { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 24); gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.4); }
@@ -34,7 +36,7 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 /* Sized from the screen, not with container units, which a Chromecast's
    older browser does not know: the table column is the screen less the
    side panel, the gap and the padding. */
-.ring { position: absolute; left: 50%; top: 50%; width: min(100vw - var(--u) * 31.6, 100vh - var(--u) * 4.8); height: min(100vw - var(--u) * 31.6, 100vh - var(--u) * 4.8); transform: translate(-50%, -50%); }
+.ring { position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring); transform: translate(-50%, -50%); }
 .ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 calc(var(--u) * 0.8) calc(var(--u) * 2.4) rgba(0,0,0,0.6)); }
 .seat {
   position: absolute; z-index: 3; transform: translate(-50%, -50%); width: calc(var(--u) * 14); text-align: center;
@@ -54,18 +56,21 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .up { color: var(--good); } .down { color: var(--bad); }
 
 /* Cards played, each in front of its player. */
-.played { position: absolute; z-index: 2; transform: translate(-50%, -50%); }
+.played { position: absolute; z-index: 2; transform: translate(-50%, -50%); width: var(--w); }
 .card {
   position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: calc(var(--u) * 0.7);
-  background: #fbfaf7; color: #1b1b1a; box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5); container-type: inline-size;
+  background: #fbfaf7; color: #1b1b1a; box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5);
 }
+/* Card faces are sized from --w, the card's width, set by whatever holds
+   it, not with container units (cqi): a Chromecast's browser does not
+   know those and drew the faces tiny. */
 .card.red { color: #c8261c; }
-.card .ci { position: absolute; top: 6cqi; left: 8cqi; display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
-.card .ci b { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 30cqi; letter-spacing: -0.06em; }
-.card .ci i { font-style: normal; font-size: 24cqi; }
-.card .cc { position: absolute; right: 8cqi; bottom: 6cqi; font-size: 48cqi; line-height: 1; }
+.card .ci { position: absolute; top: calc(var(--w) * 0.06); left: calc(var(--w) * 0.08); display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
+.card .ci b { font-family: 'Syne', sans-serif; font-weight: 700; font-size: calc(var(--w) * 0.3); letter-spacing: -0.06em; }
+.card .ci i { font-style: normal; font-size: calc(var(--w) * 0.24); }
+.card .cc { position: absolute; right: calc(var(--w) * 0.08); bottom: calc(var(--w) * 0.06); font-size: calc(var(--w) * 0.48); line-height: 1; }
 .card.joker { color: #6a4ce2; }
-.card .jk { position: absolute; left: 9cqi; top: 44%; font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13cqi; letter-spacing: 0.04em; }
+.card .jk { position: absolute; left: calc(var(--w) * 0.09); top: 44%; font-family: 'DM Mono', monospace; font-weight: 500; font-size: calc(var(--w) * 0.13); letter-spacing: 0.04em; }
 .card.back { background-color: #2f7a4d; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 calc(var(--u) * 0.25) #fbfaf7, 0 calc(var(--u) * 0.3) calc(var(--u) * 1) rgba(0,0,0,0.5); }
 .played.win .card { box-shadow: 0 0 0 calc(var(--u) * 0.35) var(--gold), 0 calc(var(--u) * 0.3) calc(var(--u) * 1.2) rgba(0,0,0,0.6); }
 .played.old { opacity: 0.6; }
@@ -76,7 +81,8 @@ html, body { height: 100%; background: var(--page); color: var(--text-primary); 
 .center .big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: calc(var(--u) * 3.1); line-height: 1.1; }
 .center .small { font-size: calc(var(--u) * 1.4); color: var(--text-secondary); margin-top: calc(var(--u) * 0.8); line-height: 1.5; }
 .center .blind { display: flex; justify-content: center; gap: calc(var(--u) * 0.8); margin-bottom: calc(var(--u) * 1.2); }
-.center .blind .card { width: calc(var(--u) * 4.4); }
+.center .blind { --w: calc(var(--u) * 4.4); }
+.center .blind .card { width: var(--w); }
 .mult { display: inline-block; font-size: calc(var(--u) * 1.4); background: var(--gold); color: #1b1b1a; border-radius: calc(var(--u) * 0.5); padding: 0 calc(var(--u) * 0.7); margin-top: calc(var(--u) * 0.8); font-family: 'DM Mono', monospace; font-weight: 500; }
 .dice { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: calc(var(--u) * 7); height: calc(var(--u) * 7); padding: calc(var(--u) * 1.1); margin: 0 auto calc(var(--u) * 1); border-radius: calc(var(--u) * 1.4); background: #fbfaf7; box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1.4) rgba(0,0,0,0.5); }
 .dice span.on { width: 72%; aspect-ratio: 1; border-radius: 50%; background: #1b1b1a; place-self: center; }
@@ -398,7 +404,7 @@ function render(old) {
   }).join('');
   // Cards on the table, each partway from its seat to the centre.
   let cards = '';
-  const at = (s, c, cls) => { const p = pos[s]; return `<div class="played ${cls}" style="width:${g.cw}%;left:${50 + (p.x - 50) * 0.5}%;top:${50 + (p.y - 50) * 0.5}%">${cardHTML(c)}</div>`; };
+  const at = (s, c, cls) => { const p = pos[s]; return `<div class="played ${cls}" style="--w:calc(var(--ring) * ${(g.cw / 100).toFixed(4)});left:${50 + (p.x - 50) * 0.5}%;top:${50 + (p.y - 50) * 0.5}%">${cardHTML(c)}</div>`; };
   if (v.phase === 'play' && v.trick.length) {
     const fresh = old && old.trick && old.hn === v.hn ? old.trick.length : 0;
     cards = v.trick.map(([s, c], k) => at(s, c, k >= fresh ? 'in' : '')).join('');

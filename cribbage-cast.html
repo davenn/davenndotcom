@@ -63,8 +63,8 @@ main {
 /* Three chips in a game: the number sized to its chip, "to go" under it. */
 main:not(.big) .strip.three .chip { container-type: inline-size; }
 main:not(.big) .strip.three .chip .row { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.4); }
-main:not(.big) .strip.three .chip b { font-size: min(calc(var(--u) * 8), 44cqi); }
-main:not(.big) .strip.three[data-digits="3"] .chip b { font-size: min(calc(var(--u) * 8), 29cqi); }
+main:not(.big) .strip.three .chip b { font-size: calc(var(--u) * 6); font-size: min(calc(var(--u) * 8), 44cqi); }
+main:not(.big) .strip.three[data-digits="3"] .chip b { font-size: calc(var(--u) * 4.5); font-size: min(calc(var(--u) * 8), 29cqi); }
 
 .mid { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; --tw: calc(var(--u) * 8.5); }
 .table { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 4); }
@@ -83,11 +83,12 @@ main:not(.big) .strip.three[data-digits="3"] .chip b { font-size: min(calc(var(-
 .card {
   position: relative; display: block; aspect-ratio: 5 / 7; border-radius: calc(var(--u) * 0.9);
   background: #fbfaf7; color: #1b1b1a; border: 1px solid rgba(0,0,0,0.2);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4); container-type: inline-size;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  --w: var(--tw, calc(var(--u) * 8.5));   /* its width, which sizes the face: not cqi, which a Chromecast's browser does not know */
 }
 .card.red { color: #c8261c; }
-.card .cr { position: absolute; top: 7cqi; left: 10cqi; font-family: var(--font-disp); font-weight: 700; font-size: 30cqi; line-height: 1; letter-spacing: -0.05em; }
-.card .cs { position: absolute; left: 0; right: 0; bottom: 9cqi; text-align: center; font-size: 46cqi; line-height: 1; }
+.card .cr { position: absolute; top: calc(var(--w) * 0.07); left: calc(var(--w) * 0.1); font-family: var(--font-disp); font-weight: 700; font-size: calc(var(--w) * 0.3); line-height: 1; letter-spacing: -0.05em; }
+.card .cs { position: absolute; left: 0; right: 0; bottom: calc(var(--w) * 0.09); text-align: center; font-size: calc(var(--w) * 0.46); line-height: 1; }
 .card.back {
   background-color: var(--p1);
   background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.2) 0 2px, transparent 2px 6px);
@@ -119,8 +120,10 @@ main.big .who .dot { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); 
    once any score has three digits, and "to go" moves under it. */
 main.big .chip { container-type: inline-size; }
 main.big .chip .row { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.6); }
-main.big .chip b { font-size: min(calc(var(--u) * 17), 44cqi); }
-main.big .strip[data-digits="3"] .chip b { font-size: min(calc(var(--u) * 17), 29cqi); }
+/* The first font-size is for browsers without container units (a
+   Chromecast's), which drop the second. */
+main.big .chip b { font-size: calc(var(--u) * 13); font-size: min(calc(var(--u) * 17), 44cqi); }
+main.big .strip[data-digits="3"] .chip b { font-size: calc(var(--u) * 9); font-size: min(calc(var(--u) * 17), 29cqi); }
 main.big .strip.three { width: min(100%, calc(var(--u) * 110)); gap: calc(var(--u) * 3); }
 main.big .togo { font-size: calc(var(--u) * 2.4); }
 main.big .msg { font-size: calc(var(--u) * 3); color: var(--text-primary); }

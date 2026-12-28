@@ -372,6 +372,10 @@ against a local env file.
   `cast_sender.js` loads on the first tap, or at load once that phone has cast).
   Pomodoro and Glucose cast with the Presentation API instead, which works
   only from Chrome on a computer.
+  Pages that run on the TV (`sheepshead-cast.html` and what it frames) must
+  not depend on CSS container units (`cqi`, `cqw`, `cqh`): a Chromecast's
+  built-in browser ignores them, which once drew the table at zero size and
+  card faces tiny. Size from `vw`/`vh` or a known width instead.
 - **WebRTC, with no servers** — Buddy Brawl's phones talk to the TV, or to the phone running a party,
   directly over data channels. `RTC_CFG` lists **no STUN or TURN servers on
   purpose**: no third party sees anyone's address, which `privacy.html`
