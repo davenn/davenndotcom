@@ -8349,6 +8349,15 @@ function bkName($s): string {
 }
 
 // The phone the X-BK-Token header names, with its room's code, or answer 401.
+// What every phone in a room is pressing, as one short code. The first 18
+// characters of a phone's input are its message number, which always changes,
+// so they are left out.
+function bkSig(PDO $pdo, int $room): string {
+    $st = $pdo->prepare("SELECT pid, SUBSTRING(input, 19) FROM bk_players WHERE room_id = ? AND pid > 0 ORDER BY pid");
+    $st->execute([$room]);
+    return md5(json_encode($st->fetchAll(PDO::FETCH_NUM)));
+}
+
 function bkMe(PDO $pdo): array {
     $st = $pdo->prepare("SELECT p.*, r.code FROM bk_players p JOIN bk_rooms r ON r.id = p.room_id WHERE p.tok = ?");
     $st->execute([hash('sha256', (string)($_SERVER['HTTP_X_BK_TOKEN'] ?? ''))]);
@@ -8475,6 +8484,13 @@ if ($method === 'POST' && $action === 'bk_host') {
     } else {
         $pdo->prepare("UPDATE bk_rooms SET updated_at = NOW() WHERE id = ?")->execute([$me['room_id']]);
     }
+    // hold: wait here, up to 0.4 s, until some phone's controls differ from the
+    // ones the host already has (sig), so a press goes on to it at once.
+    $sig = bkSig($pdo, (int)$me['room_id']);
+    if (!empty($b['hold']) && is_string($b['sig'] ?? null)) {
+        $until = microtime(true) + 0.4;
+        while ($sig === $b['sig'] && microtime(true) < $until) { usleep(12000); $sig = bkSig($pdo, (int)$me['room_id']); }
+    }
     $st = $pdo->prepare("SELECT id, from_pid AS `from`, body FROM bk_msgs WHERE room_id = ? AND to_pid = 0 AND id > ? ORDER BY id LIMIT 20");
     $st->execute([$me['room_id'], (int)($b['after'] ?? 0)]);
     $msgs = $st->fetchAll();
@@ -8485,7 +8501,7 @@ if ($method === 'POST' && $action === 'bk_host') {
         'input' => $p['input'], 'relay' => (bool)$p['relay'],
     ], $st->fetchAll());
     if (!$msgs) $an_skip = true;
-    echo json_encode(['msgs' => $msgs, 'players' => $players]);
+    echo json_encode(['msgs' => $msgs, 'players' => $players, 'sig' => $sig]);
     exit;
 }
 
@@ -8497,8 +8513,11 @@ if ($method === 'POST' && $action === 'bk_relay') {
     $b = json_decode(file_get_contents('php://input'), true) ?: [];
     $me = bkMe($pdo);
     $an_skip = true;
-    $pdo->prepare("UPDATE bk_players SET input = ?, relay_at = NOW() WHERE room_id = ? AND pid = ?")
-        ->execute([substr((string)($b['input'] ?? ''), 0, 255), $me['room_id'], $me['pid']]);
+    // Presses are sent as they happen, so two can arrive in the wrong order. Each
+    // starts {"n":<13 digits>, which only grows, and an older one is not kept.
+    $in = substr((string)($b['input'] ?? ''), 0, 255);
+    $pdo->prepare("UPDATE bk_players SET input = ?, relay_at = NOW() WHERE room_id = ? AND pid = ? AND LEFT(input, 18) <= ?")
+        ->execute([$in, $me['room_id'], $me['pid'], substr($in, 0, 18)]);
     $st = $pdo->prepare("SELECT snap FROM bk_rooms WHERE id = ?");
     $st->execute([$me['room_id']]);
     echo json_encode(['snap' => $st->fetchColumn() ?: null]);

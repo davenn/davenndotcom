@@ -46,6 +46,10 @@ with no retransmits, since each message replaces the last. There is no STUN or
 TURN server, so a direct link forms only on one network. Until it opens, or if it cannot, controls go through `bk_relay`
 about four times a second: fine for picking, too slow for fighting, and the
 controller says "Slow link".
+On that route a press is posted the moment it happens (`post`, at most three on their way),
+and the TV's `bk_host` call is held open on the server for up to 0.4 s and answered as soon as
+someone's controls change (`bkSig`). Messages start with their number, `n`, so that a late one
+cannot undo a newer one: keep it first.
 
 A phone quiet for four seconds steps aside and the computer finishes its fight;
 it takes over again as soon as it is heard. If the TV page closes, the room is

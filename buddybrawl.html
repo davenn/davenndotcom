@@ -1055,7 +1055,7 @@ const RTC_CFG = { iceServers: [] };
 const iceDone = (pc, ms = 2000) => new Promise(ok => { if (pc.iceGatheringState === 'complete') return ok(); setTimeout(ok, ms); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok()); });
 
 // ── The TV's side ──
-const peers = new Map(); let after = 0, relaying = false;
+const peers = new Map(); let after = 0, relaying = false, sig = '';
 const peerOpen = pid => { const p = peers.get(pid); return !!(p && p.dc && p.dc.readyState === 'open'); };
 function closePeer(pid) { const p = peers.get(pid); if (p) { peers.delete(pid); try { p.pc.close(); } catch (e) {} } }
 async function openRoom() {
@@ -1068,13 +1068,13 @@ async function openRoom() {
 async function beat() {
   let wait = 1000; const room = net;
   try {
-    const b = { after }; if (relaying) b.snap = JSON.stringify(HL && G.p ? Object.assign(view(), { V: pview() }) : view());
+    const b = { after }; if (relaying) { b.hold = 1; b.sig = sig; } if (relaying) b.snap = JSON.stringify(HL && G.p ? Object.assign(view(), { V: pview() }) : view());
     const j = await api('bk_host', b), ids = new Set();
     for (const r of j.players) { if (!r.pid) continue; ids.add(r.pid); addPhone(r.pid); const p = P.get(r.pid); p.relay = r.relay && !peerOpen(r.pid);
       if (p.relay && r.input) { try { fromPhone(p, JSON.parse(r.input)); } catch (e) {} } }
     for (const pid of [...P.keys()]) if (pid > 0 && !ids.has(pid)) dropPhone(pid);
     for (const m of j.msgs) { after = Math.max(after, +m.id); introduce(+m.from, m.body); }
-    relaying = [...P.values()].some(p => p.relay); if (relaying) wait = 200;
+    relaying = [...P.values()].some(p => p.relay); if (relaying) wait = j.sig ? 15 : 200; sig = j.sig || '';   // the server does the waiting: see bk_host
   } catch (e) { if (e.status === 401 && net === room) return openRoom(); wait = 2500; }
   setTimeout(beat, wait);
 }
@@ -1112,7 +1112,7 @@ function send(force) {
   const s = JSON.stringify(myMsg()), now = performance.now(), fresh = s !== sentS, ago = now - sentAt; if (fresh) freshAt = now;
   if (!dc || dc.readyState !== 'open') {
     // No direct link, but this is the phone that is casting: Cast reaches the TV without the server.
-    const ses = mode === 'relay' && curCast(); if (!ses || castBusy > 2 || !fresh && ago < 120) return; sentS = s; sentAt = now; castBusy++;
+    const ses = mode === 'relay' && curCast(); if (mode === 'relay' && !ses && fresh && joined && relayOn && relayBusy < 3) { sentS = s; sentAt = now; post().catch(() => {}); return; } if (!ses || castBusy > 2 || !fresh && ago < 120) return; sentS = s; sentAt = now; castBusy++;
     Promise.resolve(ses.sendMessage(CAST_NS, { rumpus: { in: { pid: net.pid, m: numbered() } } })).catch(() => {}).then(() => { castBusy--; }); return;
   }
   // A change goes at once and again on every tick for a moment, in case one is lost. The
@@ -1120,7 +1120,7 @@ function send(force) {
   // queueing, more would only arrive later still.
   if (!force && !fresh && (ago < (now - freshAt < 100 ? 12 : 30) || dc.bufferedAmount > 600)) return; sentS = s; sentAt = now; try { dc.send(JSON.stringify(numbered())); } catch (e) {}
 }
-let freshAt = 0, castBusy = 0, msgN = 0; const numbered = () => Object.assign(myMsg(), { n: msgN = Math.max(msgN + 1, Date.now()) });
+let freshAt = 0, castBusy = 0, msgN = 0; const numbered = () => Object.assign({ n: msgN = Math.max(msgN + 1, Date.now()) }, myMsg());   // n first: bk_relay reads it there
 // No press is ever lost: messages carry running counts, and repeat.
 setInterval(() => { if (joined) send(); }, 16);
 // How long a press takes to reach the TV: half of there and back.
@@ -1161,9 +1161,15 @@ async function connect() {
 }
 // Until the direct link opens, controls go through the server: fine for
 // picking a fighter, slow for fighting, and the phone says so.
+// A press is sent the moment it happens, with at most three on their way at once; the
+// loop below repeats the latest. Answers can overtake each other, so an old one is ignored.
+let relayBusy = 0, postN = 0, postSeen = 0;
+async function post() {
+  const n = ++postN, room = net; relayBusy++; try { const j = await api('bk_relay', { input: JSON.stringify(numbered()) }); if (j.snap && mode === 'relay' && net === room && n > postSeen) { postSeen = n; heard(JSON.parse(j.snap)); } } finally { relayBusy--; }
+}
 async function relay() {
   if (relayOn) return; relayOn = true;
-  while (joined && mode === 'relay') { try { const j = await api('bk_relay', { input: JSON.stringify(numbered()) }); if (j.snap && mode === 'relay') heard(JSON.parse(j.snap)); } catch (e) { if (e.status === 401 && joined) { closed('The TV closed that room.'); break; } await sleep(1000); } await sleep(200); }
+  while (joined && mode === 'relay') { try { await post(); } catch (e) { if (e.status === 401 && joined) { closed('The TV closed that room.'); break; } await sleep(1000); } await sleep(200); }
   relayOn = false;
 }
 function heard(v) {

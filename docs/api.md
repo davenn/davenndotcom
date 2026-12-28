@@ -1148,7 +1148,7 @@ seconds). Beats with no messages are left out of the an_api counts.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { after, snap? }  header: X-BK-Token (host only)
-- **Source:** [`api.php:8469`](../api.php#L8469)
+- **Source:** [`api.php:8478`](../api.php#L8478)
 
 ### POST `?action=bk_join`
 
@@ -1159,7 +1159,7 @@ hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name, critter }
-- **Source:** [`api.php:8410`](../api.php#L8410)
+- **Source:** [`api.php:8419`](../api.php#L8419)
 
 ### POST `?action=bk_leave`
 
@@ -1167,7 +1167,7 @@ Leaves the room. When the host leaves, the room closes for everyone.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** header: X-BK-Token
-- **Source:** [`api.php:8510`](../api.php#L8510)
+- **Source:** [`api.php:8529`](../api.php#L8529)
 
 ### POST `?action=bk_new`
 
@@ -1177,7 +1177,7 @@ X-BK-Token from then on. Capped at 30 rooms per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, critter }
-- **Source:** [`api.php:8385`](../api.php#L8385)
+- **Source:** [`api.php:8394`](../api.php#L8394)
 
 ### GET `?action=bk_poll`
 
@@ -1188,7 +1188,7 @@ out of the an_api request counts.
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** &after=N  header: X-BK-Token
 - **Query parameters:** `after`
-- **Source:** [`api.php:8452`](../api.php#L8452)
+- **Source:** [`api.php:8461`](../api.php#L8461)
 
 ### POST `?action=bk_relay`
 
@@ -1198,7 +1198,7 @@ Sent a few times a second, so it is left out of the an_api counts.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { input }  header: X-BK-Token
-- **Source:** [`api.php:8496`](../api.php#L8496)
+- **Source:** [`api.php:8512`](../api.php#L8512)
 
 ### POST `?action=bk_send`
 
@@ -1208,7 +1208,7 @@ At most 30 a minute per phone; messages are kept ten minutes.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { to, body }  header: X-BK-Token
-- **Source:** [`api.php:8433`](../api.php#L8433)
+- **Source:** [`api.php:8442`](../api.php#L8442)
 
 ## Sheepshead
 
@@ -1489,7 +1489,7 @@ Everything the page shows, as { docs: { id: document } }.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:8647`](../api.php#L8647)
+- **Source:** [`api.php:8666`](../api.php#L8666)
 
 ### POST `?action=tc_login`
 
@@ -1500,7 +1500,7 @@ signed in are not affected by the limit.
 
 - **Auth:** None
 - **Takes:** body: { pin }
-- **Source:** [`api.php:8614`](../api.php#L8614)
+- **Source:** [`api.php:8633`](../api.php#L8633)
 
 ### POST `?action=tc_logout`
 
@@ -1508,7 +1508,7 @@ Signs this device out.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:8638`](../api.php#L8638)
+- **Source:** [`api.php:8657`](../api.php#L8657)
 
 ### POST `?action=tc_save`
 
@@ -1517,7 +1517,7 @@ documents belong to the daily update and cannot be written here.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token  body: { id, data }
-- **Source:** [`api.php:8657`](../api.php#L8657)
+- **Source:** [`api.php:8676`](../api.php#L8676)
 
 ### POST `?action=tc_setup`
 
@@ -1527,7 +1527,7 @@ new_key is true, and is returned only then: it is stored as a hash.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { pin, new_key? }
-- **Source:** [`api.php:8591`](../api.php#L8591)
+- **Source:** [`api.php:8610`](../api.php#L8610)
 
 ### GET `?action=tc_sync`
 
@@ -1538,7 +1538,7 @@ the person wrote.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:8676`](../api.php#L8676)
+- **Source:** [`api.php:8695`](../api.php#L8695)
 
 ### POST `?action=tc_sync`
 
@@ -1553,7 +1553,7 @@ All of it is saved, or none.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:8708`](../api.php#L8708)
+- **Source:** [`api.php:8727`](../api.php#L8727)
 
 ## Update Notifications
 
@@ -1633,7 +1633,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:9249`](../api.php#L9249)
+- **Source:** [`api.php:9268`](../api.php#L9268)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1642,7 +1642,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:9226`](../api.php#L9226)
+- **Source:** [`api.php:9245`](../api.php#L9245)
 
 ### POST `?action=an_hit`
 
@@ -1654,7 +1654,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:9079`](../api.php#L9079)
+- **Source:** [`api.php:9098`](../api.php#L9098)
 
 ### GET `?action=an_stats`
 
@@ -1668,7 +1668,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:9128`](../api.php#L9128)
+- **Source:** [`api.php:9147`](../api.php#L9147)
 
 ## Schema
 
