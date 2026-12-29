@@ -2,8 +2,8 @@
 
 `buildbuddy.html` · tables `tc_docs` `tc_auth` `tc_sessions` `tc_tries` · endpoints `tc_*`
 
-One person's training log and coach: goals, a weekly check-in with pain scores,
-a weekly plan, a momentum timeline, a body map, lifts and benchmarks. On the
+One person's training log and coach, in four tabs: Week (a short pain check, the
+plan), Momentum (a timeline, a body map, activities), Goals and Coach. On the
 home grid but `noindex`, and nothing loads without the PIN.
 
 **This repo is public and the app holds health notes.** Never put anything
@@ -31,12 +31,39 @@ It sends its key as `X-TC-Sync-Token`, saved as a network secret on the Claude
 environment. If it stops running, the page says so after 36 hours. A draft
 becomes the plan only when the person taps "Use this plan".
 
+## Goals
+
+There are no fixed goal categories. A `goal-*` document holds what counts
+toward it and how it is measured:
+
+- `acts`: kinds of activity, as `keysOf()` names them (Run, Volleyball,
+  Strength, Rehab...). The choices come from what has been logged
+- `parts`: muscles, by their keys in `PART`. Any lifting that works one of them
+  counts. With muscles picked, "Strength" means only that lifting
+- `plus`, `minus`: ids of single activities counted or left out by hand, on the
+  Momentum tab
+- `m`: `{ type, target?, lift?, test?, unit? }`. `type` is `miles`, `hours`,
+  `days` or `sets` (a week, averaged over 4), `lift` (top set of one Hevy
+  exercise), `result` (a logged benchmark) or `none`
+
+`counts()` decides whether an activity belongs to a goal and `track()` works out
+its progress, both on the page; nothing derived is stored. A lift or result is
+measured from where it stood when the goal was made, a weekly amount from zero.
+Hours and sessions a week count only the picked activities, not lifting that
+shares a muscle. While a new goal is typed, `suggest()` fills these in from its
+name (`HINT`) until something is picked by hand.
+
+Results for a `result` goal are logged on the goal and saved as `bench-*`, in any
+unit (`unit`). Ones saved before units were
+stored get theirs from `TESTS`.
+
 ## The pain gate
 
 `gate()` in the page and `tcGate()` in `api.php` hold the same rules, so change
 both together. Any red flag bans running, jumping and court sports. Pain of 5 or
 more bans jumping and court sports. Pain of 3 or more, or no clinician's
-clearance, means hold. The page applies it the moment a check-in is saved, and
+clearance, means hold. The scores come from the pain check on the Week tab, a `checkin-*` document.
+The page applies them the moment one is saved, and
 `tc_sync` refuses a draft that breaks it.
 
 ## Scores
@@ -46,5 +73,4 @@ hardest of the last 24 weeks. Runs, rides and sports use Strava's relative effor
 within a sensible range per minute; lifting is scored by time. A Hevy workout
 is matched to the Strava one that started within 150 minutes on the same day, so
 it counts once. Hevy sets are mapped to body areas by exercise name (`MAP`).
-Weekly miles come from the activities, and from `sync-miles` for weeks before
-the first one.
+`sync-miles`, weekly miles from before the first activity, is no longer shown.
