@@ -7,8 +7,8 @@
   "start_url": "/buildbuddy.html",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#c23a2b",
-  "background_color": "#c23a2b",
+  "theme_color": "#111110",
+  "background_color": "#111110",
   "icons": [
     {
       "src": "/icons/buildbuddy.svg",
