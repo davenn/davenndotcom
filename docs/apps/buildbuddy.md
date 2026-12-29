@@ -2,8 +2,8 @@
 
 `buildbuddy.html` · tables `tc_docs` `tc_auth` `tc_sessions` `tc_tries` · endpoints `tc_*`
 
-One person's training log and coach, in four tabs: Week (a short pain check, the
-plan), Momentum (a timeline, a body map, activities), Goals and Coach. On the
+One person's training log and coach, in four tabs: Week (what was done
+each day, the plan, a short pain check), Momentum (a timeline, a body map, activities), Goals and Coach. On the
 home grid but `noindex`, and nothing loads without the PIN.
 
 **This repo is public and the app holds health notes.** Never put anything
@@ -25,11 +25,26 @@ has those connections, does it once a day:
 1. `GET tc_sync`: the pain gate, unanswered messages, recent training
 2. reads new activities from Strava and Hevy
 3. `POST tc_sync`: the new activities, a short note for the Week tab, a reply
-   if one is waiting, and a drafted week when it is time for one
+   if one is waiting, new advice, goals the person asked for, and a drafted
+   week when it is time for one
 
 It sends its key as `X-TC-Sync-Token`, saved as a network secret on the Claude
 environment. If it stops running, the page says so after 36 hours. A draft
 becomes the plan only when the person taps "Use this plan".
+
+## The week view
+
+`rGlance()` draws a column a day: a block per activity, its height by time, red
+for strength, blue for running, cardio and sport, grey for walks, and a dashed
+block for each planned session not done. Tapping a day lists that day. The pain
+gate shows at the top only when it says stop or back off; otherwise it sits in
+the pain check at the bottom.
+
+## The Coach tab
+
+At the top, the advice from the last check-in (`advice`, or the daily note until
+there is one). Below it, the message box: a message waits there, and can be
+removed, until a daily update answers it. Answered ones move to Past messages.
 
 ## Goals
 
@@ -50,8 +65,9 @@ toward it and how it is measured:
 its progress, both on the page; nothing derived is stored. A lift or result is
 measured from where it stood when the goal was made, a weekly amount from zero.
 Hours and sessions a week count only the picked activities, not lifting that
-shares a muscle. While a new goal is typed, `suggest()` fills these in from its
-name (`HINT`) until something is picked by hand.
+shares a muscle. The page has no form for goals: Claude
+adds and changes them through `tc_sync` (`goals`, `remove_goals`), and the page
+shows them, logs results and marks them achieved.
 
 Results for a `result` goal are logged on the goal and saved as `bench-*`, in any
 unit (`unit`). Ones saved before units were

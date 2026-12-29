@@ -1517,8 +1517,8 @@ Signs this device out.
 
 ### POST `?action=tc_save`
 
-Saves one document, or deletes it when data is null. The sync-* and note
-documents belong to the daily update and cannot be written here.
+Saves one document, or deletes it when data is null. The sync-*, note and
+advice documents belong to the daily update and cannot be written here.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token  body: { id, data }
@@ -1547,18 +1547,22 @@ the person wrote.
 
 ### POST `?action=tc_sync`
 
-body: { activities?, workouts?, miles?, note?, reply?, reply_to?, draft?, import? }
+body: { activities?, workouts?, miles?, note?, advice?, goals?, remove_goals?, reply?, reply_to?, draft?, import? }
 The daily update's write. activities and workouts are merged by id, so
 sending an overlapping window is safe; anything older than 400 days is
 dropped. note replaces the note on the Week tab, reply is added to the chat
 (reply_to is the "at" of the last message it answers), draft is a week for the person to accept (refused if it holds a session type
 the gate bans), miles is { Monday: miles } for weeks before the activities
 start, and import adds documents that do not exist yet, never replacing one.
+advice replaces the check-in advice on the Coach tab. goals adds goals, or
+changes only the fields sent when an entry has the id of a goal; a new one
+with the title of a goal still open changes that goal, so a resend is safe.
+remove_goals is a list of goal ids to delete.
 All of it is saved, or none.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:8749`](../api.php#L8749)
+- **Source:** [`api.php:8753`](../api.php#L8753)
 
 ## Update Notifications
 
@@ -1638,7 +1642,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:9290`](../api.php#L9290)
+- **Source:** [`api.php:9327`](../api.php#L9327)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1647,7 +1651,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:9267`](../api.php#L9267)
+- **Source:** [`api.php:9304`](../api.php#L9304)
 
 ### POST `?action=an_hit`
 
@@ -1659,7 +1663,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:9120`](../api.php#L9120)
+- **Source:** [`api.php:9157`](../api.php#L9157)
 
 ### GET `?action=an_stats`
 
@@ -1673,7 +1677,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:9169`](../api.php#L9169)
+- **Source:** [`api.php:9206`](../api.php#L9206)
 
 ## Schema
 

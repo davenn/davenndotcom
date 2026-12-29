@@ -8693,8 +8693,8 @@ if ($method === 'GET' && $action === 'tc_home') {
 }
 
 // POST ?action=tc_save  header: X-TC-Token  body: { id, data }
-// Saves one document, or deletes it when data is null. The sync-* and note
-// documents belong to the daily update and cannot be written here.
+// Saves one document, or deletes it when data is null. The sync-*, note and
+// advice documents belong to the daily update and cannot be written here.
 if ($method === 'POST' && $action === 'tc_save') {
     tcRequire($pdo);
     $raw = file_get_contents('php://input');
@@ -8738,13 +8738,17 @@ if ($method === 'GET' && $action === 'tc_sync') {
 }
 
 // POST ?action=tc_sync  header: X-TC-Sync-Token
-//   body: { activities?, workouts?, miles?, note?, reply?, reply_to?, draft?, import? }
+//   body: { activities?, workouts?, miles?, note?, advice?, goals?, remove_goals?, reply?, reply_to?, draft?, import? }
 // The daily update's write. activities and workouts are merged by id, so
 // sending an overlapping window is safe; anything older than 400 days is
 // dropped. note replaces the note on the Week tab, reply is added to the chat
 // (reply_to is the "at" of the last message it answers), draft is a week for the person to accept (refused if it holds a session type
 // the gate bans), miles is { Monday: miles } for weeks before the activities
 // start, and import adds documents that do not exist yet, never replacing one.
+// advice replaces the check-in advice on the Coach tab. goals adds goals, or
+// changes only the fields sent when an entry has the id of a goal; a new one
+// with the title of a goal still open changes that goal, so a resend is safe.
+// remove_goals is a list of goal ids to delete.
 // All of it is saved, or none.
 if ($method === 'POST' && $action === 'tc_sync') {
     tcRequireSync($pdo);
@@ -8783,6 +8787,38 @@ if ($method === 'POST' && $action === 'tc_sync') {
     }
     $now = (int)(microtime(true) * 1000);
     if (isset($b->note)) $put['note'] = ['text' => mb_substr((string)$b->note, 0, 2000), 'at' => $now];
+    if (isset($b->advice)) $put['advice'] = ['text' => mb_substr((string)$b->advice, 0, 3000), 'at' => $now];
+    $gone = [];
+    foreach ((array)($b->remove_goals ?? []) as $id) {
+        if (!is_string($id) || !preg_match('/^goal-\d{1,16}$/', $id) || !isset($docs[$id])) $bad('remove_goals has an id that is not a goal.');
+        $gone[] = $id;
+    }
+    $n = 0;
+    foreach ((array)($b->goals ?? []) as $g) {
+        if (!is_object($g)) $bad('Each goal must be an object.');
+        $id = $g->id ?? null;
+        if ($id !== null && (!is_string($id) || strpos($id, 'goal-') !== 0 || !isset($docs[$id]))) $bad('A goal has an id that does not exist. Leave id out for a new goal.');
+        if ($id === null) foreach ($docs as $k => $d) if (strpos($k, 'goal-') === 0 && empty($d->done) && is_string($g->title ?? null) && mb_strtolower($d->title) === mb_strtolower(trim($g->title))) $id = $k;
+        if ($id !== null && in_array($id, $gone, true)) $bad('A goal cannot be changed and removed at once.');
+        $new = array_merge(['kind' => 'goal', 'done' => false, 'title' => '', 'by' => '', 'why' => '', 'acts' => [], 'parts' => [], 'm' => (object)['type' => 'none']], $id ? (array)$docs[$id] : [], array_intersect_key((array)$g, array_flip(['title', 'by', 'why', 'acts', 'parts', 'm', 'done'])));
+        foreach (['title' => 120, 'by' => 10, 'why' => 300] as $k => $len) { if (!is_string($new[$k])) $bad("goal.$k must be text."); $new[$k] = mb_substr(trim($new[$k]), 0, $len); }
+        if ($new['title'] === '') $bad('Each goal needs a title.');
+        if ($new['by'] !== '' && !(($t = DateTime::createFromFormat('!Y-m-d', $new['by'])) && $t->format('Y-m-d') === $new['by'])) $bad('goal.by must be YYYY-MM-DD.');
+        foreach (['acts', 'parts'] as $k) if (!is_array($new[$k]) || count($new[$k]) > 20 || array_filter($new[$k], fn($x) => !is_string($x) || $x === '' || strlen($x) > 60)) $bad("goal.$k must be a list of names.");
+        if (array_diff($new['parts'], ['calves', 'quads', 'glutes', 'groin', 'core', 'push', 'back'])) $bad('goal.parts can hold calves, quads, glutes, groin, core, push and back.');
+        if (!$new['acts'] && !$new['parts']) $bad('Each goal needs at least one activity or muscle.');
+        $m = $new['m'];
+        $type = is_object($m) ? ($m->type ?? '') : '';
+        if (!in_array($type, ['none', 'miles', 'hours', 'days', 'sets', 'lift', 'result'], true)) $bad('goal.m.type must be none, miles, hours, days, sets, lift or result.');
+        if (isset($m->target) && (!(is_int($m->target) || is_float($m->target)) || $m->target <= 0)) $bad('goal.m.target must be a number above 0. Times are in seconds.');
+        $has = fn($k) => is_string($m->$k ?? null) && trim($m->$k) !== '' && strlen($m->$k) <= 120;
+        if ($type === 'lift' && !$has('lift')) $bad('goal.m.lift must name the Hevy exercise.');
+        if ($type === 'result' && (!$has('test') || !in_array($m->unit ?? null, ['time', 'lb', 'in', 'ft', 'mi', 'reps', 'sec', '/10', ''], true))) $bad('goal.m needs a test name and a unit: time, lb, in, ft, mi, reps, sec, /10 or "".');
+        if ($type === 'sets' && !$new['parts']) $bad('A goal measured in sets needs muscles in goal.parts.');
+        $new['m'] = array_intersect_key((array)$m, array_flip(array_merge(['type', 'target'], $type === 'lift' ? ['lift'] : ($type === 'result' ? ['test', 'unit'] : []))));
+        $new['done'] = (bool)$new['done'];
+        $put[$id ?? 'goal-' . ($now + $n++)] = $new;
+    }
     // Dated just after the last message it answers, so one sent while the
     // update was running still counts as unanswered.
     $said = isset($b->reply_to) && $b->reply_to > 0 ? min($now, (int)$b->reply_to + 1) : $now;
@@ -8810,6 +8846,7 @@ if ($method === 'POST' && $action === 'tc_sync') {
     $put['sync-run'] = ['at' => $now];
     $pdo->beginTransaction();
     foreach ($put as $id => $d) tcPut($pdo, $id, $d);
+    foreach ($gone as $id) $pdo->prepare("DELETE FROM tc_docs WHERE id = ?")->execute([$id]);
     $pdo->commit();
     echo json_encode(['success' => true, 'saved' => array_keys($put)]);
     exit;
