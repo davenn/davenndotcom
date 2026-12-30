@@ -29,6 +29,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Sheepshead | [sheepshead.md](sheepshead.md) | the whole game: dealing, rules, bots, money; a TV page |
 | Cali's Movie List | [movielist.md](movielist.md) | added movies, Claude drafting |
 | Sign Spotter | [signspotter.md](signspotter.md) | none |
+| Wi-Fi Chat | [wifichat.md](wifichat.md) | none; phone to phone, joined by QR codes |
 | Work Approver | [workapprover.md](workapprover.md) | none |
 | Gifts (unlisted) | [gifts.md](gifts.md) | people, gift ideas (Toolshare accounts) |
 | Secret Santa | [secretsanta.md](secretsanta.md) | sign up, the draw, anonymous chats, notices |

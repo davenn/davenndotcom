@@ -1,0 +1,16 @@
+{
+  "name": "Wi-Fi Chat",
+  "short_name": "Wi-Fi Chat",
+  "description": "Chat with people on the same Wi-Fi, even when it has no internet.",
+  "id": "/wifichat.html",
+  "scope": "/wifichat.html",
+  "start_url": "/wifichat.html",
+  "display": "standalone",
+  "theme_color": "#0a0a0a",
+  "background_color": "#0a0a0a",
+  "icons": [
+    { "src": "/icons/wifichat.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/wifichat-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/wifichat-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
