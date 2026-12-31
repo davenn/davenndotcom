@@ -2031,7 +2031,7 @@ if ($method === 'GET' && $action === 'ft_trips') {
 //                     flight_date, airline?, flight_number?, departed_at?, arrived_at? }],
 //         drives:  [{ from_label, to_label, drive_date, miles }] }
 // Sending the same trip again updates it, so the phone can retry freely and
-// fill in a flight number the day after. A flight already logged by hand for the
+// fill in a flight number later. A flight already logged by hand for the
 // same day and route is joined to the trip instead of being duplicated, and
 // what was typed by hand wins. A flight the phone no longer lists is removed
 // only if the phone added it; one added by hand just leaves the trip. deleted

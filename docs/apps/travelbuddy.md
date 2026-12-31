@@ -12,7 +12,7 @@ the tables and endpoints keep that app's `ft_` prefix.
 ## Where flights come from
 
 - **The Android app**, in `davenndotcomAndroid/travelbuddy`. It notices a
-  flight from the phone's location, finds the flight number through OpenSky,
+  flight from the phone's location, finds the flight number through FlightAware,
   and sends whole trips to `ft_sync_trip`.
 - **By hand**, one at a time or as a CSV, on the page.
 
@@ -22,7 +22,7 @@ only airports, dates, city names and miles, and `privacy.html` promises that.
 ## Sync
 
 `ft_sync_trip` takes one whole trip and can be sent any number of times. The
-phone resends when a flight number arrives the next day or a drive gets its
+phone resends when a flight number arrives later or a drive gets its
 city name. Rules that matter:
 
 - `client_id`, made on the phone, is what identifies a trip or a flight.
