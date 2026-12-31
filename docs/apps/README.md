@@ -13,7 +13,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Confidence Pool | [nflpool.md](nflpool.md) | weeks, games, entries, picks, SMS |
 | WildcatsXC | [wildcatsxc.md](wildcatsxc.md) | meets, athletes, results, sheet reading |
 | Glucose | [glucose.md](glucose.md) | CGM readings and annotations |
-| Flight Tracker | [flighttracker.md](flighttracker.md) | accounts, flights |
+| Travel Buddy | [travelbuddy.md](travelbuddy.md) | accounts, flights, trips from the Android app |
 | Daily Tasks | [dailytasks.md](dailytasks.md) | leaderboard, optional sync |
 | DIY Projects | [diyprojects.md](diyprojects.md) | private projects, private photos (Toolshare accounts) |
 | Meeting Cost Timer | [meetingtimer.md](meetingtimer.md) | weekly board |

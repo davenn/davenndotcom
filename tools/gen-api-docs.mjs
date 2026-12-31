@@ -47,7 +47,7 @@ const TABLE = /CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\n\s*\)"/g;
 // the unprefixed ones predate that convention and are listed explicitly.
 const PREFIX_GROUPS = [
   ['tb_', 'Toolshare'],
-  ['ft_', 'Flight Tracker'],
+  ['ft_', 'Travel Buddy'],
   ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'],
   ['diy_', 'DIY Projects'],
@@ -88,14 +88,14 @@ const EXPLICIT_GROUPS = {
 
 // Order groups appear in the output.
 const GROUP_ORDER = [
-  'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Flight Tracker',
+  'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Travel Buddy',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker', 'Ski Patrol',
   'Reaction Test', 'Movie List', 'Join Codes', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
 const TABLE_GROUPS = [
-  ['tb_', 'Toolshare'], ['ft_', 'Flight Tracker'], ['bg_', 'Glucose'],
+  ['tb_', 'Toolshare'], ['ft_', 'Travel Buddy'], ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'], ['sk_', 'Ski Patrol'],
   ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Buddy Brawl'], ['sh_', 'Sheepshead'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
   ['ss_', 'Secret Santa'], ['tc_', 'Build Buddy'], ['an_', 'Analytics'],
@@ -124,7 +124,7 @@ function tableGroupFor(table) {
 
 // Auth is six unrelated schemes. Detect which one a branch body enforces.
 function authFor(body) {
-  if (/\bftRequireAuth\(/.test(body)) return 'Flight Tracker account — `X-Auth-Token`';
+  if (/\bftRequireAuth\(/.test(body)) return 'Travel Buddy account — `X-Auth-Token`';
   if (/\brequireAuth\(/.test(body)) return 'Toolshare account — `X-Auth-Token`';
   if (/\bbgRequireRead\(/.test(body)) return 'Glucose read token — `X-BG-Token` or `?token=`';
   if (/\bxcRequirePin\(/.test(body)) return 'WildcatsXC team PIN — `X-XC-PIN`';

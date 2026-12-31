@@ -62,7 +62,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Meeting Cost Timer | `meetingtimer.html` | `meetings` | — |
 | Track Timer | `tracktimer.html` | `track_sessions` | — |
 | Toolshare | `toolshare.html` | `tb_users` `tb_tools` `tb_requests` `tb_sessions` `tb_friendships` | `X-Auth-Token` |
-| Flight Tracker | `flighttracker.html` | `ft_users` `ft_flights` | `X-Auth-Token` |
+| Travel Buddy | `travelbuddy.html` (`flighttracker.html`, its first address, redirects to it), plus the native Android app in `davenndotcomAndroid/travelbuddy` | `ft_users` `ft_sessions` `ft_flights` `ft_trips` `ft_drives` | `X-Auth-Token` |
 | Glucose | `glucose.html`, `bgcast.html`, `glucose-report.html` (unlisted snapshot, data built in) | `bg_readings` `bg_events` `bg_pump` `bg_pump_cursor` | `X-BG-Token` (read), `X-Admin-Secret` (ingest) |
 | Confidence Pool | `nflpool.html` | `cp_weeks` `cp_games` `cp_entries` `cp_picks` `cp_players` `cp_pending` | `X-Admin-Secret` (admin only) |
 | WildcatsXC | `wildcatsxc.html` | `xc_meets` `xc_athletes` `xc_results` `xc_pin_attempts` | `X-XC-PIN` (shared team PIN) on every endpoint |
@@ -99,7 +99,7 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   ```
   `$action` comes from `?action=`. Each branch ends by echoing JSON and exiting.
   Add new endpoints in the same shape, grouped with their app's other branches.
-- **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Flight Tracker,
+- **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Travel Buddy,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
   `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Buddy Brawl, `sh_` Sheepshead, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
@@ -111,8 +111,9 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   - `X-Auth-Token` → two separate implementations that share the header name:
     `authUser()` / `requireAuth()` resolves it against `tb_sessions` (Toolshare
     supports multiple sessions per user), while `ftAuthUser()` /
-    `ftRequireAuth()` matches a single `token` column on `ft_users`. A Toolshare
-    token is meaningless to Flight Tracker and vice versa. Daily Tasks'
+    `ftRequireAuth()` resolves it against `ft_sessions` (kept as SHA-256), falling
+    back to the old `token` column on `ft_users`. A Toolshare
+    token is meaningless to Travel Buddy and vice versa. Daily Tasks'
     cross-device sync (`dt_get_tasks`, `dt_save_tasks`) reuses Toolshare
     accounts via `requireAuth()` — its leaderboard endpoints stay open.
     DIY Projects (`diy_*`) uses Toolshare accounts the same way, for every

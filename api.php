@@ -1758,7 +1758,7 @@ if ($method === 'DELETE' && $action === 'clear_reaction_week') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// FLIGHT TRACKER
+// TRAVEL BUDDY (was Flight Tracker; tables and endpoints keep the ft_ prefix)
 // ══════════════════════════════════════════════════════════════
 
 $pdo->exec("CREATE TABLE IF NOT EXISTS ft_users (
@@ -1785,12 +1785,90 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ft_flights (
     FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE
 )");
 
+// One row per signed-in device, so the Android app and the website stay signed
+// in together. Tokens are kept only as their SHA-256. ft_users.token is the old
+// one-device scheme: still accepted, so nobody was signed out by the change,
+// but never written again.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ft_sessions (
+    token_hash CHAR(64)  PRIMARY KEY,
+    user_id    INT       NOT NULL,
+    created_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE
+)");
+
+// Trips and drives come from the Android app. client_id is the id the phone
+// gave each one, which is what makes sending a trip twice harmless.
+$pdo->exec("CREATE TABLE IF NOT EXISTS ft_trips (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT          NOT NULL,
+    client_id   CHAR(36)     NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    started_on  DATE         NOT NULL,
+    ended_on    DATE         DEFAULT NULL,
+    created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_client (user_id, client_id),
+    FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE
+)");
+
+$pdo->exec("CREATE TABLE IF NOT EXISTS ft_drives (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    trip_id     INT          NOT NULL,
+    from_label  VARCHAR(100) NOT NULL,
+    to_label    VARCHAR(100) NOT NULL,
+    drive_date  DATE         NOT NULL,
+    miles       INT          NOT NULL,
+    FOREIGN KEY (trip_id) REFERENCES ft_trips(id) ON DELETE CASCADE
+)");
+
+// Columns added to the live table for synced flights. Checked first, because
+// CREATE TABLE IF NOT EXISTS above never changes a table that already exists.
+// source is 'auto' for flights the phone detected and NULL for ones added by hand.
+if (!$pdo->query("SHOW COLUMNS FROM ft_flights LIKE 'client_id'")->fetch()) {
+    try {
+        $pdo->exec("ALTER TABLE ft_flights
+            ADD COLUMN trip_id     INT         DEFAULT NULL,
+            ADD COLUMN client_id   CHAR(36)    DEFAULT NULL,
+            ADD COLUMN source      VARCHAR(10) DEFAULT NULL,
+            ADD COLUMN departed_at DATETIME    DEFAULT NULL,
+            ADD COLUMN arrived_at  DATETIME    DEFAULT NULL,
+            ADD UNIQUE KEY uq_client (user_id, client_id)");
+    } catch (PDOException $e) {} // another request got there first
+}
+
 function ftAuthUser(PDO $pdo): ?array {
-    $token = $_SERVER['HTTP_X_AUTH_TOKEN'] ?? '';
+    $token = trim($_SERVER['HTTP_X_AUTH_TOKEN'] ?? '');
     if (!$token) return null;
+    $stmt = $pdo->prepare("SELECT u.* FROM ft_sessions s JOIN ft_users u ON u.id = s.user_id WHERE s.token_hash = ?");
+    $stmt->execute([hash('sha256', $token)]);
+    $user = $stmt->fetch();
+    if ($user) return $user;
     $stmt = $pdo->prepare("SELECT * FROM ft_users WHERE token = ?");
-    $stmt->execute([trim($token)]);
+    $stmt->execute([$token]);
     return $stmt->fetch() ?: null;
+}
+
+// A new session for this user; returns the token to hand to the device.
+function ftNewSession(PDO $pdo, int $user_id): string {
+    $token = bin2hex(random_bytes(32));
+    $pdo->prepare("INSERT INTO ft_sessions (token_hash, user_id) VALUES (?,?)")
+        ->execute([hash('sha256', $token), $user_id]);
+    return $token;
+}
+
+function ftDate($v): ?string {
+    $v = is_string($v) ? trim($v) : '';
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return null;
+    return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $v : null;
+}
+
+// Unix seconds in, UTC DATETIME out; anything else is stored as unknown.
+function ftUtc($v): ?string {
+    return is_int($v) && $v > 0 && $v < 4102444800 ? gmdate('Y-m-d H:i:s', $v) : null;
+}
+
+function ftText($v, int $max): string {
+    return is_scalar($v) ? mb_substr(trim((string)$v), 0, $max) : '';
 }
 
 function ftRequireAuth(PDO $pdo): array {
@@ -1800,8 +1878,7 @@ function ftRequireAuth(PDO $pdo): array {
 }
 
 // POST ?action=ft_register  body: { username, display_name, password }
-// The token lives on the user row rather than in a sessions table, unlike
-// Toolshare — one signed-in device at a time is all this app has needed.
+// Signs the new account in on this device.
 if ($method === 'POST' && $action === 'ft_register') {
     $body  = json_decode(file_get_contents('php://input'), true);
     $uname = trim($body['username']     ?? '');
@@ -1814,11 +1891,11 @@ if ($method === 'POST' && $action === 'ft_register') {
         http_response_code(400); echo json_encode(['error' => 'Password must be at least 6 characters.']); exit;
     }
     $hash  = password_hash($pw, PASSWORD_DEFAULT);
-    $token = bin2hex(random_bytes(32));
     try {
-        $stmt = $pdo->prepare("INSERT INTO ft_users (username, password_hash, display_name, token) VALUES (?,?,?,?)");
-        $stmt->execute([$uname, $hash, $dname, $token]);
-        $id = $pdo->lastInsertId();
+        $stmt = $pdo->prepare("INSERT INTO ft_users (username, password_hash, display_name) VALUES (?,?,?)");
+        $stmt->execute([$uname, $hash, $dname]);
+        $id    = $pdo->lastInsertId();
+        $token = ftNewSession($pdo, (int)$id);
         echo json_encode(['success' => true, 'token' => $token, 'user' => ['id' => $id, 'username' => $uname, 'display_name' => $dname]]);
     } catch (PDOException $e) {
         http_response_code(409); echo json_encode(['error' => 'Username already taken.']);
@@ -1827,8 +1904,8 @@ if ($method === 'POST' && $action === 'ft_register') {
 }
 
 // POST ?action=ft_login  body: { username, password }
-// Issues a fresh token over the top of the old one, so signing in here signs
-// out whichever device was signed in before.
+// Adds a session for this device and leaves the others alone, so the phone app
+// keeps syncing when someone signs in on the website.
 if ($method === 'POST' && $action === 'ft_login') {
     $body  = json_decode(file_get_contents('php://input'), true);
     $uname = trim($body['username'] ?? '');
@@ -1839,16 +1916,17 @@ if ($method === 'POST' && $action === 'ft_login') {
     if (!$u || !password_verify($pw, $u['password_hash'])) {
         http_response_code(401); echo json_encode(['error' => 'Invalid username or password.']); exit;
     }
-    $token = bin2hex(random_bytes(32));
-    $pdo->prepare("UPDATE ft_users SET token = ? WHERE id = ?")->execute([$token, $u['id']]);
+    $token = ftNewSession($pdo, (int)$u['id']);
     echo json_encode(['success' => true, 'token' => $token, 'user' => ['id' => $u['id'], 'username' => $u['username'], 'display_name' => $u['display_name']]]);
     exit;
 }
 
-// POST ?action=ft_logout — clears the stored token.
+// POST ?action=ft_logout — ends this device's session only.
 if ($method === 'POST' && $action === 'ft_logout') {
     $user = ftRequireAuth($pdo);
-    $pdo->prepare("UPDATE ft_users SET token = NULL WHERE id = ?")->execute([$user['id']]);
+    $token = trim($_SERVER['HTTP_X_AUTH_TOKEN'] ?? '');
+    $pdo->prepare("DELETE FROM ft_sessions WHERE token_hash = ?")->execute([hash('sha256', $token)]);
+    $pdo->prepare("UPDATE ft_users SET token = NULL WHERE id = ? AND token = ?")->execute([$user['id'], $token]);
     echo json_encode(['success' => true]); exit;
 }
 
@@ -1928,6 +2006,133 @@ if ($method === 'DELETE' && $action === 'ft_delete_flight') {
     $stmt->execute([$id, $me['id']]);
     if (!$stmt->rowCount()) { http_response_code(404); echo json_encode(['error' => 'Not found.']); exit; }
     echo json_encode(['success' => true]); exit;
+}
+
+// GET ?action=ft_trips — this user's trips with their drives, newest first.
+// Flights are not repeated here: each one in ft_flights carries its trip_id.
+if ($method === 'GET' && $action === 'ft_trips') {
+    $me   = ftRequireAuth($pdo);
+    $stmt = $pdo->prepare("SELECT id, name, started_on, ended_on FROM ft_trips WHERE user_id = ? ORDER BY started_on DESC, id DESC");
+    $stmt->execute([$me['id']]);
+    $trips = $stmt->fetchAll();
+    $stmt  = $pdo->prepare("SELECT d.trip_id, d.from_label, d.to_label, d.drive_date, d.miles
+        FROM ft_drives d JOIN ft_trips t ON t.id = d.trip_id WHERE t.user_id = ? ORDER BY d.drive_date, d.id");
+    $stmt->execute([$me['id']]);
+    $by = [];
+    foreach ($stmt->fetchAll() as $d) $by[$d['trip_id']][] = $d;
+    foreach ($trips as &$t) $t['drives'] = $by[$t['id']] ?? [];
+    unset($t);
+    echo json_encode(['success' => true, 'trips' => $trips]); exit;
+}
+
+// POST ?action=ft_sync_trip — the Android app sends one whole trip.
+// body: { client_id, name, started_on, ended_on?, deleted?,
+//         flights: [{ client_id, from_code, to_code, from_city, to_city,
+//                     flight_date, airline?, flight_number?, departed_at?, arrived_at? }],
+//         drives:  [{ from_label, to_label, drive_date, miles }] }
+// Sending the same trip again updates it, so the phone can retry freely and
+// fill in a flight number the day after. A flight already logged by hand for the
+// same day and route is joined to the trip instead of being duplicated, and
+// what was typed by hand wins. A flight the phone no longer lists is removed
+// only if the phone added it; one added by hand just leaves the trip. deleted
+// removes the trip the same way. departed_at and arrived_at are Unix seconds.
+if ($method === 'POST' && $action === 'ft_sync_trip') {
+    $me     = ftRequireAuth($pdo);
+    $body   = json_decode(file_get_contents('php://input'), true);
+    $uuid   = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/';
+    $cid    = is_array($body) ? ftText($body['client_id'] ?? '', 36) : '';
+    $gone   = is_array($body) && !empty($body['deleted']);
+    $start  = is_array($body) ? ftDate($body['started_on'] ?? null) : null;
+    $end    = is_array($body) ? ftDate($body['ended_on'] ?? null) : null;
+    $name   = is_array($body) ? (ftText($body['name'] ?? '', 120) ?: 'Trip') : '';
+    $in     = is_array($body['flights'] ?? null) ? $body['flights'] : [];
+    $drives = is_array($body['drives']  ?? null) ? $body['drives']  : [];
+    if (!preg_match($uuid, $cid) || (!$gone && !$start) || count($in) > 60 || count($drives) > 120) {
+        http_response_code(400); echo json_encode(['error' => 'That trip is missing something.']); exit;
+    }
+    $rows = [];
+    foreach ($gone ? [] : $in as $f) {
+        $f    = is_array($f) ? $f : [];
+        $row  = [
+            'cid'  => ftText($f['client_id'] ?? '', 36),
+            'from' => strtoupper(ftText($f['from_code'] ?? '', 4)),
+            'to'   => strtoupper(ftText($f['to_code'] ?? '', 4)),
+            'date' => ftDate($f['flight_date'] ?? null),
+        ];
+        // Refused whole: a flight dropped quietly here would also be deleted below.
+        if (!preg_match($uuid, $row['cid']) || !preg_match('/^[A-Z0-9]{3,4}$/', $row['from'])
+            || !preg_match('/^[A-Z0-9]{3,4}$/', $row['to']) || $row['from'] === $row['to'] || !$row['date']) {
+            http_response_code(400); echo json_encode(['error' => 'One of the flights is not valid.']); exit;
+        }
+        $rows[] = $row + [
+            'from_city' => ftText($f['from_city'] ?? '', 100),
+            'to_city'   => ftText($f['to_city'] ?? '', 100),
+            'airline'   => ftText($f['airline'] ?? '', 80) ?: null,
+            'number'    => ftText($f['flight_number'] ?? '', 20) ?: null,
+            'dep'       => ftUtc($f['departed_at'] ?? null),
+            'arr'       => ftUtc($f['arrived_at'] ?? null),
+        ];
+    }
+    $pdo->beginTransaction();
+    try {
+        $trip_id = null;
+        if (!$gone) {
+            $pdo->prepare("INSERT INTO ft_trips (user_id, client_id, name, started_on, ended_on) VALUES (?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE name = VALUES(name), started_on = VALUES(started_on), ended_on = VALUES(ended_on)")
+                ->execute([$me['id'], $cid, $name, $start, $end]);
+        }
+        $stmt = $pdo->prepare("SELECT id FROM ft_trips WHERE user_id = ? AND client_id = ? FOR UPDATE");
+        $stmt->execute([$me['id'], $cid]);
+        $trip_id = $stmt->fetchColumn();
+        if ($trip_id) {
+            $keep = array_column($rows, 'cid');
+            $not  = $keep ? ' AND client_id NOT IN (' . implode(',', array_fill(0, count($keep), '?')) . ')' : '';
+            $args = array_merge([$me['id'], $trip_id], $keep);
+            $pdo->prepare("DELETE FROM ft_flights WHERE user_id = ? AND trip_id = ? AND source = 'auto'$not")->execute($args);
+            $pdo->prepare("UPDATE ft_flights SET trip_id = NULL, client_id = NULL WHERE user_id = ? AND trip_id = ? AND source IS NULL$not")->execute($args);
+            foreach ($rows as $f) {
+                $find = $pdo->prepare("SELECT id, source FROM ft_flights WHERE user_id = ? AND client_id = ?");
+                $find->execute([$me['id'], $f['cid']]);
+                $old = $find->fetch();
+                if (!$old) {
+                    $find = $pdo->prepare("SELECT id, source FROM ft_flights WHERE user_id = ? AND client_id IS NULL
+                        AND from_code = ? AND to_code = ? AND flight_date = ? ORDER BY id LIMIT 1");
+                    $find->execute([$me['id'], $f['from'], $f['to'], $f['date']]);
+                    $old = $find->fetch();
+                }
+                if ($old && $old['source'] === null) {
+                    $pdo->prepare("UPDATE ft_flights SET trip_id = ?, client_id = ?, airline = COALESCE(airline, ?),
+                        flight_number = COALESCE(flight_number, ?), departed_at = ?, arrived_at = ? WHERE id = ?")
+                        ->execute([$trip_id, $f['cid'], $f['airline'], $f['number'], $f['dep'], $f['arr'], $old['id']]);
+                } elseif ($old) {
+                    $pdo->prepare("UPDATE ft_flights SET trip_id = ?, from_code = ?, to_code = ?, from_city = ?, to_city = ?,
+                        flight_date = ?, airline = ?, flight_number = ?, departed_at = ?, arrived_at = ? WHERE id = ?")
+                        ->execute([$trip_id, $f['from'], $f['to'], $f['from_city'], $f['to_city'], $f['date'],
+                            $f['airline'], $f['number'], $f['dep'], $f['arr'], $old['id']]);
+                } else {
+                    $pdo->prepare("INSERT INTO ft_flights (user_id, trip_id, client_id, source, from_code, to_code, from_city,
+                        to_city, flight_date, airline, flight_number, departed_at, arrived_at) VALUES (?,?,?,'auto',?,?,?,?,?,?,?,?,?)")
+                        ->execute([$me['id'], $trip_id, $f['cid'], $f['from'], $f['to'], $f['from_city'], $f['to_city'],
+                            $f['date'], $f['airline'], $f['number'], $f['dep'], $f['arr']]);
+                }
+            }
+            $pdo->prepare("DELETE FROM ft_drives WHERE trip_id = ?")->execute([$trip_id]);
+            foreach ($gone ? [] : $drives as $d) {
+                $d     = is_array($d) ? $d : [];
+                $date  = ftDate($d['drive_date'] ?? null);
+                $miles = (int)($d['miles'] ?? 0);
+                if (!$date || $miles < 1 || $miles > 20000) continue;
+                $pdo->prepare("INSERT INTO ft_drives (trip_id, from_label, to_label, drive_date, miles) VALUES (?,?,?,?,?)")
+                    ->execute([$trip_id, ftText($d['from_label'] ?? '', 100), ftText($d['to_label'] ?? '', 100), $date, $miles]);
+            }
+            if ($gone) $pdo->prepare("DELETE FROM ft_trips WHERE id = ?")->execute([$trip_id]);
+        }
+        $pdo->commit();
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        http_response_code(500); echo json_encode(['error' => 'Could not save that trip.']); exit;
+    }
+    echo json_encode(['success' => true, 'trip_id' => $gone ? null : (int)$trip_id]); exit;
 }
 
 // ══════════════════════════════════════════════════════════════
