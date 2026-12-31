@@ -1,0 +1,29 @@
+{
+  "name": "Travel Buddy",
+  "short_name": "Travel Buddy",
+  "description": "Your flights and trips, on a map and by the year",
+  "id": "/travelbuddy.html",
+  "scope": "/travelbuddy.html",
+  "start_url": "/travelbuddy.html",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0a0a0a",
+  "background_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/icons/travelbuddy.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/travelbuddy-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/travelbuddy-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -58,8 +58,8 @@ keeps the vocabulary from fragmenting into `drill`, `drills` and `power drill`.
 
 Sessions live in their own table, so signing in on a second device does not
 sign out the first, and signing out ends only the current device's session.
-This is the opposite of Flight Tracker, which keeps one token on the user row —
-see [flighttracker.md](flighttracker.md).
+Travel Buddy does the same with `ft_sessions`, though it also hashes the tokens —
+see [travelbuddy.md](travelbuddy.md).
 
 Daily Tasks reuses these same accounts for its cross-device sync.
 

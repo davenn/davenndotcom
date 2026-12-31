@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">130 endpoints · 66 tables</p>
+    <p class="counts">132 endpoints · 69 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -621,8 +621,8 @@
         </div>
     </section>
     <section class="grp">
-        <h2 class="tag">Flight Tracker</h2>
-        <div class="op post" id="post-ft_add_flight" data-search="ft_add_flight post flight tracker body: { from_code, to_code, from_city, to_city, flight_date,">
+        <h2 class="tag">Travel Buddy</h2>
+        <div class="op post" id="post-ft_add_flight" data-search="ft_add_flight post travel buddy body: { from_code, to_code, from_city, to_city, flight_date,">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ft_add_flight</span>
@@ -632,10 +632,10 @@
             <div class="op-body" hidden>
                 <p class="op-desc">body: { from_code, to_code, from_city, to_city, flight_date,         airline?, seat_class?, flight_number? } Airport codes are upper-cased on the way in, and a flight that lands where it started is refused rather than stored as a curiosity.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Flight Tracker account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
             </div>
         </div>
-        <div class="op post" id="post-ft_add_flights" data-search="ft_add_flights post flight tracker rows that fail validation are skipped instead of failing the batch, and the">
+        <div class="op post" id="post-ft_add_flights" data-search="ft_add_flights post travel buddy rows that fail validation are skipped instead of failing the batch, and the">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ft_add_flights</span>
@@ -645,12 +645,12 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Rows that fail validation are skipped instead of failing the batch, and the reply counts what landed. An import of fifty flights is still worth keeping when two lines are malformed, and the caller can see the shortfall.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Flight Tracker account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { flights: [ … ] } — bulk import.</p>
             </div>
         </div>
-        <div class="op delete" id="delete-ft_delete_flight" data-search="ft_delete_flight delete flight tracker ownership is part of the where clause, so a guessed id belonging to someone">
+        <div class="op delete" id="delete-ft_delete_flight" data-search="ft_delete_flight delete travel buddy ownership is part of the where clause, so a guessed id belonging to someone">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">DELETE</span>
                 <span class="op-path">?action=ft_delete_flight</span>
@@ -660,7 +660,7 @@
             <div class="op-body" hidden>
                 <p class="op-desc">Ownership is part of the WHERE clause, so a guessed id belonging to someone else matches nothing and answers 404 rather than deleting their row.</p>
                 <h4>Authentication</h4>
-                <p class="op-desc">Flight Tracker account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">&amp;id=X — remove one of this user's flights.</p>
                 <h4>Query parameters</h4>
@@ -669,7 +669,7 @@
                 </tbody></table></div>
             </div>
         </div>
-        <div class="op get" id="get-ft_flights" data-search="ft_flights get flight tracker ">
+        <div class="op get" id="get-ft_flights" data-search="ft_flights get travel buddy ">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">GET</span>
                 <span class="op-path">?action=ft_flights</span>
@@ -678,27 +678,27 @@
             </button>
             <div class="op-body" hidden>
                 <h4>Authentication</h4>
-                <p class="op-desc">Flight Tracker account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
                 <h4>Takes</h4>
                 <p class="op-desc">this user's flights, most recent first.</p>
             </div>
         </div>
-        <div class="op post" id="post-ft_login" data-search="ft_login post flight tracker issues a fresh token over the top of the old one, so signing in here signs">
+        <div class="op post" id="post-ft_login" data-search="ft_login post travel buddy adds a session for this device and leaves the others alone, so the phone app">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ft_login</span>
-                <span class="op-sum">Issues a fresh token over the top of the old one, so signing in here signs</span>
+                <span class="op-sum">Adds a session for this device and leaves the others alone, so the phone app</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">Issues a fresh token over the top of the old one, so signing in here signs out whichever device was signed in before.</p>
+                <p class="op-desc">Adds a session for this device and leaves the others alone, so the phone app keeps syncing when someone signs in on the website.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { username, password }</p>
             </div>
         </div>
-        <div class="op post" id="post-ft_logout" data-search="ft_logout post flight tracker ">
+        <div class="op post" id="post-ft_logout" data-search="ft_logout post travel buddy ">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ft_logout</span>
@@ -707,24 +707,54 @@
             </button>
             <div class="op-body" hidden>
                 <h4>Authentication</h4>
-                <p class="op-desc">Flight Tracker account — <code class="inline">X-Auth-Token</code></p>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
                 <h4>Takes</h4>
-                <p class="op-desc">clears the stored token.</p>
+                <p class="op-desc">ends this device's session only.</p>
             </div>
         </div>
-        <div class="op post" id="post-ft_register" data-search="ft_register post flight tracker the token lives on the user row rather than in a sessions table, unlike">
+        <div class="op post" id="post-ft_register" data-search="ft_register post travel buddy signs the new account in on this device.">
             <button class="op-head" type="button" aria-expanded="false">
                 <span class="method">POST</span>
                 <span class="op-path">?action=ft_register</span>
-                <span class="op-sum">The token lives on the user row rather than in a sessions table, unlike</span>
+                <span class="op-sum">Signs the new account in on this device.</span>
                 <span class="caret">▶</span>
             </button>
             <div class="op-body" hidden>
-                <p class="op-desc">The token lives on the user row rather than in a sessions table, unlike Toolshare — one signed-in device at a time is all this app has needed.</p>
+                <p class="op-desc">Signs the new account in on this device.</p>
                 <h4>Authentication</h4>
                 <p class="op-desc">None</p>
                 <h4>Takes</h4>
                 <p class="op-desc">body: { username, display_name, password }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-ft_sync_trip" data-search="ft_sync_trip post travel buddy body: { client_id, name, started_on, ended_on?, deleted?,">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=ft_sync_trip</span>
+                <span class="op-sum">body: { client_id, name, started_on, ended_on?, deleted?,</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">body: { client_id, name, started_on, ended_on?, deleted?,         flights: [{ client_id, from_code, to_code, from_city, to_city,                     flight_date, airline?, flight_number?, departed_at?, arrived_at? }],         drives:  [{ from_label, to_label, drive_date, miles }] } Sending the same trip again updates it, so the phone can retry freely and fill in a flight number later. A flight already logged by hand for the same day and route is joined to the trip instead of being duplicated, and what was typed by hand wins. A flight the phone no longer lists is removed only if the phone added it; one added by hand just leaves the trip. deleted removes the trip the same way. departed_at and arrived_at are Unix seconds.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">the Android app sends one whole trip.</p>
+            </div>
+        </div>
+        <div class="op get" id="get-ft_trips" data-search="ft_trips get travel buddy flights are not repeated here: each one in ft_flights carries its trip_id.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=ft_trips</span>
+                <span class="op-sum">Flights are not repeated here: each one in ft_flights carries its trip_id.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Flights are not repeated here: each one in ft_flights carries its trip_id.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">Travel Buddy account — <code class="inline">X-Auth-Token</code></p>
+                <h4>Takes</h4>
+                <p class="op-desc">this user's trips with their drives, newest first.</p>
             </div>
         </div>
     </section>
@@ -2394,7 +2424,7 @@ created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 UNIQUE KEY unique_pair (user_a, user_b)
 FOREIGN KEY (user_a) REFERENCES tb_users(id) ON DELETE CASCADE
 FOREIGN KEY (user_b) REFERENCES tb_users(id) ON DELETE CASCADE</code></pre>
-        <p class="group">Flight Tracker</p>
+        <p class="group">Travel Buddy</p>
         <h3>ft_users</h3>
         <pre><code>id            INT AUTO_INCREMENT PRIMARY KEY
 username      VARCHAR(60)  NOT NULL UNIQUE
@@ -2415,6 +2445,30 @@ seat_class     VARCHAR(30)  DEFAULT NULL
 flight_number  VARCHAR(20)  DEFAULT NULL
 created_at     DATETIME     DEFAULT CURRENT_TIMESTAMP
 FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE</code></pre>
+        <h3>ft_sessions</h3>
+        <pre><code>token_hash CHAR(64)  PRIMARY KEY
+user_id    INT       NOT NULL
+created_at DATETIME  DEFAULT CURRENT_TIMESTAMP
+INDEX idx_user (user_id)
+FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE</code></pre>
+        <h3>ft_trips</h3>
+        <pre><code>id          INT AUTO_INCREMENT PRIMARY KEY
+user_id     INT          NOT NULL
+client_id   CHAR(36)     NOT NULL
+name        VARCHAR(120) NOT NULL
+started_on  DATE         NOT NULL
+ended_on    DATE         DEFAULT NULL
+created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP
+UNIQUE KEY uq_client (user_id, client_id)
+FOREIGN KEY (user_id) REFERENCES ft_users(id) ON DELETE CASCADE</code></pre>
+        <h3>ft_drives</h3>
+        <pre><code>id          INT AUTO_INCREMENT PRIMARY KEY
+trip_id     INT          NOT NULL
+from_label  VARCHAR(100) NOT NULL
+to_label    VARCHAR(100) NOT NULL
+drive_date  DATE         NOT NULL
+miles       INT          NOT NULL
+FOREIGN KEY (trip_id) REFERENCES ft_trips(id) ON DELETE CASCADE</code></pre>
         <p class="group">Glucose</p>
         <h3>bg_readings</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
