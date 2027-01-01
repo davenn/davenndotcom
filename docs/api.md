@@ -11,7 +11,7 @@ by an `action` query parameter and always return JSON.
 GET|POST|DELETE  /api.php?action=<action>
 ```
 
-**162 endpoints · 73 tables**
+**166 endpoints · 74 tables**
 
 ## Endpoints at a glance
 
@@ -128,6 +128,10 @@ GET|POST|DELETE  /api.php?action=<action>
 | [`bk_poll`](#get-actionbk_poll) | GET | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
 | [`bk_relay`](#post-actionbk_relay) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
 | [`bk_send`](#post-actionbk_send) | POST | Buddy Brawl | Buddy Brawl room token — `X-BK-Token` |
+| [`bw_join`](#post-actionbw_join) | POST | Bowl Buddy | None |
+| [`bw_leave`](#post-actionbw_leave) | POST | Bowl Buddy | None |
+| [`bw_new`](#post-actionbw_new) | POST | Bowl Buddy | None |
+| [`bw_sync`](#post-actionbw_sync) | POST | Bowl Buddy | None |
 | [`sh_join`](#post-actionsh_join) | POST | Sheepshead | None |
 | [`sh_move`](#post-actionsh_move) | POST | Sheepshead | None |
 | [`sh_new`](#post-actionsh_new) | POST | Sheepshead | None |
@@ -190,7 +194,7 @@ week from a week_key that matched nothing.
 - **Auth:** None
 - **Takes:** &week_key=YYYY-MM-DD — drop one week's meetings.
 - **Query parameters:** `week_key`
-- **Source:** [`api.php:1088`](../api.php#L1088)
+- **Source:** [`api.php:1112`](../api.php#L1112)
 
 ### POST `?action=save`
 
@@ -200,7 +204,7 @@ to the week.
 
 - **Auth:** None
 - **Takes:** body: { title, cost, seconds, week_key }
-- **Source:** [`api.php:1071`](../api.php#L1071)
+- **Source:** [`api.php:1095`](../api.php#L1095)
 
 ### GET `?action=week`
 
@@ -209,7 +213,7 @@ Cost is the entire point of the app, so the ranking leads with it.
 - **Auth:** None
 - **Takes:** &week_key=YYYY-MM-DD — one week's meetings, dearest first.
 - **Query parameters:** `week_key`
-- **Source:** [`api.php:1057`](../api.php#L1057)
+- **Source:** [`api.php:1081`](../api.php#L1081)
 
 ## Track Timer
 
@@ -219,14 +223,14 @@ Not scoped to a week or a user: it empties the table.
 
 - **Auth:** None
 - **Takes:** remove every saved session.
-- **Source:** [`api.php:1138`](../api.php#L1138)
+- **Source:** [`api.php:1162`](../api.php#L1162)
 
 ### DELETE `?action=delete_track_session`
 
 - **Auth:** None
 - **Takes:** &id=X — remove a single session.
 - **Query parameters:** `id`
-- **Source:** [`api.php:1128`](../api.php#L1128)
+- **Source:** [`api.php:1152`](../api.php#L1152)
 
 ### POST `?action=save_track_session`
 
@@ -234,7 +238,7 @@ Athletes are stored as given — the app owns their shape, not the database.
 
 - **Auth:** None
 - **Takes:** body: { name, duration, athletes[] }
-- **Source:** [`api.php:1114`](../api.php#L1114)
+- **Source:** [`api.php:1138`](../api.php#L1138)
 
 ### GET `?action=track_sessions`
 
@@ -243,7 +247,7 @@ roster changes every session, so there is nothing stable to make columns of.
 
 - **Auth:** None
 - **Takes:** every saved session, newest first.
-- **Source:** [`api.php:1105`](../api.php#L1105)
+- **Source:** [`api.php:1129`](../api.php#L1129)
 
 ## Toolshare
 
@@ -251,20 +255,20 @@ roster changes every session, so there is nothing stable to make columns of.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** body: { invite_code }
-- **Source:** [`api.php:1611`](../api.php#L1611)
+- **Source:** [`api.php:1635`](../api.php#L1635)
 
 ### POST `?action=tb_add_tool`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** (multipart for photo upload OR JSON)
-- **Source:** [`api.php:1247`](../api.php#L1247)
+- **Source:** [`api.php:1271`](../api.php#L1271)
 
 ### DELETE `?action=tb_delete_tool`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X
 - **Query parameters:** `id`
-- **Source:** [`api.php:1386`](../api.php#L1386)
+- **Source:** [`api.php:1410`](../api.php#L1410)
 
 ### POST `?action=tb_edit_tool`
 
@@ -274,7 +278,7 @@ deleted; sending no photo keeps the current one.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X
 - **Query parameters:** `id`
-- **Source:** [`api.php:1273`](../api.php#L1273)
+- **Source:** [`api.php:1297`](../api.php#L1297)
 
 ### GET `?action=tb_friends`
 
@@ -283,32 +287,32 @@ columns and takes whichever side is not you.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** everyone this user shares with, and how many tools
-- **Source:** [`api.php:1631`](../api.php#L1631)
+- **Source:** [`api.php:1655`](../api.php#L1655)
 
 ### POST `?action=tb_identify_tool`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** vision-based auto-fill via Claude
-- **Source:** [`api.php:1303`](../api.php#L1303)
+- **Source:** [`api.php:1327`](../api.php#L1327)
 
 ### GET `?action=tb_invite_preview`
 
 - **Auth:** None
 - **Takes:** &code=xxx  (no auth required)
 - **Query parameters:** `code`
-- **Source:** [`api.php:1600`](../api.php#L1600)
+- **Source:** [`api.php:1624`](../api.php#L1624)
 
 ### POST `?action=tb_login`
 
 - **Auth:** None
 - **Takes:** body: { username, password }
-- **Source:** [`api.php:1184`](../api.php#L1184)
+- **Source:** [`api.php:1208`](../api.php#L1208)
 
 ### POST `?action=tb_logout`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** ends only this device's session, other devices stay signed in
-- **Source:** [`api.php:1202`](../api.php#L1202)
+- **Source:** [`api.php:1226`](../api.php#L1226)
 
 ### GET `?action=tb_my_invite`
 
@@ -317,13 +321,13 @@ carries one.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** this user's invite code, minted on first request.
-- **Source:** [`api.php:1593`](../api.php#L1593)
+- **Source:** [`api.php:1617`](../api.php#L1617)
 
 ### GET `?action=tb_my_tools`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** current user's tools only
-- **Source:** [`api.php:1229`](../api.php#L1229)
+- **Source:** [`api.php:1253`](../api.php#L1253)
 
 ### POST `?action=tb_register`
 
@@ -333,14 +337,14 @@ only way the insert can fail, so that is what the conflict reports.
 
 - **Auth:** None
 - **Takes:** body: { username, display_name, email, password }
-- **Source:** [`api.php:1151`](../api.php#L1151)
+- **Source:** [`api.php:1175`](../api.php#L1175)
 
 ### DELETE `?action=tb_remove_friend`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X
 - **Query parameters:** `id`
-- **Source:** [`api.php:1646`](../api.php#L1646)
+- **Source:** [`api.php:1670`](../api.php#L1670)
 
 ### POST `?action=tb_request`
 
@@ -349,45 +353,45 @@ missing one, so sequential ids cannot be walked to email every owner.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** create borrow request + email owner
-- **Source:** [`api.php:1409`](../api.php#L1409)
+- **Source:** [`api.php:1433`](../api.php#L1433)
 
 ### GET `?action=tb_request_count`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** badge count of pending incoming requests
-- **Source:** [`api.php:1472`](../api.php#L1472)
+- **Source:** [`api.php:1496`](../api.php#L1496)
 
 ### GET `?action=tb_requests`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** inbox (owner) + outbox (requester) for current user
-- **Source:** [`api.php:1444`](../api.php#L1444)
+- **Source:** [`api.php:1468`](../api.php#L1468)
 
 ### POST `?action=tb_respond_request`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X  body: { status: "approved"\|"declined" }
 - **Query parameters:** `id`
-- **Source:** [`api.php:1480`](../api.php#L1480)
+- **Source:** [`api.php:1504`](../api.php#L1504)
 
 ### POST `?action=tb_return_tool`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X  (request id) — mark tool as returned
 - **Query parameters:** `id`
-- **Source:** [`api.php:1522`](../api.php#L1522)
+- **Source:** [`api.php:1546`](../api.php#L1546)
 
 ### GET `?action=tb_tag_suggestions`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** unique tags from visible tools
-- **Source:** [`api.php:1570`](../api.php#L1570)
+- **Source:** [`api.php:1594`](../api.php#L1594)
 
 ### GET `?action=tb_tools`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** friends-gated community view
-- **Source:** [`api.php:1656`](../api.php#L1656)
+- **Source:** [`api.php:1680`](../api.php#L1680)
 
 ## Travel Buddy
 
@@ -399,7 +403,7 @@ Airport codes are upper-cased on the way in, and a flight that lands where it
 started is refused rather than stored as a curiosity.
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
-- **Source:** [`api.php:2030`](../api.php#L2030)
+- **Source:** [`api.php:2054`](../api.php#L2054)
 
 ### POST `?action=ft_add_flights`
 
@@ -409,7 +413,7 @@ when two lines are malformed, and the caller can see the shortfall.
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** body: { flights: [ … ] } — bulk import.
-- **Source:** [`api.php:2056`](../api.php#L2056)
+- **Source:** [`api.php:2080`](../api.php#L2080)
 
 ### DELETE `?action=ft_delete_flight`
 
@@ -419,13 +423,13 @@ else matches nothing and answers 404 rather than deleting their row.
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** &id=X — remove one of this user's flights.
 - **Query parameters:** `id`
-- **Source:** [`api.php:2085`](../api.php#L2085)
+- **Source:** [`api.php:2109`](../api.php#L2109)
 
 ### GET `?action=ft_flights`
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** this user's flights, most recent first.
-- **Source:** [`api.php:2018`](../api.php#L2018)
+- **Source:** [`api.php:2042`](../api.php#L2042)
 
 ### POST `?action=ft_login`
 
@@ -434,13 +438,13 @@ keeps syncing when someone signs in on the website.
 
 - **Auth:** None
 - **Takes:** body: { username, password }
-- **Source:** [`api.php:1993`](../api.php#L1993)
+- **Source:** [`api.php:2017`](../api.php#L2017)
 
 ### POST `?action=ft_logout`
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** ends this device's session only.
-- **Source:** [`api.php:2009`](../api.php#L2009)
+- **Source:** [`api.php:2033`](../api.php#L2033)
 
 ### POST `?action=ft_register`
 
@@ -448,7 +452,7 @@ Signs the new account in on this device.
 
 - **Auth:** None
 - **Takes:** body: { username, display_name, password }
-- **Source:** [`api.php:1966`](../api.php#L1966)
+- **Source:** [`api.php:1990`](../api.php#L1990)
 
 ### POST `?action=ft_sync_trip`
 
@@ -465,7 +469,7 @@ removes the trip the same way. departed_at and arrived_at are Unix seconds.
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** the Android app sends one whole trip.
-- **Source:** [`api.php:2123`](../api.php#L2123)
+- **Source:** [`api.php:2147`](../api.php#L2147)
 
 ### GET `?action=ft_trips`
 
@@ -473,7 +477,7 @@ Flights are not repeated here: each one in ft_flights carries its trip_id.
 
 - **Auth:** Travel Buddy account — `X-Auth-Token`
 - **Takes:** this user's trips with their drives, newest first.
-- **Source:** [`api.php:2097`](../api.php#L2097)
+- **Source:** [`api.php:2121`](../api.php#L2121)
 
 ## Glucose
 
@@ -485,7 +489,7 @@ aggregation happens in SQL so a year of history stays a small response.
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…&days=30&low=70&high=180 → one row per local day.
 - **Query parameters:** `days`, `low`, `high`
-- **Source:** [`api.php:3198`](../api.php#L3198)
+- **Source:** [`api.php:3222`](../api.php#L3222)
 
 ### GET `?action=bg_embed`
 
@@ -495,14 +499,14 @@ device can index an arrow glyph straight off it:
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Query parameters:** `low`, `high`, `spark`
-- **Source:** [`api.php:3107`](../api.php#L3107)
+- **Source:** [`api.php:3131`](../api.php#L3131)
 
 ### DELETE `?action=bg_event_delete`
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &id=…&token=…
 - **Query parameters:** `id`
-- **Source:** [`api.php:3596`](../api.php#L3596)
+- **Source:** [`api.php:3620`](../api.php#L3620)
 
 ### POST `?action=bg_event_save`
 
@@ -511,7 +515,7 @@ Creates, or updates when id is given. Returns the stored row.
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…
-- **Source:** [`api.php:3521`](../api.php#L3521)
+- **Source:** [`api.php:3545`](../api.php#L3545)
 
 ### GET `?action=bg_events`
 
@@ -520,7 +524,7 @@ Read token: anything that may read the readings may read what explains them.
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…&hours=24 → annotations overlapping the window.
 - **Query parameters:** `hours`
-- **Source:** [`api.php:3486`](../api.php#L3486)
+- **Source:** [`api.php:3510`](../api.php#L3510)
 
 ### GET `?action=bg_export`
 
@@ -530,14 +534,14 @@ rather than collected, keeping PHP's memory flat on shared hosting.
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Query parameters:** `days`
-- **Source:** [`api.php:3263`](../api.php#L3263)
+- **Source:** [`api.php:3287`](../api.php#L3287)
 
 ### GET `?action=bg_history`
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…&hours=24&low=70&high=180 → raw readings + summary.
 - **Query parameters:** `hours`, `low`, `high`
-- **Source:** [`api.php:3151`](../api.php#L3151)
+- **Source:** [`api.php:3175`](../api.php#L3175)
 
 ### POST `?action=bg_ingest`
 
@@ -551,7 +555,7 @@ failure instead.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret
-- **Source:** [`api.php:2982`](../api.php#L2982)
+- **Source:** [`api.php:3006`](../api.php#L3006)
 
 ### GET `?action=bg_latest`
 
@@ -562,7 +566,7 @@ the poller holds (bgPullFromPoller), so an open page heals a failed push.
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…  → the newest stored reading.
-- **Source:** [`api.php:3081`](../api.php#L3081)
+- **Source:** [`api.php:3105`](../api.php#L3105)
 
 ### GET `?action=bg_pump`
 
@@ -580,7 +584,7 @@ Text is left out, and so is anything that identifies a device or account.
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…&hours=24
 - **Query parameters:** `detail`, `hours`
-- **Source:** [`api.php:3416`](../api.php#L3416)
+- **Source:** [`api.php:3440`](../api.php#L3440)
 
 ### POST `?action=bg_pump_ingest`
 
@@ -597,7 +601,7 @@ restarted poller finds its place.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret
-- **Source:** [`api.php:3299`](../api.php#L3299)
+- **Source:** [`api.php:3323`](../api.php#L3323)
 
 ### POST `?action=bg_refresh`
 
@@ -608,7 +612,7 @@ proxy rather than the browser calling the poller directly.
 
 - **Auth:** Glucose read token — `X-BG-Token` or `?token=`
 - **Takes:** &token=…
-- **Source:** [`api.php:3022`](../api.php#L3022)
+- **Source:** [`api.php:3046`](../api.php#L3046)
 
 ## Confidence Pool
 
@@ -621,28 +625,28 @@ to anyone else. Nothing in the site calls this — it is run by hand.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Query parameters:** `season`, `week`
-- **Source:** [`api.php:4933`](../api.php#L4933)
+- **Source:** [`api.php:4957`](../api.php#L4957)
 
 ### DELETE `?action=cp_entry`
 
 - **Auth:** None
 - **Takes:** &id=X
 - **Query parameters:** `id`
-- **Source:** [`api.php:4993`](../api.php#L4993)
+- **Source:** [`api.php:5017`](../api.php#L5017)
 
 ### DELETE `?action=cp_pending`
 
 - **Auth:** Single-use link token — `?token=`
 - **Takes:** &token=… — drop a staged sheet once it is saved.
 - **Query parameters:** `token`
-- **Source:** [`api.php:4856`](../api.php#L4856)
+- **Source:** [`api.php:4880`](../api.php#L4880)
 
 ### GET `?action=cp_pending`
 
 - **Auth:** Single-use link token — `?token=`
 - **Takes:** &token=… — collect a staged sheet for review.
 - **Query parameters:** `token`
-- **Source:** [`api.php:4834`](../api.php#L4834)
+- **Source:** [`api.php:4858`](../api.php#L4858)
 
 ### POST `?action=cp_purge_photos`
 
@@ -652,14 +656,14 @@ run after the first.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret
-- **Source:** [`api.php:4900`](../api.php#L4900)
+- **Source:** [`api.php:4924`](../api.php#L4924)
 
 ### DELETE `?action=cp_roster`
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=…  header: X-Admin-Secret — unlink a number.
 - **Query parameters:** `id`
-- **Source:** [`api.php:4885`](../api.php#L4885)
+- **Source:** [`api.php:4909`](../api.php#L4909)
 
 ### GET `?action=cp_roster`
 
@@ -668,7 +672,7 @@ number, which is the most sensitive thing the pool holds.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret — who is linked to what number.
-- **Source:** [`api.php:4868`](../api.php#L4868)
+- **Source:** [`api.php:4892`](../api.php#L4892)
 
 ### POST `?action=cp_save_entry`
 
@@ -681,7 +685,7 @@ silently replacing theirs.
 
 - **Auth:** None
 - **Takes:** {season, week, player_name, picks:[{game_id,pick,confidence}], entry_id?}
-- **Source:** [`api.php:4422`](../api.php#L4422)
+- **Source:** [`api.php:4446`](../api.php#L4446)
 
 ### POST `?action=cp_save_week`
 
@@ -689,7 +693,7 @@ Creates the week, or updates the spreads on one that already has entries.
 
 - **Auth:** None
 - **Takes:** {season, week, push_rule, games:[{away,home,favorite,spread}]}
-- **Source:** [`api.php:4325`](../api.php#L4325)
+- **Source:** [`api.php:4349`](../api.php#L4349)
 
 ### POST `?action=cp_scan`
 
@@ -700,33 +704,33 @@ misread team name and both happen.
 - **Auth:** None
 - **Takes:** (multipart: photo, optional season + week)
 - **Query parameters:** `season`, `week`
-- **Source:** [`api.php:4272`](../api.php#L4272)
+- **Source:** [`api.php:4296`](../api.php#L4296)
 
 ### POST `?action=cp_sms`
 
 - **Auth:** None
 - **Takes:** Twilio inbound webhook.
-- **Source:** [`api.php:4690`](../api.php#L4690)
+- **Source:** [`api.php:4714`](../api.php#L4714)
 
 ### DELETE `?action=cp_week`
 
 - **Auth:** None
 - **Takes:** &season=&week=
 - **Query parameters:** `season`, `week`
-- **Source:** [`api.php:5002`](../api.php#L5002)
+- **Source:** [`api.php:5026`](../api.php#L5026)
 
 ### GET `?action=cp_week`
 
 - **Auth:** None
 - **Takes:** &season=&week=
 - **Query parameters:** `season`, `week`, `force`
-- **Source:** [`api.php:4515`](../api.php#L4515)
+- **Source:** [`api.php:4539`](../api.php#L4539)
 
 ### GET `?action=cp_weeks`
 
 - **Auth:** None
 - **Takes:** every week that has been set up, newest first.
-- **Source:** [`api.php:4978`](../api.php#L4978)
+- **Source:** [`api.php:5002`](../api.php#L5002)
 
 ## WildcatsXC
 
@@ -740,7 +744,7 @@ that a model read would only add cost and minutes.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** {rows:[{race, distance_m, place, name, grade, school, time}]}
-- **Source:** [`api.php:5457`](../api.php#L5457)
+- **Source:** [`api.php:5481`](../api.php#L5481)
 
 ### DELETE `?action=xc_meet`
 
@@ -749,7 +753,7 @@ results anywhere go with it.
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** &id=X — the meet and its results; runners left with no
 - **Query parameters:** `id`
-- **Source:** [`api.php:5823`](../api.php#L5823)
+- **Source:** [`api.php:5847`](../api.php#L5847)
 
 ### GET `?action=xc_meet`
 
@@ -758,7 +762,7 @@ xc_scan returns, so the app edits a saved meet with the grid it checks a scan in
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** &id=X — one meet with every result, in the same row shape
 - **Query parameters:** `id`
-- **Source:** [`api.php:5793`](../api.php#L5793)
+- **Source:** [`api.php:5817`](../api.php#L5817)
 
 ### GET `?action=xc_meets`
 
@@ -768,7 +772,7 @@ calls to check a PIN when it is first entered.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** every meet, newest first, with how many runners each
-- **Source:** [`api.php:5712`](../api.php#L5712)
+- **Source:** [`api.php:5736`](../api.php#L5736)
 
 ### POST `?action=xc_milesplit`
 
@@ -783,7 +787,7 @@ in xc_scan's shape for checking.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** {url}
-- **Source:** [`api.php:5516`](../api.php#L5516)
+- **Source:** [`api.php:5540`](../api.php#L5540)
 
 ### GET `?action=xc_results`
 
@@ -796,7 +800,7 @@ view choice that belongs in the browser.
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** &school=X — every result for one school, flat and in
 - **Query parameters:** `school`
-- **Source:** [`api.php:5760`](../api.php#L5760)
+- **Source:** [`api.php:5784`](../api.php#L5784)
 
 ### POST `?action=xc_save_meet`
 
@@ -811,7 +815,7 @@ typo (3 for 3000) rather than turned into an absurd 5K time.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** {meet_id?, name, date, location, rows:[{race, distance_m, place, name, grade, school, time}]}
-- **Source:** [`api.php:5620`](../api.php#L5620)
+- **Source:** [`api.php:5644`](../api.php#L5644)
 
 ### POST `?action=xc_scan`
 
@@ -828,7 +832,7 @@ host to kill it. Every reply carries page_count.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** (multipart: files[] — PDFs; optional schools, page)
-- **Source:** [`api.php:5346`](../api.php#L5346)
+- **Source:** [`api.php:5370`](../api.php#L5370)
 
 ### GET `?action=xc_schools`
 
@@ -836,7 +840,7 @@ counts, most results first. Feeds the team picker on the Team tab.
 
 - **Auth:** WildcatsXC team PIN — `X-XC-PIN`
 - **Takes:** every school on record with its runner and result
-- **Source:** [`api.php:5741`](../api.php#L5741)
+- **Source:** [`api.php:5765`](../api.php#L5765)
 
 ## Daily Tasks
 
@@ -845,19 +849,19 @@ counts, most results first. Feeds the team picker on the Team tab.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &date=YYYY-MM-DD — load this user's task list for a given day
 - **Query parameters:** `date`
-- **Source:** [`api.php:2259`](../api.php#L2259)
+- **Source:** [`api.php:2283`](../api.php#L2283)
 
 ### POST `?action=dt_save`
 
 - **Auth:** None
 - **Takes:** body: { name, task_count, total_seconds, week_key }
-- **Source:** [`api.php:2240`](../api.php#L2240)
+- **Source:** [`api.php:2264`](../api.php#L2264)
 
 ### POST `?action=dt_save_tasks`
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** body: { date, tasks, next_id } — upsert this user's task list for a given day
-- **Source:** [`api.php:2279`](../api.php#L2279)
+- **Source:** [`api.php:2303`](../api.php#L2303)
 
 ### GET `?action=dt_week`
 
@@ -867,7 +871,7 @@ same amount faster settles the tie.
 - **Auth:** None
 - **Takes:** &week_key=YYYY-MM-DD — the week's leaderboard.
 - **Query parameters:** `week_key`
-- **Source:** [`api.php:2229`](../api.php#L2229)
+- **Source:** [`api.php:2253`](../api.php#L2253)
 
 ## DIY Projects
 
@@ -878,7 +882,7 @@ otherwise, and with no start date: it has not started yet.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** body: { title, category?, status?, start_date?, end_date?, notes? }
-- **Source:** [`api.php:2439`](../api.php#L2439)
+- **Source:** [`api.php:2463`](../api.php#L2463)
 
 ### DELETE `?action=diy_delete_photo`
 
@@ -887,7 +891,7 @@ cover, the project's oldest remaining photo takes over, or none is left.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X — the photo and its files. If it was the
 - **Query parameters:** `id`
-- **Source:** [`api.php:2576`](../api.php#L2576)
+- **Source:** [`api.php:2600`](../api.php#L2600)
 
 ### DELETE `?action=diy_delete_project`
 
@@ -897,7 +901,7 @@ failed unlink is harmless, a row pointing at a missing file is not.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X — the project, its photo rows (by
 - **Query parameters:** `id`
-- **Source:** [`api.php:2475`](../api.php#L2475)
+- **Source:** [`api.php:2499`](../api.php#L2499)
 
 ### POST `?action=diy_edit_project`
 
@@ -907,7 +911,7 @@ freely in either direction; nothing here enforces an order.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** body: { id, and any of title, category, status, start_date, end_date, notes }
-- **Source:** [`api.php:2457`](../api.php#L2457)
+- **Source:** [`api.php:2481`](../api.php#L2481)
 
 ### GET `?action=diy_photo`
 
@@ -918,7 +922,7 @@ may keep it for a year: privately, and keyed to the token that fetched it.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X&size=thumb\|full — the image itself, to its owner
 - **Query parameters:** `id`, `size`
-- **Source:** [`api.php:2544`](../api.php#L2544)
+- **Source:** [`api.php:2568`](../api.php#L2568)
 
 ### GET `?action=diy_project`
 
@@ -927,7 +931,7 @@ for the detail view.
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** &id=X — one project and its photos, oldest first,
 - **Query parameters:** `id`
-- **Source:** [`api.php:2425`](../api.php#L2425)
+- **Source:** [`api.php:2449`](../api.php#L2449)
 
 ### GET `?action=diy_projects`
 
@@ -935,7 +939,7 @@ canvas and the board, most recently changed first. The page lays them out.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** every project of the signed-in user, for the
-- **Source:** [`api.php:2410`](../api.php#L2410)
+- **Source:** [`api.php:2434`](../api.php#L2434)
 
 ### POST `?action=diy_set_cover`
 
@@ -943,7 +947,7 @@ belong to that project.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** body: { project_id, photo_id } — the photo must
-- **Source:** [`api.php:2561`](../api.php#L2561)
+- **Source:** [`api.php:2585`](../api.php#L2585)
 
 ### POST `?action=diy_upload_photo`
 
@@ -954,7 +958,7 @@ they are kept, under random names. A project's first photo becomes its cover.
 
 - **Auth:** Toolshare account — `X-Auth-Token`
 - **Takes:** multipart: project_id, photo, thumb
-- **Source:** [`api.php:2491`](../api.php#L2491)
+- **Source:** [`api.php:2515`](../api.php#L2515)
 
 ## Face Breaker
 
@@ -962,13 +966,13 @@ they are kept, under random names. A project's first photo becomes its cover.
 
 - **Auth:** None
 - **Takes:** top 10 for the current ISO week (no auth)
-- **Source:** [`api.php:1686`](../api.php#L1686)
+- **Source:** [`api.php:1710`](../api.php#L1710)
 
 ### POST `?action=fb_save_score`
 
 - **Auth:** None
 - **Takes:** body: { name, score } — no auth required
-- **Source:** [`api.php:1696`](../api.php#L1696)
+- **Source:** [`api.php:1720`](../api.php#L1720)
 
 ## Ski Patrol
 
@@ -978,7 +982,7 @@ One row per name, holding that name's best time.
 
 - **Auth:** None
 - **Takes:** the ten fastest patrollers of all time (no auth).
-- **Source:** [`api.php:1724`](../api.php#L1724)
+- **Source:** [`api.php:1748`](../api.php#L1748)
 
 ### POST `?action=sk_save`
 
@@ -988,7 +992,7 @@ improved:false and the rank of the time already on the board. Times under
 
 - **Auth:** None
 - **Takes:** body: { name, ms } — no auth required.
-- **Source:** [`api.php:1735`](../api.php#L1735)
+- **Source:** [`api.php:1759`](../api.php#L1759)
 
 ## Reaction Test
 
@@ -997,14 +1001,14 @@ improved:false and the rank of the time already on the board. Times under
 - **Auth:** None
 - **Takes:** &week_key=YYYY-MM-DD — reset one week.
 - **Query parameters:** `week_key`
-- **Source:** [`api.php:1834`](../api.php#L1834)
+- **Source:** [`api.php:1858`](../api.php#L1858)
 
 ### GET `?action=reaction_week`
 
 - **Auth:** None
 - **Takes:** &week_key=YYYY-MM-DD — the week's ten fastest.
 - **Query parameters:** `week_key`
-- **Source:** [`api.php:1799`](../api.php#L1799)
+- **Source:** [`api.php:1823`](../api.php#L1823)
 
 ### POST `?action=save_reaction`
 
@@ -1014,7 +1018,7 @@ the app should be able to say so without dressing it up as a failure.
 
 - **Auth:** None
 - **Takes:** body: { name, avg_ms, week_key }
-- **Source:** [`api.php:1813`](../api.php#L1813)
+- **Source:** [`api.php:1837`](../api.php#L1837)
 
 ## Movie List
 
@@ -1030,7 +1034,7 @@ could run.
 
 - **Auth:** None
 - **Takes:** {title, year, emoji, tissues, vibe, tags, critics, audience, rt, poster}
-- **Source:** [`api.php:8571`](../api.php#L8571)
+- **Source:** [`api.php:8595`](../api.php#L8595)
 
 ### POST `?action=ml_delete`
 
@@ -1040,7 +1044,7 @@ the file.
 
 - **Auth:** None
 - **Takes:** {id}
-- **Source:** [`api.php:8643`](../api.php#L8643)
+- **Source:** [`api.php:8667`](../api.php#L8667)
 
 ### POST `?action=ml_draft`
 
@@ -1052,7 +1056,7 @@ drafted. Open to anyone, so it is rate-limited per address (mlDraftLimit).
 
 - **Auth:** None
 - **Takes:** {title}
-- **Source:** [`api.php:8533`](../api.php#L8533)
+- **Source:** [`api.php:8557`](../api.php#L8557)
 
 ### GET `?action=ml_movies`
 
@@ -1062,7 +1066,7 @@ list in the order they were added; and watched, keyed by the page's movie
 id, as {at: epoch ms, tissues: 0-5}.
 
 - **Auth:** None
-- **Source:** [`api.php:8497`](../api.php#L8497)
+- **Source:** [`api.php:8521`](../api.php#L8521)
 
 ### POST `?action=ml_poster`
 
@@ -1075,7 +1079,7 @@ each movie costs at most one successful lookup however often this is called.
 
 - **Auth:** None
 - **Takes:** {id}
-- **Source:** [`api.php:8622`](../api.php#L8622)
+- **Source:** [`api.php:8646`](../api.php#L8646)
 
 ### POST `?action=ml_watch`
 
@@ -1087,7 +1091,7 @@ which only the page knows, so it is held to the shape of a page id.
 
 - **Auth:** None
 - **Takes:** {id, watched, tissues}
-- **Source:** [`api.php:8513`](../api.php#L8513)
+- **Source:** [`api.php:8537`](../api.php#L8537)
 
 ## Join Codes
 
@@ -1102,7 +1106,7 @@ codes cannot be listed at speed.
 - **Auth:** None
 - **Takes:** &code=1234
 - **Query parameters:** `code`
-- **Source:** [`api.php:5874`](../api.php#L5874)
+- **Source:** [`api.php:5898`](../api.php#L5898)
 
 ## Cribbage
 
@@ -1114,7 +1118,7 @@ per address per hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name }
-- **Source:** [`api.php:6313`](../api.php#L6313)
+- **Source:** [`api.php:6337`](../api.php#L6337)
 
 ### POST `?action=cr_move`
 
@@ -1127,7 +1131,7 @@ player something to do, sends them a turn notification (crNotify).
 
 - **Auth:** Cribbage seat token — `X-CR-Token`
 - **Takes:** body: { code, move, cards?, card? }  header: X-CR-Token
-- **Source:** [`api.php:6375`](../api.php#L6375)
+- **Source:** [`api.php:6399`](../api.php#L6399)
 
 ### POST `?action=cr_new`
 
@@ -1139,7 +1143,7 @@ seat. Capped at 20 games per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, players? }
-- **Source:** [`api.php:6286`](../api.php#L6286)
+- **Source:** [`api.php:6310`](../api.php#L6310)
 
 ### POST `?action=cr_push`
 
@@ -1150,7 +1154,7 @@ replaces the old.
 
 - **Auth:** Cribbage seat token — `X-CR-Token`
 - **Takes:** body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
-- **Source:** [`api.php:6615`](../api.php#L6615)
+- **Source:** [`api.php:6639`](../api.php#L6639)
 
 ### GET `?action=cr_push_key`
 
@@ -1159,7 +1163,7 @@ subscribes to turn notifications. Public by design. 503 if this host
 cannot make the key.
 
 - **Auth:** None
-- **Source:** [`api.php:6603`](../api.php#L6603)
+- **Source:** [`api.php:6627`](../api.php#L6627)
 
 ### GET `?action=cr_state`
 
@@ -1171,7 +1175,7 @@ which polling would otherwise swamp.
 - **Auth:** Cribbage seat token — `X-CR-Token`
 - **Takes:** &code=X&v=N  header: X-CR-Token
 - **Query parameters:** `code`, `v`
-- **Source:** [`api.php:6353`](../api.php#L6353)
+- **Source:** [`api.php:6377`](../api.php#L6377)
 
 ## Buddy Brawl
 
@@ -1186,7 +1190,7 @@ seconds). Beats with no messages are left out of the an_api counts.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { after, snap? }  header: X-BK-Token (host only)
-- **Source:** [`api.php:9530`](../api.php#L9530)
+- **Source:** [`api.php:9554`](../api.php#L9554)
 
 ### POST `?action=bk_join`
 
@@ -1197,7 +1201,7 @@ hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name, critter }
-- **Source:** [`api.php:9471`](../api.php#L9471)
+- **Source:** [`api.php:9495`](../api.php#L9495)
 
 ### POST `?action=bk_leave`
 
@@ -1205,7 +1209,7 @@ Leaves the room. When the host leaves, the room closes for everyone.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** header: X-BK-Token
-- **Source:** [`api.php:9581`](../api.php#L9581)
+- **Source:** [`api.php:9605`](../api.php#L9605)
 
 ### POST `?action=bk_new`
 
@@ -1215,7 +1219,7 @@ X-BK-Token from then on. Capped at 30 rooms per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, critter }
-- **Source:** [`api.php:9446`](../api.php#L9446)
+- **Source:** [`api.php:9470`](../api.php#L9470)
 
 ### GET `?action=bk_poll`
 
@@ -1226,7 +1230,7 @@ out of the an_api request counts.
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** &after=N  header: X-BK-Token
 - **Query parameters:** `after`
-- **Source:** [`api.php:9513`](../api.php#L9513)
+- **Source:** [`api.php:9537`](../api.php#L9537)
 
 ### POST `?action=bk_relay`
 
@@ -1236,7 +1240,7 @@ Sent a few times a second, so it is left out of the an_api counts.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { input }  header: X-BK-Token
-- **Source:** [`api.php:9564`](../api.php#L9564)
+- **Source:** [`api.php:9588`](../api.php#L9588)
 
 ### POST `?action=bk_send`
 
@@ -1246,7 +1250,48 @@ At most 30 a minute per phone; messages are kept ten minutes.
 
 - **Auth:** Buddy Brawl room token — `X-BK-Token`
 - **Takes:** body: { to, body }  header: X-BK-Token
-- **Source:** [`api.php:9494`](../api.php#L9494)
+- **Source:** [`api.php:9518`](../api.php#L9518)
+
+## Bowl Buddy
+
+### POST `?action=bw_join`
+
+Takes the other side of a game from its code. Answers a token for X-BW-Token.
+A game with both phones already in it answers 409. Capped at 60 tries per
+address per hour, so codes cannot be guessed at speed.
+
+- **Auth:** None
+- **Takes:** body: { code }
+- **Source:** [`api.php:9654`](../api.php#L9654)
+
+### POST `?action=bw_leave`
+
+Ends the game for both phones and deletes it.
+
+- **Auth:** None
+- **Takes:** header: X-BW-Token
+- **Source:** [`api.php:9700`](../api.php#L9700)
+
+### POST `?action=bw_new`
+
+Starts a two-phone game with this phone as its host. Answers the four-digit
+code (siteCode) the other types or scans to join, and the token this phone
+sends as X-BW-Token from then on. Capped at 30 per address per hour.
+
+- **Auth:** None
+- **Source:** [`api.php:9640`](../api.php#L9640)
+
+### POST `?action=bw_sync`
+
+The heartbeat of both phones. Stores this phone's handshake (sig, a WebRTC
+offer or answer as JSON text) and, with no direct link, its latest game
+message (msg), and answers the other phone's { sig, msg }, and on: whether it
+has called in the last eight seconds. Sent many times a second without a
+direct link, so it is left out of the an_api request counts.
+
+- **Auth:** None
+- **Takes:** body: { sig?, msg? }  header: X-BW-Token
+- **Source:** [`api.php:9680`](../api.php#L9680)
 
 ## Sheepshead
 
@@ -1260,7 +1305,7 @@ address per hour, so codes cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name }
-- **Source:** [`api.php:7352`](../api.php#L7352)
+- **Source:** [`api.php:7376`](../api.php#L7376)
 
 ### POST `?action=sh_move`
 
@@ -1274,7 +1319,7 @@ catch up. Then tells anyone it hands a move to (shNotify).
 
 - **Auth:** None
 - **Takes:** body: { code, move, card?, cards?, at?, alone?, n?, seat? }  header: X-SH-Token
-- **Source:** [`api.php:7440`](../api.php#L7440)
+- **Source:** [`api.php:7464`](../api.php#L7464)
 
 ### POST `?action=sh_new`
 
@@ -1286,7 +1331,7 @@ joining again takes it back). Capped at 20 games per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, n }
-- **Source:** [`api.php:7321`](../api.php#L7321)
+- **Source:** [`api.php:7345`](../api.php#L7345)
 
 ### POST `?action=sh_push`
 
@@ -1297,7 +1342,7 @@ subscription must point at a known push service. One per seat.
 
 - **Auth:** None
 - **Takes:** body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
-- **Source:** [`api.php:7469`](../api.php#L7469)
+- **Source:** [`api.php:7493`](../api.php#L7493)
 
 ### GET `?action=sh_state`
 
@@ -1309,7 +1354,7 @@ which polling would otherwise swamp.
 - **Auth:** None
 - **Takes:** &code=X&v=N  header: X-SH-Token
 - **Query parameters:** `code`, `v`
-- **Source:** [`api.php:7392`](../api.php#L7392)
+- **Source:** [`api.php:7416`](../api.php#L7416)
 
 ### GET `?action=sh_watch`
 
@@ -1320,7 +1365,7 @@ the game. Polls like sh_state, and lets a due bot move the same way.
 - **Auth:** None
 - **Takes:** &code=X&v=N
 - **Query parameters:** `code`, `v`
-- **Source:** [`api.php:7415`](../api.php#L7415)
+- **Source:** [`api.php:7439`](../api.php#L7439)
 
 ## Settlers of Silicon
 
@@ -1334,7 +1379,7 @@ cannot be guessed at speed.
 
 - **Auth:** None
 - **Takes:** body: { code, name }
-- **Source:** [`api.php:8132`](../api.php#L8132)
+- **Source:** [`api.php:8156`](../api.php#L8156)
 
 ### POST `?action=st_move`
 
@@ -1349,7 +1394,7 @@ can catch up. Then tells anyone it hands a move to (stNotify).
 
 - **Auth:** None
 - **Takes:** body: { code, move, a?, give?, get?, with?, yes?, at?, n?, seat? }  header: X-ST-Token
-- **Source:** [`api.php:8188`](../api.php#L8188)
+- **Source:** [`api.php:8212`](../api.php#L8212)
 
 ### POST `?action=st_new`
 
@@ -1362,7 +1407,7 @@ Capped at 20 games per address per hour.
 
 - **Auth:** None
 - **Takes:** body: { name, n }
-- **Source:** [`api.php:8104`](../api.php#L8104)
+- **Source:** [`api.php:8128`](../api.php#L8128)
 
 ### POST `?action=st_push`
 
@@ -1372,7 +1417,7 @@ sh_push does for Sheepshead.
 
 - **Auth:** None
 - **Takes:** body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
-- **Source:** [`api.php:8213`](../api.php#L8213)
+- **Source:** [`api.php:8237`](../api.php#L8237)
 
 ### GET `?action=st_state`
 
@@ -1384,7 +1429,7 @@ which polling would otherwise swamp.
 - **Auth:** None
 - **Takes:** &code=X&v=N  header: X-ST-Token
 - **Query parameters:** `code`, `v`
-- **Source:** [`api.php:8163`](../api.php#L8163)
+- **Source:** [`api.php:8187`](../api.php#L8187)
 
 ## Solitaire
 
@@ -1395,7 +1440,7 @@ holding that name's best game.
 
 - **Auth:** None
 - **Takes:** the ten best Solitaire scores of all time (no auth).
-- **Source:** [`api.php:1763`](../api.php#L1763)
+- **Source:** [`api.php:1787`](../api.php#L1787)
 
 ### POST `?action=so_save`
 
@@ -1406,7 +1451,7 @@ see the whole deck. So is under 20 seconds.
 
 - **Auth:** None
 - **Takes:** body: { name, secs, moves } — no auth required.
-- **Source:** [`api.php:1775`](../api.php#L1775)
+- **Source:** [`api.php:1799`](../api.php#L1799)
 
 ## Finance
 
@@ -1419,7 +1464,7 @@ blob is opaque ciphertext, held to a plain-text shape and 1 MB.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** {blob, version}
-- **Source:** [`api.php:8683`](../api.php#L8683)
+- **Source:** [`api.php:8707`](../api.php#L8707)
 
 ### GET `?action=fn_vault`
 
@@ -1429,7 +1474,7 @@ derives its AES key from that secret (PBKDF2, in the browser), so the
 database only ever holds and returns ciphertext.
 
 - **Auth:** Admin — `X-Admin-Secret`
-- **Source:** [`api.php:8663`](../api.php#L8663)
+- **Source:** [`api.php:8687`](../api.php#L8687)
 
 ## Gifts
 
@@ -1437,7 +1482,7 @@ database only ever holds and returns ciphertext.
 
 - **Auth:** None
 - **Takes:** {id}
-- **Source:** [`api.php:8875`](../api.php#L8875)
+- **Source:** [`api.php:8899`](../api.php#L8899)
 
 ### POST `?action=gf_idea_save`
 
@@ -1448,7 +1493,7 @@ given gift's note keeps the date it was given.
 
 - **Auth:** None
 - **Takes:** {id?, person_id, title, link, price, note, status}
-- **Source:** [`api.php:8833`](../api.php#L8833)
+- **Source:** [`api.php:8857`](../api.php#L8857)
 
 ### GET `?action=gf_list`
 
@@ -1457,7 +1502,7 @@ first. The page groups ideas under people itself. Open, like every Gifts
 endpoint: the list belongs to the owner's account (gfOwner).
 
 - **Auth:** None
-- **Source:** [`api.php:8778`](../api.php#L8778)
+- **Source:** [`api.php:8802`](../api.php#L8802)
 
 ### POST `?action=gf_person_delete`
 
@@ -1465,7 +1510,7 @@ Removes a person and, through the foreign key, every idea filed under them.
 
 - **Auth:** None
 - **Takes:** {id}
-- **Source:** [`api.php:8818`](../api.php#L8818)
+- **Source:** [`api.php:8842`](../api.php#L8842)
 
 ### POST `?action=gf_person_save`
 
@@ -1474,7 +1519,7 @@ or empty to leave it unknown; Feb 29 is allowed.
 
 - **Auth:** None
 - **Takes:** {id?, name, note, birthday}
-- **Source:** [`api.php:8792`](../api.php#L8792)
+- **Source:** [`api.php:8816`](../api.php#L8816)
 
 ### POST `?action=gf_scan`
 
@@ -1486,7 +1531,7 @@ cpPrepareImage first. Rate-limited for the whole list (gfScanLimit).
 
 - **Auth:** None
 - **Takes:** (multipart: photo)
-- **Source:** [`api.php:9001`](../api.php#L9001)
+- **Source:** [`api.php:9025`](../api.php#L9025)
 
 ## Secret Santa
 
@@ -1497,7 +1542,7 @@ and whether each has notifications on. Never who has whom.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:9305`](../api.php#L9305)
+- **Source:** [`api.php:9329`](../api.php#L9329)
 
 ### POST `?action=ss_draw`
 
@@ -1508,7 +1553,7 @@ notifications on.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:9320`](../api.php#L9320)
+- **Source:** [`api.php:9344`](../api.php#L9344)
 
 ### GET `?action=ss_home`
 
@@ -1516,7 +1561,7 @@ The front page: whether the names have been drawn, everyone who has
 signed up (names only, in sign-up order), and the organizer's notice.
 
 - **Auth:** None
-- **Source:** [`api.php:9159`](../api.php#L9159)
+- **Source:** [`api.php:9183`](../api.php#L9183)
 
 ### POST `?action=ss_interests`
 
@@ -1524,7 +1569,7 @@ Saves "My current interests and gift ideas", which their Secret Santa sees.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { text }  header: X-SS-Token
-- **Source:** [`api.php:9241`](../api.php#L9241)
+- **Source:** [`api.php:9265`](../api.php#L9265)
 
 ### POST `?action=ss_login`
 
@@ -1534,7 +1579,7 @@ limited by ssTryLimit().
 
 - **Auth:** None
 - **Takes:** body: { name, pin }
-- **Source:** [`api.php:9191`](../api.php#L9191)
+- **Source:** [`api.php:9215`](../api.php#L9215)
 
 ### GET `?action=ss_me`
 
@@ -1545,7 +1590,7 @@ anonymous chats. Their own Secret Santa's name is never sent.
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** header: X-SS-Token  (&poll=1 for the page's background refresh)
 - **Query parameters:** `poll`
-- **Source:** [`api.php:9210`](../api.php#L9210)
+- **Source:** [`api.php:9234`](../api.php#L9234)
 
 ### POST `?action=ss_notice`
 
@@ -1555,7 +1600,7 @@ notifications on. Empty text clears the notice without sending anything.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** body: { text }  header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:9366`](../api.php#L9366)
+- **Source:** [`api.php:9390`](../api.php#L9390)
 
 ### POST `?action=ss_push`
 
@@ -1565,7 +1610,7 @@ The page gets the public key from cr_push_key.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { sub: { endpoint, keys: { p256dh, auth } } } or { off: true }  header: X-SS-Token
-- **Source:** [`api.php:9283`](../api.php#L9283)
+- **Source:** [`api.php:9307`](../api.php#L9307)
 
 ### POST `?action=ss_remove`
 
@@ -1574,7 +1619,7 @@ before the draw, and never the organizer.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** body: { id }  header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:9352`](../api.php#L9352)
+- **Source:** [`api.php:9376`](../api.php#L9376)
 
 ### POST `?action=ss_send`
 
@@ -1584,7 +1629,7 @@ turned notifications on. Neither message names who is buying.
 
 - **Auth:** Secret Santa sign-in — `X-SS-Token`
 - **Takes:** body: { to: 'giftee' \| 'santa', body }  header: X-SS-Token
-- **Source:** [`api.php:9255`](../api.php#L9255)
+- **Source:** [`api.php:9279`](../api.php#L9279)
 
 ### POST `?action=ss_signup`
 
@@ -1594,7 +1639,7 @@ is refused, since the name is how people log in.
 
 - **Auth:** None
 - **Takes:** body: { name, pin }
-- **Source:** [`api.php:9170`](../api.php#L9170)
+- **Source:** [`api.php:9194`](../api.php#L9194)
 
 ### POST `?action=ss_undraw`
 
@@ -1603,7 +1648,7 @@ person and every chat message, and reopens sign up. Interests are kept.
 
 - **Auth:** Admin — Secret Santa organizer, `X-SS-Token`
 - **Takes:** header: X-SS-Token (the organizer's)
-- **Source:** [`api.php:9340`](../api.php#L9340)
+- **Source:** [`api.php:9364`](../api.php#L9364)
 
 ## Build Buddy
 
@@ -1613,7 +1658,7 @@ Everything the page shows, as { docs: { id: document } }.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:9718`](../api.php#L9718)
+- **Source:** [`api.php:9832`](../api.php#L9832)
 
 ### POST `?action=tc_login`
 
@@ -1624,7 +1669,7 @@ signed in are not affected by the limit.
 
 - **Auth:** None
 - **Takes:** body: { pin }
-- **Source:** [`api.php:9685`](../api.php#L9685)
+- **Source:** [`api.php:9799`](../api.php#L9799)
 
 ### POST `?action=tc_logout`
 
@@ -1632,7 +1677,7 @@ Signs this device out.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token
-- **Source:** [`api.php:9709`](../api.php#L9709)
+- **Source:** [`api.php:9823`](../api.php#L9823)
 
 ### POST `?action=tc_save`
 
@@ -1641,7 +1686,7 @@ advice documents belong to the daily update and cannot be written here.
 
 - **Auth:** Build Buddy sign-in — `X-TC-Token`
 - **Takes:** header: X-TC-Token  body: { id, data }
-- **Source:** [`api.php:9728`](../api.php#L9728)
+- **Source:** [`api.php:9842`](../api.php#L9842)
 
 ### POST `?action=tc_setup`
 
@@ -1651,7 +1696,7 @@ new_key is true, and is returned only then: it is stored as a hash.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { pin, new_key? }
-- **Source:** [`api.php:9662`](../api.php#L9662)
+- **Source:** [`api.php:9776`](../api.php#L9776)
 
 ### GET `?action=tc_sync`
 
@@ -1662,7 +1707,7 @@ the person wrote.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:9747`](../api.php#L9747)
+- **Source:** [`api.php:9861`](../api.php#L9861)
 
 ### POST `?action=tc_sync`
 
@@ -1681,7 +1726,7 @@ All of it is saved, or none.
 
 - **Auth:** Admin — Build Buddy daily update, `X-TC-Sync-Token`
 - **Takes:** header: X-TC-Sync-Token
-- **Source:** [`api.php:9783`](../api.php#L9783)
+- **Source:** [`api.php:9897`](../api.php#L9897)
 
 ## Update Notifications
 
@@ -1694,7 +1739,7 @@ someone else's consent record and confirms whether a contact is on the list.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { contact_value }
-- **Source:** [`api.php:2791`](../api.php#L2791)
+- **Source:** [`api.php:2815`](../api.php#L2815)
 
 ### POST `?action=notify_subscribers`
 
@@ -1702,7 +1747,7 @@ Called by the GitHub Actions deploy workflow when CHANGELOG.md changes.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { message }
-- **Source:** [`api.php:2745`](../api.php#L2745)
+- **Source:** [`api.php:2769`](../api.php#L2769)
 
 ### GET `?action=resetTestPhone`
 
@@ -1714,7 +1759,7 @@ from the request, and the repo is public so it is not written here. With no
 test phone configured it does nothing.
 
 - **Auth:** None
-- **Source:** [`api.php:2825`](../api.php#L2825)
+- **Source:** [`api.php:2849`](../api.php#L2849)
 
 ### GET `?action=sms_diag`
 
@@ -1726,7 +1771,7 @@ host's configuration.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &to=…  header: X-Admin-Secret
 - **Query parameters:** `to`
-- **Source:** [`api.php:2700`](../api.php#L2700)
+- **Source:** [`api.php:2724`](../api.php#L2724)
 
 ### POST `?action=sms_diag`
 
@@ -1737,7 +1782,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &to=…  header: X-Admin-Secret
 - **Query parameters:** `to`
-- **Source:** [`api.php:2732`](../api.php#L2732)
+- **Source:** [`api.php:2756`](../api.php#L2756)
 
 ### POST `?action=subscribe`
 
@@ -1745,14 +1790,14 @@ a send failed without reading the host's error log. Costs one message.
 
 - **Auth:** None
 - **Takes:** body: { contact_type: 'email'\|'phone', contact_value, website? }
-- **Source:** [`api.php:2600`](../api.php#L2600)
+- **Source:** [`api.php:2624`](../api.php#L2624)
 
 ### GET `?action=unsubscribe`
 
 - **Auth:** Single-use link token — `?token=`
 - **Takes:** &token=xxx — clicked from an email/SMS, so it renders HTML, not JSON
 - **Query parameters:** `token`
-- **Source:** [`api.php:2681`](../api.php#L2681)
+- **Source:** [`api.php:2705`](../api.php#L2705)
 
 ## Analytics
 
@@ -1761,7 +1806,7 @@ a send failed without reading the host's error log. Costs one message.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &id=X  header: X-Admin-Secret
 - **Query parameters:** `id`
-- **Source:** [`api.php:10357`](../api.php#L10357)
+- **Source:** [`api.php:10471`](../api.php#L10471)
 
 ### POST `?action=an_fixed_cost`
 
@@ -1770,7 +1815,7 @@ is 'month' or 'year'.
 
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** header: X-Admin-Secret  body: { id?, label, amount, period }
-- **Source:** [`api.php:10334`](../api.php#L10334)
+- **Source:** [`api.php:10448`](../api.php#L10448)
 
 ### POST `?action=an_hit`
 
@@ -1782,7 +1827,7 @@ itself is never stored.
 
 - **Auth:** None
 - **Takes:** body: { p, r, d, i, t, l }
-- **Source:** [`api.php:10187`](../api.php#L10187)
+- **Source:** [`api.php:10301`](../api.php#L10301)
 
 ### GET `?action=an_stats`
 
@@ -1796,7 +1841,7 @@ rolled up out of an_hits.
 - **Auth:** Admin — `X-Admin-Secret`
 - **Takes:** &days=30&tz=-300  header: X-Admin-Secret
 - **Query parameters:** `days`, `tz`
-- **Source:** [`api.php:10236`](../api.php#L10236)
+- **Source:** [`api.php:10350`](../api.php#L10350)
 
 ## Schema
 
@@ -2395,6 +2440,27 @@ ip         VARCHAR(45) NOT NULL
 kind       VARCHAR(8)  NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip (ip, kind, created_at)
+```
+
+### Bowl Buddy
+
+#### `bw_games`
+
+```sql
+id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(4)    NOT NULL UNIQUE
+tok0       CHAR(64)   NOT NULL
+tok1       CHAR(64)   DEFAULT NULL
+sig0       MEDIUMTEXT DEFAULT NULL
+sig1       MEDIUMTEXT DEFAULT NULL
+msg0       MEDIUMTEXT DEFAULT NULL
+msg1       MEDIUMTEXT DEFAULT NULL
+seen0      DATETIME   DEFAULT NULL
+seen1      DATETIME   DEFAULT NULL
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+KEY idx_tok0 (tok0)
+KEY idx_tok1 (tok1)
 ```
 
 ### Sheepshead

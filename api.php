@@ -586,6 +586,30 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS bk_log (
     KEY idx_ip (ip, kind, created_at)
 )");
 
+// Bowl Buddy games between two phones, one row each. The game runs on the host's
+// phone (player 0) and goes straight to the other one (WebRTC), so this only
+// introduces them: sig0 and sig1 are each phone's latest handshake. msg0 and
+// msg1 carry the game itself, latest message only, while there is no direct
+// link. tok0 and tok1 are SHA-256 hashes of each phone's random token; seen0
+// and seen1 are when each last called. Rows untouched for a day are deleted
+// when a new game is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS bw_games (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(4)    NOT NULL UNIQUE,
+    tok0       CHAR(64)   NOT NULL,
+    tok1       CHAR(64)   DEFAULT NULL,
+    sig0       MEDIUMTEXT DEFAULT NULL,
+    sig1       MEDIUMTEXT DEFAULT NULL,
+    msg0       MEDIUMTEXT DEFAULT NULL,
+    msg1       MEDIUMTEXT DEFAULT NULL,
+    seen0      DATETIME   DEFAULT NULL,
+    seen1      DATETIME   DEFAULT NULL,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_tok0 (tok0),
+    KEY idx_tok1 (tok1)
+)");
+
 // Which Movie List films Cali has watched, one row each, and how many tissues
 // each took (0 = not rated yet). movie_id is the page's id: a built-in's short
 // id ('dps') or 'ml' + an ml_movies id. There is one list, shared by every
@@ -5831,16 +5855,16 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// JOIN CODES (Cribbage, Sheepshead, Settlers of Silicon, Buddy Brawl)
+// JOIN CODES (Cribbage, Sheepshead, Settlers of Silicon, Buddy Brawl, Bowl Buddy)
 // ══════════════════════════════════════════════════════════════
 // Every game on the site that others join by code gets a four-digit one,
-// 1000-9999, unique across all four games' tables, so one code names one
+// 1000-9999, unique across all five games' tables, so one code names one
 // game and davenn.com/join?1234 (join/index.html, through join_find) can send
 // a phone to the right one. Codes made before this (letters and digits, five
 // or six long) still work in their own game.
 // A code held by a game nobody has touched for 14 days is taken back: that
-// game is deleted when its code comes up again. Buddy Brawl's rooms are
-// already gone after a day.
+// game is deleted when its code comes up again. Buddy Brawl's rooms and Bowl
+// Buddy's games are already gone after a day.
 function siteCodeTaken(PDO $pdo, string $code): bool {
     foreach ([['cr_games', 'cr_push'], ['sh_games', 'sh_push'], ['st_games', 'st_push']] as [$t, $push]) {
         $st = $pdo->prepare("SELECT id, updated_at < NOW() - INTERVAL 14 DAY AS stale FROM $t WHERE code = ?");
@@ -5851,8 +5875,8 @@ function siteCodeTaken(PDO $pdo, string $code): bool {
         $pdo->prepare("DELETE FROM $push WHERE game_id = ?")->execute([$r['id']]);
         $pdo->prepare("DELETE FROM $t WHERE id = ?")->execute([$r['id']]);
     }
-    $st = $pdo->prepare("SELECT 1 FROM bk_rooms WHERE code = ?");
-    $st->execute([$code]);
+    $st = $pdo->prepare("SELECT 1 FROM bk_rooms WHERE code = ? UNION SELECT 1 FROM bw_games WHERE code = ?");
+    $st->execute([$code, $code]);
     return (bool)$st->fetchColumn();
 }
 
@@ -5875,7 +5899,7 @@ if ($method === 'GET' && $action === 'join_find') {
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['code'] ?? '')));
     if ($code === '' || strlen($code) > 6) { http_response_code(400); echo json_encode(['error' => 'A game code is four digits.']); exit; }
     crLimit($pdo, 'find', 60);
-    foreach ([['cr_games', 'cribbage'], ['sh_games', 'sheepshead'], ['st_games', 'settlers'], ['bk_rooms', 'buddybrawl']] as [$t, $app]) {
+    foreach ([['cr_games', 'cribbage'], ['sh_games', 'sheepshead'], ['st_games', 'settlers'], ['bk_rooms', 'buddybrawl'], ['bw_games', 'bowlbuddy']] as [$t, $app]) {
         $st = $pdo->prepare("SELECT 1 FROM $t WHERE code = ?");
         $st->execute([$code]);
         if ($st->fetchColumn()) { echo json_encode(['app' => $app, 'url' => "/$app.html?join=$code"]); exit; }
@@ -9586,6 +9610,96 @@ if ($method === 'POST' && $action === 'bk_leave') {
     } else {
         $pdo->prepare("DELETE FROM bk_players WHERE room_id = ? AND pid = ?")->execute([$me['room_id'], $me['pid']]);
     }
+    echo json_encode(['ok' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// BOWL BUDDY (two phones on one Wi-Fi network)
+// ══════════════════════════════════════════════════════════════
+// The football game (bowlbuddy.html) runs on the phone that started it. The two
+// phones connect directly with WebRTC, and these endpoints introduce them. A
+// pair that cannot connect directly plays through bw_sync instead, more slowly.
+// As in Buddy Brawl, no STUN or TURN server is used, so no third party learns
+// anyone's address.
+
+// The game and seat (0 or 1) the X-BW-Token header names, or answer 401.
+function bwMe(PDO $pdo): array {
+    $h = hash('sha256', (string)($_SERVER['HTTP_X_BW_TOKEN'] ?? ''));
+    $st = $pdo->prepare("SELECT id, IF(tok0 = ?, 0, 1) AS seat FROM bw_games WHERE tok0 = ? OR tok1 = ?");
+    $st->execute([$h, $h, $h]);
+    $me = $st->fetch();
+    if (!$me) { http_response_code(401); echo json_encode(['error' => 'That game has closed.']); exit; }
+    return [(int)$me['id'], (int)$me['seat']];
+}
+
+// POST ?action=bw_new
+// Starts a two-phone game with this phone as its host. Answers the four-digit
+// code (siteCode) the other types or scans to join, and the token this phone
+// sends as X-BW-Token from then on. Capped at 30 per address per hour.
+if ($method === 'POST' && $action === 'bw_new') {
+    crLimit($pdo, 'bwnew', 30);
+    $pdo->exec("DELETE FROM bw_games WHERE updated_at < NOW() - INTERVAL 1 DAY");
+    $code = siteCode($pdo);
+    $token = bin2hex(random_bytes(16));
+    $pdo->prepare("INSERT INTO bw_games (code, tok0, seen0) VALUES (?, ?, NOW())")->execute([$code, hash('sha256', $token)]);
+    echo json_encode(['code' => $code, 'token' => $token]);
+    exit;
+}
+
+// POST ?action=bw_join  body: { code }
+// Takes the other side of a game from its code. Answers a token for X-BW-Token.
+// A game with both phones already in it answers 409. Capped at 60 tries per
+// address per hour, so codes cannot be guessed at speed.
+if ($method === 'POST' && $action === 'bw_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    crLimit($pdo, 'bwjoin', 60);
+    $code = crCode($b['code'] ?? '');
+    $token = bin2hex(random_bytes(16));
+    // One statement, so two phones cannot both take the seat.
+    $st = $pdo->prepare("UPDATE bw_games SET tok1 = ?, seen1 = NOW() WHERE code = ? AND tok1 IS NULL");
+    $st->execute([hash('sha256', $token), $code]);
+    if ($st->rowCount() === 0) {
+        $st = $pdo->prepare("SELECT 1 FROM bw_games WHERE code = ?");
+        $st->execute([$code]);
+        $full = (bool)$st->fetchColumn();
+        http_response_code($full ? 409 : 404);
+        echo json_encode(['error' => $full ? 'That game already has two players.' : 'No game has that code. Check it on the other phone.']);
+        exit;
+    }
+    echo json_encode(['token' => $token]);
+    exit;
+}
+
+// POST ?action=bw_sync  body: { sig?, msg? }  header: X-BW-Token
+// The heartbeat of both phones. Stores this phone's handshake (sig, a WebRTC
+// offer or answer as JSON text) and, with no direct link, its latest game
+// message (msg), and answers the other phone's { sig, msg }, and on: whether it
+// has called in the last eight seconds. Sent many times a second without a
+// direct link, so it is left out of the an_api request counts.
+if ($method === 'POST' && $action === 'bw_sync') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    [$id, $seat] = bwMe($pdo);
+    $an_skip = true;
+    $set = ["seen$seat = NOW()"]; $vals = [];
+    foreach (['sig' => 20000, 'msg' => 16000] as $k => $max) {
+        if (isset($b[$k]) && is_string($b[$k]) && strlen($b[$k]) <= $max) { $set[] = "$k$seat = ?"; $vals[] = $b[$k]; }
+    }
+    $vals[] = $id;
+    $pdo->prepare("UPDATE bw_games SET " . implode(', ', $set) . " WHERE id = ?")->execute($vals);
+    $o = 1 - $seat;
+    $st = $pdo->prepare("SELECT sig$o AS sig, msg$o AS msg, seen$o > NOW() - INTERVAL 8 SECOND AS seen FROM bw_games WHERE id = ?");
+    $st->execute([$id]);
+    $r = $st->fetch() ?: ['sig' => null, 'msg' => null, 'seen' => 0];
+    echo json_encode(['sig' => $r['sig'], 'msg' => $r['msg'], 'on' => (bool)$r['seen']]);
+    exit;
+}
+
+// POST ?action=bw_leave  header: X-BW-Token
+// Ends the game for both phones and deletes it.
+if ($method === 'POST' && $action === 'bw_leave') {
+    [$id] = bwMe($pdo);
+    $pdo->prepare("DELETE FROM bw_games WHERE id = ?")->execute([$id]);
     echo json_encode(['ok' => true]);
     exit;
 }

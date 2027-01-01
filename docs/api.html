@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">139 endpoints · 73 tables</p>
+    <p class="counts">143 endpoints · 74 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -1927,6 +1927,67 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Bowl Buddy</h2>
+        <div class="op post" id="post-bw_join" data-search="bw_join post bowl buddy takes the other side of a game from its code. answers a token for x-bw-token.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bw_join</span>
+                <span class="op-sum">Takes the other side of a game from its code. Answers a token for X-BW-Token.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes the other side of a game from its code. Answers a token for X-BW-Token. A game with both phones already in it answers 409. Capped at 60 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bw_leave" data-search="bw_leave post bowl buddy ends the game for both phones and deletes it.">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bw_leave</span>
+                <span class="op-sum">Ends the game for both phones and deletes it.</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Ends the game for both phones and deletes it.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">header: X-BW-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bw_new" data-search="bw_new post bowl buddy starts a two-phone game with this phone as its host. answers the four-digit">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bw_new</span>
+                <span class="op-sum">Starts a two-phone game with this phone as its host. Answers the four-digit</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts a two-phone game with this phone as its host. Answers the four-digit code (siteCode) the other types or scans to join, and the token this phone sends as X-BW-Token from then on. Capped at 30 per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+            </div>
+        </div>
+        <div class="op post" id="post-bw_sync" data-search="bw_sync post bowl buddy the heartbeat of both phones. stores this phone's handshake (sig, a webrtc">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=bw_sync</span>
+                <span class="op-sum">The heartbeat of both phones. Stores this phone's handshake (sig, a WebRTC</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The heartbeat of both phones. Stores this phone's handshake (sig, a WebRTC offer or answer as JSON text) and, with no direct link, its latest game message (msg), and answers the other phone's { sig, msg }, and on: whether it has called in the last eight seconds. Sent many times a second without a direct link, so it is left out of the an_api request counts.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { sig?, msg? }  header: X-BW-Token</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Sheepshead</h2>
         <div class="op post" id="post-sh_join" data-search="sh_join post sheepshead takes a seat in a game from its code (or the link in the tv's qr code).">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2876,6 +2937,22 @@ ip         VARCHAR(45) NOT NULL
 kind       VARCHAR(8)  NOT NULL
 created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
 KEY idx_ip (ip, kind, created_at)</code></pre>
+        <p class="group">Bowl Buddy</p>
+        <h3>bw_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(4)    NOT NULL UNIQUE
+tok0       CHAR(64)   NOT NULL
+tok1       CHAR(64)   DEFAULT NULL
+sig0       MEDIUMTEXT DEFAULT NULL
+sig1       MEDIUMTEXT DEFAULT NULL
+msg0       MEDIUMTEXT DEFAULT NULL
+msg1       MEDIUMTEXT DEFAULT NULL
+seen0      DATETIME   DEFAULT NULL
+seen1      DATETIME   DEFAULT NULL
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+KEY idx_tok0 (tok0)
+KEY idx_tok1 (tok1)</code></pre>
         <p class="group">Sheepshead</p>
         <h3>sh_games</h3>
         <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY

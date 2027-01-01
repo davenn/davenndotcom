@@ -69,7 +69,7 @@ button:disabled { opacity: 0.45; cursor: default; }
     <button id="go" type="submit">Join</button>
   </form>
   <p class="msg" id="msg" aria-live="polite"></p>
-  <p class="games">Codes come from <a href="/cribbage.html">Cribbage</a>, <a href="/sheepshead.html">Sheepshead</a>, <a href="/settlers.html">Settlers of Silicon</a> and <a href="/buddybrawl.html">Buddy Brawl</a>.</p>
+  <p class="games">Codes come from <a href="/cribbage.html">Cribbage</a>, <a href="/sheepshead.html">Sheepshead</a>, <a href="/settlers.html">Settlers of Silicon</a>, <a href="/buddybrawl.html">Buddy Brawl</a> and <a href="/bowlbuddy.html">Bowl Buddy</a>.</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -93,7 +93,7 @@ async function find(code) {
     const r = await fetch(`/api.php?action=join_find&code=${encodeURIComponent(code)}`, { cache: 'no-store' });
     const j = await r.json().catch(() => null);
     // Only ever on to one of the games' own join links.
-    if (r.ok && j && /^\/(cribbage|sheepshead|settlers|buddybrawl)\.html\?join=[A-Z0-9]{4,6}$/.test(j.url)) { location.replace(j.url); return; }
+    if (r.ok && j && /^\/(cribbage|sheepshead|settlers|buddybrawl|bowlbuddy)\.html\?join=[A-Z0-9]{4,6}$/.test(j.url)) { location.replace(j.url); return; }
     $('msg').textContent = (j && j.error) || 'The server did not answer. Try again.';
   } catch (e) {
     $('msg').textContent = 'Can’t reach davenn.com. Check your connection and try again.';

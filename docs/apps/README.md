@@ -28,6 +28,7 @@ fits together see [`../../CLAUDE.md`](../../CLAUDE.md).
 | Buddy Brawl | [buddybrawl.md](buddybrawl.md) | 1v1 and Party Brawl; rooms, the phone-to-TV handshake, and playing with no TV |
 | Sheepshead | [sheepshead.md](sheepshead.md) | the whole game: dealing, rules, bots, money; a TV page |
 | Settlers of Silicon | [settlers.md](settlers.md) | online games: the board, rules, bots, trading |
+| Bowl Buddy | [bowlbuddy.md](bowlbuddy.md) | the football engine, the two-phone link, balancing |
 | Solitaire | [solitaire.md](solitaire.md) | scoring, the clock, the one undo, offline scores |
 | Cali's Movie List | [movielist.md](movielist.md) | added movies, Claude drafting |
 | Sign Spotter | [signspotter.md](signspotter.md) | none |

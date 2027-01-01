@@ -1,0 +1,28 @@
+{
+  "name": "Bowl Buddy",
+  "short_name": "Bowl Buddy",
+  "description": "Eight-bit football: Notre Dame vs. Iowa.",
+  "id": "/bowlbuddy.html",
+  "scope": "/bowlbuddy.html",
+  "start_url": "/bowlbuddy.html",
+  "display": "standalone",
+  "theme_color": "#0f0f0f",
+  "background_color": "#0f0f0f",
+  "icons": [
+    {
+      "src": "/icons/bowlbuddy.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/bowlbuddy-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/bowlbuddy-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

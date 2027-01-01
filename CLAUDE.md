@@ -28,7 +28,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Path | What it is |
 |---|---|
 | `index.html` | Home page — the app grid, in four categories (Games, Friends & Family, Sports, Everyday Tools) with buttons that jump to each. A new app's card goes in one of them. "Get updates" links to `notify.html` |
-| `join/index.html` | `davenn.com/join?1234`: the one join link for every game joined by code (Cribbage, Sheepshead, Settlers of Silicon, Buddy Brawl). Asks `join_find` which game owns the code and goes on to that game's `?join=` link. The codes are four digits, unique across the four games' tables (`siteCode()`), so a new game that others join by code must take its code from `siteCode()` and be added to `join_find` |
+| `join/index.html` | `davenn.com/join?1234`: the one join link for every game joined by code (Cribbage, Sheepshead, Settlers of Silicon, Buddy Brawl, Bowl Buddy). Asks `join_find` which game owns the code and goes on to that game's `?join=` link. The codes are four digits, unique across the five games' tables (`siteCode()`), so a new game that others join by code must take its code from `siteCode()` and be added to `join_find` |
 | `notify.html` | The **only** update-notification signup. It is the opt-in page filed with the A2P campaign (`docs/a2p-campaign.md`), so do not add a second signup form anywhere |
 | `<app>.html` | One file per app; see the inventory below |
 | `stats.html` | Analytics dashboard. **Unlisted** — deliberately not on the home grid |
@@ -83,6 +83,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Buddy Brawl | `buddybrawl.html` (a fighting game with two modes, 1v1 and Party Brawl for up to eight: `?tv` is the big screen, which runs the game; without it the page is a phone controller; `?tv&phones` in a hidden frame runs a party with no TV). On the home grid but `noindex`, since its fighters are real people. `rumpus.html`, its first address, and `bonk.html`, once Bonk Arena, redirect to it | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
 | Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
 | Settlers of Silicon | `settlers.html` (a satirical settling game: against the computer, or online for 3-4 phones with bots in empty seats). Its rules are in the page and, for online games, in `api.php`; after changing either, run `node tools/test-settlers.mjs` | `st_games` `st_log` `st_push` (online only) | local only, except online games: a per-seat token in `X-ST-Token` |
+| Bowl Buddy | `bowlbuddy.html` (8-bit football, Notre Dame vs. Iowa: against the computer, or two phones on one Wi-Fi network). On the home grid but `noindex`, since its players have real surnames. After changing its ENGINE block, run `node tools/test-bowlbuddy.mjs` | `bw_games` (two phones only) | local only, except two phones: a per-phone token in `X-BW-Token` |
 | Solitaire | `solitaire.html` (three-card Klondike, one undo; score is seconds plus moves, lowest wins; plays offline and posts scores later) | `so_scores` | none |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
@@ -105,13 +106,13 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   Add new endpoints in the same shape, grouped with their app's other branches.
 - **Table prefixes** namespace each app: `tb_` Toolshare, `ft_` Travel Buddy,
   `bg_` glucose, `dt_` Daily Tasks, `diy_` DIY Projects, `cp_` Confidence Pool, `xc_` WildcatsXC,
-  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Buddy Brawl, `sh_` Sheepshead, `st_` Settlers of Silicon, `so_` Solitaire, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
+  `ml_` Cali's Movie List, `cr_` Cribbage (online), `bk_` Buddy Brawl, `sh_` Sheepshead, `bw_` Bowl Buddy, `st_` Settlers of Silicon, `so_` Solitaire, `fn_` Finance, `gf_` Gifts, `ss_` Secret Santa, `sk_` Ski Patrol, `tc_` Build Buddy, `an_` analytics. Unprefixed tables (`meetings`, `track_sessions`, `subscribers`, `fb_scores`, `reaction_scores`)
   predate the convention — leave their names alone.
 - **Schema is self-migrating.** Every request runs the `CREATE TABLE IF NOT
   EXISTS` block at the top of the file. To add a table, add it there. There are
   no migration files, so column *changes* to an existing table need a manual
   `ALTER` against the live DB — `CREATE TABLE IF NOT EXISTS` will not apply them.
-- **Auth** is nine unrelated schemes, by design:
+- **Auth** is ten unrelated schemes, by design:
   - `X-Auth-Token` → two separate implementations that share the header name:
     `authUser()` / `requireAuth()` resolves it against `tb_sessions` (Toolshare
     supports multiple sessions per user), while `ftAuthUser()` /
@@ -140,6 +141,9 @@ before deploying for exactly this reason. Never push PHP you have not linted.
   - `X-ST-Token` → `stSeat()`, a seat in one online game of Settlers of Silicon,
     from `st_new` / `st_join`, kept only as a SHA-256 hash inside the game's
     state. Its bots move like Sheepshead's, when a phone polls (`stTick`)
+  - `X-BW-Token` → `bwMe()`, one of the two phones in a Bowl Buddy game, from
+    `bw_new` / `bw_join`, kept only as a SHA-256 hash. The game runs on the
+    host's phone; the server introduces the phones and is the slow fallback
   - `X-TC-Token` → `tcRequire()`, a device signed in to Build Buddy with its
     PIN; `X-TC-Sync-Token` → `tcRequireSync()`, the daily scheduled Claude
     task that writes its activities and coach replies. Both kept as hashes
@@ -398,6 +402,8 @@ against a local env file.
   for the microphone on joining, only because browsers then
   reveal the phone's real local address; no sound is ever used. Do not add a public
   STUN server without updating the privacy page.
+  Bowl Buddy's two phones connect the same way, falling back to `bw_sync`. It
+  asks for the microphone only when someone taps "Faster link".
 - **MileSplit** (`*.milesplit.com`) — WildcatsXC's `xc_milesplit` imports one
   meet from a link a coach pastes, through the same unofficial, unauthenticated
   performances API MileSplit's own results page loads. In the app it is **one
