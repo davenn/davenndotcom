@@ -575,6 +575,7 @@ function tackle(G, c, d) {
   if (G.ph !== 'live' || G.bs !== 'held') return; snd(G, 'tackle'); credit(G, d.t, d.n, 'tkl', 1); d.down = 60; G.gr = null;
   if (rnd() < 0.022 && G.kind !== 'two') { c.down = 70; G.had = c.t; G.car = -1; G.bs = 'loose'; G.lo = 0; G.on = false; G.ball.vx = (rnd() - 0.5) * 2.4; G.ball.vy = (rnd() - 0.5) * 2; flash(G, 'FUMBLE!'); snd(G, 'int'); return; }
   c.down = 90; const sack = G.play && G.car === 0 && G.play.k === 'pass' && !G.passed && !G.turned && (c.x - G.los) * dir(G, G.off) < 0; if (sack) { G.sacked = d; G.st[d.t].sack++; credit(G, d.t, d.n, 'sack', 1); }
+  if (own(G, c.t, c.x) >= 100) return touchdown(G, c);       // he was over the line as they hit him
   dead(G, 'tackle', c.x);
 }
 function touchdown(G, c) { c.cheer = true; snd(G, 'td'); dead(G, 'td', toX(G, c.t, 100)); }
@@ -618,7 +619,7 @@ function settle(G) {
   if (D.t !== off || k === 'ko' || k === 'punt') { if (G.ot) return otNext(G); series(G, D.t, clamp(D.x, GL + 8, GR - 8)); return period(G, 'pick'); }
   const x = D.type === 'inc' ? G.los : D.x, s = dir(G, off);
   G.los = clamp(x, GL + 4, GR - 4); G.run = D.type === 'tackle';
-  if ((G.los - G.tg) * s >= -2) { G.st[off].fd++; G.dn = 1; firstDown(G); snd(G, 'first'); flash(G, 'FIRST DOWN', 70); }
+  if (own(G, off, G.tg) < 99.99 && (x - G.tg) * s >= -2) { G.st[off].fd++; G.dn = 1; firstDown(G); snd(G, 'first'); flash(G, 'FIRST DOWN', 70); }
   else if (++G.dn > 4) { G.run = false; G.dn = 4; if (G.ot) return otNext(G); series(G, 1 - off, G.los); flash(G, 'TURNOVER ON DOWNS', 90); }
   period(G, 'pick');
 }
@@ -854,7 +855,7 @@ const yardName = v => { const y = Math.round(v.d[v.off] > 0 ? (v.los - 80) / 8 :
 const downName = v => { const go = Math.max(1, Math.round(Math.abs(v.tg - v.los) / 8)), gl = Math.abs(v.tg - (v.d[v.off] > 0 ? 880 : 80)) < 2; return ['1ST', '2ND', '3RD', '4TH'][v.dn - 1] + ' & ' + (gl ? 'GOAL' : go); };
 function hud(v) {
   rect(0, 0, W, 24, '#0b0b0f'); [0, 1].forEach(t => { const x = t ? 166 : 4; rect(x, 3, 86, 18, COL[t].main); rect(x, 3, 86, 1, COL[t].ink); text(TEAMS[t].ab, x + 5, 9, COL[t].ink); const s = String(v.sc[t]); text(s, x + 81 - wide(s, 2), 5, '#fff', 2); if (v.off === t && v.ph !== 'intro') ballAt(x + 38, 12); });
-  ctext(v.s && v.s.k === 'final' ? 'FINAL' : v.s && v.s.k === 'half' ? 'HALF' : v.ot ? 'OT' : ['1ST', '2ND', '3RD', '4TH', 'OT'][v.q - 1], 4, '#9aa0ad'); ctext(v.ot ? '--' : clock(v.ck), 13, v.ck < 15 && !v.ot ? '#ff6b5e' : '#fff');
+  ctext(v.s && v.s.k === 'final' ? 'FINAL' : v.s && v.s.k === 'half' ? 'HALF' : v.ot ? 'OT' : 'QTR ' + v.q, 4, '#9aa0ad'); ctext(v.ot ? '--' : clock(v.ck), 13, v.ck < 15 && !v.ot ? '#ff6b5e' : '#fff');
 }
 function field(v, me) {
   const P = v.p, b = v.b, s = v.d[v.off], want = Math.max(0, Math.min(960 - W, (v.ph === 'line' ? v.los + s * 52 : b[0] + (v.bs === 'held' && v.car >= 0 && P[v.car] ? v.d[P[v.car][4]] : 0) * 34) - W / 2));
@@ -877,13 +878,14 @@ function field(v, me) {
   ctx.restore();
   rect(0, 204, W, 20, '#0b0b0f'); const t2 = v.kind === 'ko' ? 'KICKOFF' : v.pat ? 'TWO-POINT TRY' : v.kind === 'punt' ? 'PUNT' : downName(v) + ' ON ' + yardName(v); text(t2, 5, 206, '#fff');
   const nm = v.hum[me] ? (v.pass && v.off === me ? 'TO ' + v.rn : v.nm[me]) : ''; if (nm) text(nm, 5, 215, '#ffe14a');
+  if (v.ph === 'line' && v.kind === 'play' && !v.pat) btext(downName(v), 30, v.dn === 4 ? '#ffe14a' : '#fff');
   if (v.ph === 'line') { const a = v.off === me ? 'A: SNAP' : 'B: SWITCH'; text(a, W - 5 - wide(a), 215, '#9aa0ad'); }
   if (v.msg) { const big = v.msg.length < 15; const w = wide(v.msg, big ? 2 : 1) + 14; rect(W / 2 - w / 2, 92, w, big ? 24 : 15, '#0b0b0f'); rect(W / 2 - w / 2, 92, w, 1, '#ffe14a'); rect(W / 2 - w / 2, big ? 115 : 106, w, 1, '#ffe14a'); ctext(v.msg, big ? 97 : 96, '#fff', big ? 2 : 1); }
 }
 // Choosing a play. Each phone draws its own, so the other side's call stays secret.
 const CARD = i => i < 8 ? [5 + (i % 4) * 62, 46 + (i >> 2) * 68, 60, 64] : [5 + (i - 8) * 124, 184, 122, 16];
 function picking(v, me) {
-  rect(0, 24, W, 200, '#14141a'); const off = v.off === me, done = mine.ps === v.ps; rect(0, 24, W, 19, COL[me].main); ctext(off ? (v.pat ? 'EXTRA POINT OR GO FOR TWO' : 'CHOOSE YOUR PLAY') : 'GUESS THEIR PLAY', 30, COL[me].ink);
+  rect(0, 24, W, 200, '#14141a'); const off = v.off === me, done = mine.ps === v.ps; rect(0, 24, W, 19, COL[me].main); const ask = off ? (v.pat ? 'EXTRA POINT OR GO FOR TWO' : 'CHOOSE YOUR PLAY') : 'GUESS THEIR PLAY'; if (v.pat) ctext(ask, 30, COL[me].ink); else { text(downName(v), 6, 27, v.dn === 4 ? '#ffe14a' : '#fff', 2); text(ask, W - 6 - wide(ask), 30, COL[me].ink); }
   for (let i = 0; i < 8; i++) {
     const [x, y, w, h] = CARD(i), on = mine.cur === i, p = PLAYS[i], sel = done && mine.play === i; rect(x, y, w, h, on ? '#ffe14a' : '#33333c'); rect(x + 1, y + 1, w - 2, h - 2, done && !sel ? '#101014' : '#1d6b33');
     ctx.globalAlpha = done && !sel ? 0.25 : 1; const X = d => x + 15 + d * 0.2, Y = d => y + 25 + d * 0.28; rect(X(0), y + 3, 1, 44, '#6fb4ff');
@@ -1095,7 +1097,7 @@ $('lleave').onclick = () => { Link.leave(); page('start'); };
 function sheet(html) { $('over').innerHTML = html ? `<div class="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>` : ''; if (html) { $('over').querySelector('button')?.focus({ preventScroll: true }); $('over').firstChild.onclick = e => { if (e.target === e.currentTarget) close(); }; } }
 function close() { sheet(''); paused = false; lastT = performance.now(); }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('over').firstChild) close(); else if (mode && mode !== 'lobby') menu(); } });
-const RULES = `<p><b>Pick a play.</b> On offense you choose one of eight. On defense you guess which one is coming: guess right and the line caves in.</p><p><b>Passing.</b> A snaps the ball. Move with the pad, B changes receiver (the red arrow), A throws. Or just touch the receiver you want. You cannot throw past the blue line.</p><p><b>Running.</b> Steer with the pad. When someone grabs you, tap A fast to break loose.</p><p><b>Defense.</b> B switches to the nearest man. A dives at the ball carrier, and a miss leaves you on the ground. Tap A to shed a block. Let go of the pad and your man plays on his own.</p><p><b>Kicks.</b> Press A when the bar is full. On field goals, press A when the arrow is between the posts. A very short kickoff is an onside kick. In your own end zone, B takes a knee.</p><p>It is a fan-made game, with rosters as of the Cotton Bowl. Nobody official had anything to do with it.</p>`;
+const RULES = `<p><b>Downs.</b> You get four downs to reach the yellow line, and then four more. Fall short on 4th down and the other team takes over there, so punt or kick if you are far away.</p><p><b>Pick a play.</b> On offense you choose one of eight. On defense you guess which one is coming: guess right and the line caves in.</p><p><b>Passing.</b> A snaps the ball. Move with the pad, B changes receiver (the red arrow), A throws. Or just touch the receiver you want. You cannot throw past the blue line.</p><p><b>Running.</b> Steer with the pad. When someone grabs you, tap A fast to break loose.</p><p><b>Defense.</b> B switches to the nearest man. A dives at the ball carrier, and a miss leaves you on the ground. Tap A to shed a block. Let go of the pad and your man plays on his own.</p><p><b>Kicks.</b> Press A when the bar is full. On field goals, press A when the arrow is between the posts. A very short kickoff is an onside kick. In your own end zone, B takes a knee.</p><p>It is a fan-made game, with rosters as of the Cotton Bowl. Nobody official had anything to do with it.</p>`;
 $('how').onclick = () => { sheet(`<h2>How to play</h2>${RULES}<button class="b go" id="ok">Got it</button>`); $('ok').onclick = close; };
 function menu() {
   if (mode === 'solo') paused = true; sheet(`<h2>${mode === 'solo' ? 'Paused' : 'Menu'}</h2><button class="b go" id="ok">Keep playing</button><button class="b" id="snd">Sound: ${mute ? 'off' : 'on'}</button><button class="b" id="h2">How to play</button><button class="b" id="quit">Quit the game</button>`);

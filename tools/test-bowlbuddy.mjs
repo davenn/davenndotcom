@@ -13,7 +13,7 @@ const R = x => Math.floor(Math.random() * x), mash = G => ({ dx: R(3) - 1, dy: R
 const fuzz = Math.ceil(n / 4);
 for (let g = -fuzz; g < n; g++) {
   const hum = g >= 0 ? [false, false] : [[true, true], [true, false], [false, true]][-g % 3], held = [null, null];
-  const G = B.newGame({ hum, diff: -g % 3 === 0 || g >= 0 ? 1 : R(3), mins: g < 0 ? 1 : 2 }); let k = 0, was = '', sc = '0,0';
+  const G = B.newGame({ hum, diff: -g % 3 === 0 || g >= 0 ? 1 : R(3), mins: g < 0 ? 1 : 2 }); let k = 0, was = '', sc = '0,0', pre = null, end = null;
   for (; k < 400000 && !(G.scene && G.scene.k === 'final'); k++) {
     B.step(G, hum.map((h, t) => { if (!h) return null; const m = mash(G); if (k % 25 === 0 || !held[t]) held[t] = m; return { ...m, dx: held[t].dx, dy: held[t].dy }; }));
     if (k % 7 === 0) JSON.stringify(B.view(G));
@@ -24,6 +24,14 @@ for (let g = -fuzz; g < n; g++) {
     if (g >= 0 && G.ph === 'dead' && was !== 'dead' && G.kind === 'play' && G.play) {
       const p = by[G.play.n] = by[G.play.n] || { n: 0, y: 0, td: 0, inc: 0, sack: 0, big: 0, ex: 0, exy: 0 }, y = G.dd.t === G.off && G.dd.type !== 'inc' ? G.dd.yds : 0;
       p.n++; p.y += y; if (G.exact) { p.ex++; p.exy += y; } if (G.dd.type === 'td') p.td++; if (G.dd.type === 'inc') p.inc++; if (/SACK/.test(G.msg)) p.sack++; if (y >= 20) p.big++; add('secs', G.lt / 60); add('snaps', 1);
+    }
+    // Downs: work out separately what each play should have led to.
+    if (G.ph === 'line' && was === 'pick') pre = G.kind === 'play' && !G.ot ? { off: G.off, dn: G.dn, los: G.los, t: B.own(G, G.off, G.tg) } : null;
+    if (G.ph === 'dead' && was !== 'dead') { end = pre && G.kind === 'play' && G.dd.t === pre.off && ['tackle', 'oob', 'inc'].includes(G.dd.type) ? { y: B.own(G, pre.off, G.dd.type === 'inc' ? pre.los : G.dd.x) } : null; if (end && end.y >= 100) fail(G, 'stopped past the goal line'); }
+    if (G.ph === 'pick' && was === 'dead' && end) {
+      const first = pre.t < 99.99 && end.y >= pre.t - 0.25, want = first ? [pre.off, 1] : pre.dn === 4 ? [1 - pre.off, 1] : [pre.off, pre.dn + 1];
+      if (G.off !== want[0] || G.dn !== want[1]) fail(G, `after down ${pre.dn} at ${end.y}, line to gain ${pre.t}, wanted ${want}`);
+      add(first ? 'first downs' : pre.dn === 4 ? 'turnovers on downs' : 'next downs', 1); end = null;
     }
     was = G.ph; const now = G.sc.join(); if (now !== sc) { const d = G.sc[0] + G.sc[1] - sc.split(',').reduce((a, b) => +a + +b, 0); if (![1, 2, 3, 6].includes(d)) fail(G, 'score jumped ' + d); sc = now; }
   }
