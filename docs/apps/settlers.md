@@ -1,8 +1,8 @@
 # Settlers of Silicon
 
 A satirical settling-and-trading board game for three or four: cover a county
-in data centers. First to 10 points. Against the computer, passing one phone
-around, or online with a phone each.
+in data centers. First to 10 points. Against the computer, or online
+with a phone each.
 
 **File:** [`settlers.html`](../../settlers.html)
 **Tables:** `st_games` `st_log` `st_push` (online only)

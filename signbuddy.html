@@ -5,72 +5,144 @@
 <link rel="manifest" href="/manifest-signbuddy.json">
 <link rel="icon" href="/icons/signbuddy.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/signbuddy-192.png">
-<meta name="theme-color" content="#ffc93c">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Gabarito:wght@600;700&display=swap">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+// Theme stamp before first paint, so there is no flash of the wrong theme.
+(function () {
+  try {
+    var t = localStorage.getItem('signbuddy_theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1024);--ink:light-dark(#24131a,#fbf3ff);--soft:light-dark(#66545f,#c5b3cd);--rule:light-dark(#e3d9e2,#443350);--panel:light-dark(#f6f0f7,#2a1a35);--act:light-dark(#3b1d52,#ffc93c);--act-ink:light-dark(#fff,#24131a);--good:light-dark(#0b6b45,#6fe0ac);--bad:light-dark(#b3261e,#ff9d92);--sun:#ffc93c;--ink-stage:#24131a;--skin:#a9683f;--skin-shade:#8a5230;--line:#6d3c20;--hair:#24131a;--lip:#6b2a22;--shirt:#3b1d52;--shirt-edge:#25103a}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;line-height:1.08;margin:0;font-weight:700;text-wrap:balance}h1{font-size:clamp(34px,6vw,52px)}h2{font-size:28px}h3{font-size:20px}p{margin:0}
-button{font:600 17px/1.2 Figtree,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:12px;border:2px solid var(--act);background:none;color:inherit;cursor:pointer}
-button.go{background:var(--act);color:var(--act-ink)}button.text{border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
-:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}[hidden]{display:none!important}
-.wrap{max-width:1040px;margin:auto;padding:0 max(16px,4vw)}
-.stage{background:var(--sun);color:var(--ink-stage);overflow:hidden;position:relative}.stage svg,.stage video{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}.stage.clip{background:#0b5f66;height:auto!important;aspect-ratio:16/9}.stage.clip video{position:absolute;inset:0;object-fit:cover;object-position:center}.pick .stage.clip{aspect-ratio:4/3}.face{position:absolute;right:10px;bottom:10px;width:24%;max-width:130px;padding:6px 6px 0;background:var(--sun);border-radius:12px}.face svg{height:auto}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+/* ── DARK THEME (default) ── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0f; --surface: #171717; --surface-2: #242424; --border: rgba(255,255,255,0.10); --sheet: #1a1a1a;
+  --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.62); --text-muted: rgba(255,255,255,0.5);
+  --felt: #123a66; --felt-edge: #1f5a96;
+  --accent: #ffc93c; --accent-ink: #1b1400; --accent-text: #ffc93c;
+}
+/* ── LIGHT THEME ── */
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #f5f4f0; --surface: #ffffff; --surface-2: #eeede8; --border: rgba(0,0,0,0.12); --sheet: #ffffff;
+  --text-primary: #111110; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.55);
+  --felt: #1a5594; --felt-edge: #2b72bd;
+  --accent: #ffc93c; --accent-ink: #1b1400; --accent-text: #ffc93c;
+}
+:root { --bad: #e0483d; --font-disp: 'Syne', sans-serif; --font-mono: 'DM Mono', ui-monospace, Menlo, monospace; --nav-h: 52px; }
+html, body { min-height: 100%; background: var(--page); color: var(--text-primary); font-family: var(--font-mono); }
+body { font-size: 14px; line-height: 1.6; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* ── NAV ── */
+nav { position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h); background: #111110; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 1rem; z-index: 200; }
+.nav-logo { font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; white-space: nowrap; }
+.nav-logo strong { color: #fff; font-weight: 700; }
+.nav-right { display: flex; align-items: center; gap: 0.9rem; flex: none; }
+.btn-install { display: none; align-items: center; font: 11px var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.6); background: none; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.btn-install.ready { display: flex; }
+.theme-toggle { width: 44px; height: 24px; cursor: pointer; background: none; border: none; flex: none; }
+.theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
+[data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+.theme-toggle-thumb { width: 18px; height: 18px; border-radius: 50%; background: #666; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; }
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
+/* ── CONTROLS ── */
+h1 { font-family: var(--font-disp); font-weight: 800; font-size: min(34px, 9vw); letter-spacing: -0.02em; line-height: 1.05; }
+h2 { font-family: var(--font-disp); font-weight: 700; font-size: 20px; line-height: 1.2; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.cap { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); font-weight: 400; }
+button.b { min-height: 46px; padding: 8px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font: 500 14px/1.2 var(--font-mono); cursor: pointer; }
+button.b:disabled { opacity: 0.45; cursor: default; }
+button.b.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 11px; padding: 4px; }
+.seg button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: 14px var(--font-mono); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg button:disabled { opacity: 0.4; }
+input { width: 100%; min-height: 46px; font: 16px var(--font-mono); color: var(--text-primary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; outline: none; }
+input:focus { border-color: var(--accent); }
+input::placeholder { color: var(--text-muted); }
+@media (max-height: 430px) { :root { --nav-h: 40px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<style>
+/* The names this page's markup and sketches use, on the site's tokens. */
+:root { --act: var(--accent); --act-ink: var(--accent-ink); --soft: var(--text-secondary); --rule: var(--border); --panel: var(--surface-2); --good: light-dark(#0b6b45,#6fe0ac); --bad: light-dark(#b3261e,#ff9d92); --ink-stage: #24131a; --skin: #a9683f; --skin-shade: #8a5230; --line: #6d3c20; --hair: #24131a; --lip: #6b2a22; --shirt: #1a5594; --shirt-edge: #123a66; }
+html { scroll-padding-top: calc(var(--nav-h) + 48px); }
+h1, h2, h3 { text-wrap: balance; } h3 { font-family: var(--font-disp); font-weight: 700; font-size: 16px; line-height: 1.25; } #play h1, #play h2 { font-size: min(28px, 7.4vw); font-weight: 800; }
+main button { min-height: 46px; padding: 8px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font: 500 14px/1.25 var(--font-mono); cursor: pointer; }
+main button:disabled { opacity: 0.45; cursor: default; }
+main button.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+main button.text { background: none; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; padding-inline: 6px; color: var(--text-secondary); }
+.stage{background:#e8e5db;color:var(--ink-stage);overflow:hidden;position:relative}.stage svg,.stage video{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}.stage.clip{background:#0b5f66;height:auto!important;aspect-ratio:16/9}.stage.clip video{position:absolute;inset:0;object-fit:cover;object-position:center}.pick .stage.clip{aspect-ratio:4/3}.face{position:absolute;right:10px;bottom:10px;width:24%;max-width:130px;padding:6px 6px 0;background:var(--sun);border-radius:12px}.face svg{height:auto}
 </style></head><body>
+<nav>
+  <a class="nav-logo" href="/"><strong>davenn</strong><span class="dc">dotcom</span></a>
+  <div class="nav-right">
+    <button class="theme-toggle" id="theme" title="Toggle light/dark mode" aria-label="Toggle theme"><div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div></button>
+    <button class="btn-install" id="btn-install" aria-label="Install" title="Install">⊕&nbsp;Install</button>
+  </div>
+</nav>
 <style>
-.hero{background:var(--sun);color:var(--ink-stage)}
-.hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:0 32px;align-items:end}
-.ask{align-self:center;padding:28px 0;display:grid;gap:14px}.ask h1{font-size:clamp(32px,5vw,46px)}
-input{font:500 17px/1.2 Figtree,system-ui,sans-serif;width:100%;min-height:52px;padding:12px 16px;border-radius:12px;border:2px solid var(--ink-stage);background:#fff;color:#24131a}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:8px 14px;border-radius:22px;border-color:var(--rule);font-weight:500}.chips button[aria-pressed=true]{background:var(--act);color:var(--act-ink);border-color:var(--act)}
-.hero .chips button{border-color:#24131a;background:#fff3;color:#24131a}
-.hero .stage{height:min(360px,46vh);border-radius:16px;margin-block:10px 24px}.hero .word{font:700 22px Gabarito,sans-serif;padding-top:16px}
-@media(max-width:640px){.hero .wrap{grid-template-columns:1fr}.ask{padding:22px 0 12px}.hero .stage{height:210px;margin-block:0 20px}.hero .word{display:none}}
-.note{background:var(--panel);font-size:15px}.note .wrap{padding-block:12px}
-.home{padding-block:32px 56px;display:grid;gap:40px}
-.headrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-.rows{list-style:none;margin:10px 0 0;padding:0;border-top:2px solid var(--ink)}
-.rows li{padding:16px 0;border-bottom:1px solid var(--rule);display:grid;gap:10px}
-.rows small{color:var(--soft);font-size:15px}.acts{display:flex;flex-wrap:wrap;gap:8px}
-.move{display:flex;gap:8px}.move button{min-width:48px;padding:8px 12px}
-#maker{display:grid;gap:16px;padding:18px;background:var(--panel);border-radius:16px;margin-top:14px}#maker h3{margin-top:4px}#maker label{display:grid;gap:6px;font-weight:600}
+#home { max-width: 760px; margin: 0 auto; padding: calc(var(--nav-h) + 12px) 14px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+#home section { display: block; } #home section > h2 { margin-bottom: 4px; }
+.ask { display: grid; gap: 10px; } #heroStage { height: min(300px, 42vh); border-radius: 11px; } .word { font-size: 13px; color: var(--text-secondary); } .word:empty { display: none; }
+@media (min-width: 700px) { .hero { display: grid !important; grid-template-columns: 1fr 1.15fr; gap: 14px; align-items: center; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 40px; padding: 6px 13px; border-radius: 20px; font-size: 13px; font-weight: 400; } .chips button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+.headrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.rows { list-style: none; margin-top: 6px; } .rows li { padding: 14px 0; border-top: 1px solid var(--border); display: grid; gap: 8px; } .rows li:last-child { padding-bottom: 2px; } .rows small { color: var(--text-secondary); font-size: 12.5px; line-height: 1.55; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; } .move { display: flex; gap: 8px; } .move button { min-width: 46px; }
+#maker { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 11px; margin: 10px 0; } #maker label { display: grid; gap: 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); } #maker h3 { margin: 8px 0 6px; }
+.soft { color: var(--text-secondary); font-size: 12.5px; line-height: 1.65; }
+/* ── LESSONS ── */
+#play { max-width: 640px; min-height: 100vh; min-height: 100dvh; margin: auto; padding: calc(var(--nav-h) + 8px) 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; } #play[hidden] { display: none; }
+.top { display: flex; align-items: center; gap: 10px; } .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+#card { display: grid; gap: 12px; } #card > .stage { height: min(46vh, 380px); border-radius: 14px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } main .pick { padding: 0; overflow: hidden; } .pick .stage { height: min(27vh, 220px); } .pick b { display: block; padding: 8px; font-weight: 500; }
+main .opts .right { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); } main .opts .wrong { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+ol { padding-left: 22px; } #order-tiles { min-height: 52px; padding: 8px; border: 1px dashed var(--text-muted); border-radius: 11px; }
+.gloss { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; } .gloss li { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 500; line-height: 1.25; } .gloss li small { display: block; font-weight: 400; color: var(--text-secondary); font-size: 12px; } .gloss li.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#foot { display: grid; gap: 10px; } #say { font-weight: 500; min-height: 22px; }
+.cam { position: relative; background: #111110; border-radius: 14px; overflow: hidden; aspect-ratio: 4/3; max-height: 50vh; width: 100%; } .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); } .cam .stage { position: absolute; right: 10px; top: 10px; width: 38%; height: 36%; border-radius: 10px; } .cam p { position: absolute; inset: auto 0 0; padding: 12px 14px; background: rgba(17,17,16,.88); color: #fff; font-weight: 500; }
+.checks { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; list-style: none; } .checks li { padding: 9px 5px; border: 1px solid var(--border); border-radius: 10px; text-align: center; font-size: 12.5px; line-height: 1.3; } .checks li.on { border-color: var(--good); color: var(--good); } .checks li.on::before { content: "✓ "; }
 </style>
 <main id="home">
- <section class="hero"><div class="wrap"><div class="ask"><h1>What do you want to sign?</h1><input id="find" type="search" placeholder="Try bath, milk or grandma" aria-label="Find a sign" autocomplete="off"><div class="chips" id="hits" aria-live="polite"></div></div><div><p class="word" id="heroWord"></p><div class="stage" id="heroStage"></div></div></div></section>
- <div class="note"><div class="wrap">The videos show real signers, from the ASL Signbank research dictionary. A Deaf ASL teacher hasn’t checked these lessons and instructions yet. Signs also vary by region and family.</div></div>
- <div class="wrap home">
-  <section id="fresh" hidden><div class="headrow"><p id="freshText"></p><button id="freshGo">Quick refresher</button></div></section>
-  <section><div class="headrow"><h2>Packs</h2><div class="acts"><button id="order">Change order</button><button id="make">Make your own</button></div></div>
+ <div><h1>Sign Buddy</h1><p class="sub" style="margin-top:6px">Everyday ASL, shown by real signers.</p></div>
+ <section class="hero box" style="display:grid"><div class="ask"><label class="cap" for="find">What do you want to sign?</label><input id="find" type="search" placeholder="Try bath, milk or grandma" aria-label="Find a sign" autocomplete="off"><div class="chips" id="hits" aria-live="polite"></div></div><div><p class="word" id="heroWord"></p><div class="stage" id="heroStage"></div></div></section>
+ <p class="soft">The videos come from the ASL Signbank research dictionary. A Deaf ASL teacher hasn’t checked these lessons and instructions yet. Signs also vary by region and family.</p>
+  <section class="box" id="fresh" hidden><div class="headrow"><p id="freshText"></p><button id="freshGo">Quick refresher</button></div></section>
+  <section class="box"><div class="headrow"><h2>Packs</h2><div class="acts"><button id="order">Change order</button><button id="make">Make your own</button></div></div>
    <div id="maker" hidden><label>Pack name<input id="packName" maxlength="40" autocomplete="off" placeholder="For example, Saturdays at our house"></label><div id="choose"></div><p id="makeSay" role="status"></p><div class="acts"><button class="go" id="packSave">Save pack</button><button id="packCancel">Cancel</button></div></div>
    <ul class="rows" id="packs"></ul></section>
-  <section><h2>Sentences</h2><p style="margin-top:8px">ASL has its own grammar, and a lot of it is on your face. Each of these takes about a minute, and you can start any time.</p><ul class="rows" id="rules"></ul><p class="soft" style="margin-top:12px">For more on ASL grammar, see <a href="https://lifeprint.com/asl101/topics/sentencetypes.htm" style="color:inherit">Lifeprint’s guide to sentence types</a>.</p></section>
-  <section><h2>Credits</h2><p style="margin-top:8px">Sign Buddy is free and always will be.</p><p class="soft" style="margin-top:8px">Sign videos: Hochgesang, J. A., Crasborn, O., &amp; Lillo-Martin, D. (2017–2026). <a href="https://aslsignbank.com" style="color:inherit">ASL Signbank</a>. <a href="https://doi.org/10.6084/m9.figshare.9741788" style="color:inherit">doi.org/10.6084/m9.figshare.9741788</a>. Used under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" style="color:inherit">CC BY-NC-SA 4.0</a>. The clips were trimmed, silenced and resized, mostly by the <a href="https://github.com/yahelil/Signflow" style="color:inherit">Signflow</a> project, and each sign links to its original entry. ASL Signbank doesn’t endorse this app. The lessons here are shared under the same license.</p></section>
-  <p><a href="/" style="color:inherit">More apps on davenn.com</a></p>
+  <section class="box"><h2>Sentences</h2><p style="margin-top:8px">ASL has its own grammar, and a lot of it is on your face. Each of these takes about a minute, and you can start any time.</p><ul class="rows" id="rules"></ul><p class="soft" style="margin-top:12px">For more on ASL grammar, see <a href="https://lifeprint.com/asl101/topics/sentencetypes.htm" style="color:inherit">Lifeprint’s guide to sentence types</a>.</p></section>
+  <section class="box"><h2>Credits</h2><p style="margin-top:8px">Sign Buddy is free and always will be.</p><p class="soft" style="margin-top:8px">Sign videos: Hochgesang, J. A., Crasborn, O., &amp; Lillo-Martin, D. (2017–2026). <a href="https://aslsignbank.com" style="color:inherit">ASL Signbank</a>. <a href="https://doi.org/10.6084/m9.figshare.9741788" style="color:inherit">doi.org/10.6084/m9.figshare.9741788</a>. Used under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" style="color:inherit">CC BY-NC-SA 4.0</a>. The clips were trimmed, silenced and resized, mostly by the <a href="https://github.com/yahelil/Signflow" style="color:inherit">Signflow</a> project, and each sign links to its original entry. ASL Signbank doesn’t endorse this app. The lessons here are shared under the same license.</p></section>
   <p><button class="text" id="wipe">Reset what I’ve learned</button><span id="sure" hidden>Erase your learning history? Your packs stay. <button class="text" id="wipeYes">Erase</button><button class="text" id="wipeNo">Keep it</button></span></p>
- </div>
 </main>
-<style>
-#play{max-width:720px;min-height:100dvh;margin:auto;padding:12px max(16px,3vw) 24px;display:flex;flex-direction:column;gap:14px}
-.top{display:flex;align-items:center;gap:12px}.bar{flex:1;height:10px;border-radius:5px;background:var(--rule);overflow:hidden}.bar i{display:block;height:100%;background:var(--good);transition:width .3s}
-#card{display:grid;gap:14px}#card>.stage{height:min(46vh,380px);border-radius:16px}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.opts button{border-color:var(--rule)}
-.pick{padding:0;overflow:hidden}.pick .stage{height:min(27vh,220px)}.pick b{display:block;padding:8px}
-.opts .right{border-color:var(--good);box-shadow:inset 0 0 0 2px var(--good)}.opts .wrong{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
-ol{margin:0;padding-left:22px}#order-tiles{min-height:52px;padding:8px;border:2px dashed var(--rule);border-radius:12px}.gloss{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.gloss li{padding:8px 12px;border-radius:10px;border:2px solid var(--rule);font-weight:600;line-height:1.2}.gloss li small{display:block;font-weight:500;color:var(--soft);font-size:14px}.gloss li.on{border-color:var(--act);background:var(--panel)}
-#foot{display:grid;gap:10px}#say{font-weight:600;min-height:26px}
-.cam{position:relative;background:#120a18;border-radius:16px;overflow:hidden;aspect-ratio:4/3;max-height:50vh;width:100%}.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.cam .stage{position:absolute;right:10px;top:10px;width:38%;height:36%;border-radius:10px}.cam p{position:absolute;inset:auto 0 0;padding:12px 16px;background:#120a18e0;color:#fff;font-weight:600}
-.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;padding:0;margin:0}.checks li{padding:10px 6px;border:2px solid var(--rule);border-radius:10px;text-align:center;font-size:15px;line-height:1.2;font-weight:600}.checks li.on{border-color:var(--good);color:var(--good)}.checks li.on::before{content:"✓ "}
-.soft{color:var(--soft);font-size:15px}
-</style>
 <main id="play" hidden>
  <div class="top"><button class="text" id="quit">Close</button><div class="bar" role="progressbar" aria-label="Lesson progress" id="bar"><i></i></div></div>
  <div id="card"></div><div id="foot"><p id="say" role="status"></p><div class="acts" id="acts"></div></div>
 </main>
+<script>
+{ // theme switch and install button
+  const root = document.documentElement, icon = document.getElementById('toggle-icon'), ins = document.getElementById('btn-install'), show = () => icon.textContent = root.dataset.theme === 'light' ? '☀️' : '🌙'; let evt = null; show();
+  document.getElementById('theme').onclick = () => { const t = root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; try { localStorage.setItem('signbuddy_theme', t); } catch {} show(); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); evt = e; ins.classList.add('ready'); });
+  addEventListener('appinstalled', () => ins.classList.remove('ready'));
+  ins.onclick = () => { evt?.prompt(); evt = null; ins.classList.remove('ready'); };
+}
+</script>
 <script>globalThis.BASE = 'signbuddy/';</script>
 <script>
 // All lesson content. CLIPS says which ASL Signbank entry each clip in clips/ came from: [entry number, its name there].

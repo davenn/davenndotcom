@@ -82,7 +82,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Cribbage | `cribbage.html` (scorekeeper for 2 or 3, a game against one or two computers, and online games against one or two friends, as three icon tabs), `cribbage-cast.html` (the board on a TV, framed by Sheepshead's Cast receiver) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |
 | Buddy Brawl | `buddybrawl.html` (a fighting game with two modes, 1v1 and Party Brawl for up to eight: `?tv` is the big screen, which runs the game; without it the page is a phone controller; `?tv&phones` in a hidden frame runs a party with no TV). On the home grid but `noindex`, since its fighters are real people. `rumpus.html`, its first address, and `bonk.html`, once Bonk Arena, redirect to it | `bk_rooms` `bk_players` `bk_msgs` `bk_log` | `X-BK-Token`, a random per-phone token from `bk_new` / `bk_join`; no accounts |
 | Sheepshead | `sheepshead.html` (4–6 phones, house rules, play money, bots in empty seats), `sheepshead-cast.html` (the TV table, with a join QR code) | `sh_games` `sh_log` `sh_push` | `X-SH-Token`, a random per-seat token from `sh_new` / `sh_join`; the TV's `sh_watch` needs only the code |
-| Settlers of Silicon | `settlers.html` (a satirical settling game: against the computer, passing one phone, or online for 3-4 phones with bots in empty seats). Its rules are in the page and, for online games, in `api.php`; after changing either, run `node tools/test-settlers.mjs` | `st_games` `st_log` `st_push` (online only) | local only, except online games: a per-seat token in `X-ST-Token` |
+| Settlers of Silicon | `settlers.html` (a satirical settling game: against the computer, or online for 3-4 phones with bots in empty seats). Its rules are in the page and, for online games, in `api.php`; after changing either, run `node tools/test-settlers.mjs` | `st_games` `st_log` `st_push` (online only) | local only, except online games: a per-seat token in `X-ST-Token` |
 | Solitaire | `solitaire.html` (three-card Klondike, one undo; score is seconds plus moves, lowest wins; plays offline and posts scores later) | `so_scores` | none |
 | Cali's Movie List | `movielist.html` | `ml_movies` `ml_watched` `ml_draft_log` | — (anyone can add, remove or check off; drafts rate-limited per IP) |
 | Gifts (unlisted) | `gifts.html` | `gf_people` `gf_ideas` `gf_scan_log` | — (one shared list, open to anyone with the link, kept under the owner's Toolshare account by `gfOwner()`) |
@@ -245,6 +245,10 @@ Every app file follows the same shape. Match it when adding or editing one.
   Status colors are deliberately *not* themed and are always paired with a word,
   so red/green distinctions survive colorblind vision.
 - **DM Mono** from Google Fonts, preconnected, is the house typeface.
+- **The house look.** Every app should look like part of the site, at the owner's
+  request: the black 52px nav with the `davenndotcom` logo and theme switch, Syne
+  for headings, `#0f0f0f` / `#f5f4f0` pages, bordered rounded boxes, and one
+  accent color per app. Copy `sheepshead.html` when starting a new one.
 - **API base** is inconsistent across apps — some use `/api.php`, some the
   absolute `https://davenn.com/api.php`. Both work. Follow whatever the file you
   are editing already does rather than normalizing it as a drive-by.

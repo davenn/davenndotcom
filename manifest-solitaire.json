@@ -6,8 +6,8 @@
   "scope": "/solitaire.html",
   "start_url": "/solitaire.html",
   "display": "standalone",
-  "theme_color": "#1d3a5f",
-  "background_color": "#1d3a5f",
+  "theme_color": "#0f0f0f",
+  "background_color": "#0f0f0f",
   "icons": [
     {
       "src": "/icons/solitaire.svg",

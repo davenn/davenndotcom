@@ -1,70 +1,134 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Solitaire — davenn.com</title>
 <meta name="description" content="Three-card Klondike against the clock. Time plus moves, lowest score wins. Works offline.">
-<script>(function(){var t;try{t=localStorage.getItem('solitaire_theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))})()</script>
 <link rel="manifest" href="/manifest-solitaire.json">
 <link rel="icon" href="/icons/solitaire.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/solitaire-192.png">
-<meta name="theme-color" content="#1d3a5f">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+// Theme stamp before first paint, so there is no flash of the wrong theme.
+(function () {
+  try {
+    var t = localStorage.getItem('solitaire_theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root,[data-theme="light"]{--page:#2f5b8c;--surface:#fff;--surface-2:#eef2f7;--border:#c9d3df;--text-primary:#16202c;--text-secondary:#45566a;--text-muted:#5f7084;--bar:#1d3a5f;--slot:rgba(255,255,255,.28);--card:#fff;--ink:#16202c;--red:#c4201f;--edge:#9fb0c3}
-[data-theme="dark"]{--page:#14202e;--surface:#1b2837;--surface-2:#243446;--border:#3a4d63;--text-primary:#eef3f9;--text-secondary:#b9c7d6;--text-muted:#93a5b8;--bar:#0d1620;--slot:rgba(255,255,255,.2);--card:#e9edf2;--ink:#131c27;--red:#b81c1c;--edge:#7b8da1}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:var(--page);color:#fff;font:400 15px/1.45 'DM Mono',ui-monospace,Menlo,monospace;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none}
-:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
-[hidden]{display:none!important}
-header,footer{background:var(--bar);display:flex;align-items:center;gap:8px;padding:8px max(10px,env(safe-area-inset-left)) 8px max(10px,env(safe-area-inset-right))}
-header{padding-top:max(8px,env(safe-area-inset-top));justify-content:space-between}
-footer{padding-bottom:max(8px,env(safe-area-inset-bottom));justify-content:center}
-footer button{flex:1 1 0;max-width:180px;min-height:46px;border-radius:10px;background:rgba(255,255,255,.13);font-weight:500}
-footer button:disabled{opacity:.4;cursor:default}
-header dl{display:flex;gap:18px}
-header dt{font-size:12px;color:#c3d2e3}header dd{font-size:20px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
-header .b{min-width:46px;min-height:44px;border-radius:10px;background:rgba(255,255,255,.13);font-size:18px;letter-spacing:1px}
-#table{position:relative;flex:1 1 0;min-height:0;touch-action:none;overflow:hidden}
-.slot,.card{position:absolute;left:0;top:0;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.1)}
-.slot{border:2px solid var(--slot);display:grid;place-items:center;padding:0}
-.slot svg{width:45%;fill:var(--slot)}
-.card{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--edge);transition:transform .16s ease-out;cursor:pointer}
-.card.r{color:var(--red)}
-.card.drag{transition:none;z-index:900!important;box-shadow:0 0 0 1px var(--edge),0 10px 22px rgba(0,0,0,.35)}
-.card svg{fill:currentColor;position:absolute}
-.card b{position:absolute;left:7%;top:2%;font-size:calc(var(--w)*.44);line-height:1.05;letter-spacing:-.08em;font-weight:500}
-.card .s{width:31%;right:7%;top:6%}.card .m{width:58%;left:21%;bottom:8%}
-.card.down{background:#b5472f;box-shadow:0 0 0 1px #6f2818,inset 0 0 0 calc(var(--w)*.06) #f3e9df;cursor:default}
-.card.down>*{display:none}
-.card.no{animation:no .25s}@keyframes no{25%{margin-left:-4px}75%{margin-left:4px}}
-#say{position:absolute;left:0;right:0;bottom:8px;text-align:center;padding:0 16px;pointer-events:none;z-index:950}
-#say:not(:empty)::before{content:''}#say span{display:inline-block;background:var(--bar);padding:8px 14px;border-radius:10px}
-#veil{position:fixed;inset:0;background:rgba(8,16,26,.55);display:grid;place-items:center;padding:16px;z-index:1000}
-#veil.solid{background:var(--page)}
-#box{background:var(--surface);color:var(--text-primary);border-radius:16px;padding:22px 20px;width:min(430px,100%);max-height:100%;overflow:auto;display:grid;gap:14px}
-#box h1,#box h2{font-size:26px;line-height:1.15;font-weight:500}
-#box p{color:var(--text-secondary)}
-#box button,#box .btn{min-height:48px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-weight:500;padding:0 14px;color:inherit;text-decoration:none;display:grid;place-items:center}
-#box .go{background:#1d5fa8;border-color:#1d5fa8;color:#fff}
-#box input{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--text-muted);background:var(--surface);padding:0 12px;font-size:17px;user-select:text;-webkit-user-select:text}
-#box .big{font-size:44px;font-weight:500;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums}
-#box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#box td,#box th{padding:7px 4px;border-bottom:1px solid var(--border);text-align:right;font-weight:400}#box th{color:var(--text-muted);font-size:13px}#box td:nth-child(2),#box th:nth-child(2){text-align:left;width:60%}#box tr.me td{font-weight:500;color:#1d5fa8}[data-theme="dark"] #box tr.me td{color:#8fc1f5}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-height:420px){header{padding-top:4px;padding-bottom:4px}footer{padding-top:4px;padding-bottom:4px}footer button,header .b{min-height:38px}header dl div{display:flex;gap:7px;align-items:baseline}}
-@media (prefers-reduced-motion:reduce){.card{transition:none}.card.no{animation:none}}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+/* ── DARK THEME (default) ── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0f; --surface: #171717; --surface-2: #242424; --border: rgba(255,255,255,0.10); --sheet: #1a1a1a;
+  --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.62); --text-muted: rgba(255,255,255,0.5);
+  --felt: #123a66; --felt-edge: #1f5a96;
+  --accent: #4b93f7; --accent-ink: #04142b; --accent-text: #4b93f7;
+}
+/* ── LIGHT THEME ── */
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #f5f4f0; --surface: #ffffff; --surface-2: #eeede8; --border: rgba(0,0,0,0.12); --sheet: #ffffff;
+  --text-primary: #111110; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.55);
+  --felt: #1a5594; --felt-edge: #2b72bd;
+  --accent: #2466cf; --accent-ink: #ffffff; --accent-text: #2466cf;
+}
+:root { --bad: #e0483d; --font-disp: 'Syne', sans-serif; --font-mono: 'DM Mono', ui-monospace, Menlo, monospace; --nav-h: 52px; }
+html, body { height: 100%; background: var(--page); color: var(--text-primary); font-family: var(--font-mono); }
+body { font-size: 14px; line-height: 1.5; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* ── NAV ── */
+nav { position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h); background: #111110; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 1rem; z-index: 200; }
+.nav-logo { font-size: 13px; color: rgba(255,255,255,0.4); text-decoration: none; white-space: nowrap; }
+.nav-logo strong { color: #fff; font-weight: 700; }
+.nav-right { display: flex; align-items: center; gap: 0.9rem; flex: none; }
+.btn-install { display: none; align-items: center; font: 11px var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.6); background: none; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.btn-install.ready { display: flex; }
+.theme-toggle { width: 44px; height: 24px; cursor: pointer; background: none; border: none; flex: none; }
+.theme-toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #333; border: 1px solid #555; display: flex; align-items: center; padding: 0 3px; }
+[data-theme="light"] .theme-toggle-track { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+.theme-toggle-thumb { width: 18px; height: 18px; border-radius: 50%; background: #666; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; }
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(20px); background: #fff; }
+/* ── CONTROLS ── */
+h1 { font-family: var(--font-disp); font-weight: 800; font-size: min(34px, 9vw); letter-spacing: -0.02em; line-height: 1.05; }
+h2 { font-family: var(--font-disp); font-weight: 700; font-size: 20px; line-height: 1.2; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.cap { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); font-weight: 400; }
+button.b { min-height: 46px; padding: 8px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font: 500 14px/1.2 var(--font-mono); cursor: pointer; }
+button.b:disabled { opacity: 0.45; cursor: default; }
+button.b.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 11px; padding: 4px; }
+.seg button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: 14px var(--font-mono); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg button:disabled { opacity: 0.4; }
+input { width: 100%; min-height: 46px; font: 16px var(--font-mono); color: var(--text-primary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; outline: none; }
+input:focus { border-color: var(--accent); }
+input::placeholder { color: var(--text-muted); }
+@media (max-height: 430px) { :root { --nav-h: 40px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<style>
+body { display: flex; flex-direction: column; padding-top: var(--nav-h); -webkit-user-select: none; user-select: none; touch-action: manipulation; overscroll-behavior: none; }
+#stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 8px 10px; width: 100%; max-width: 900px; margin: 0 auto; }
+#stats div { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 6px 4px 5px; text-align: center; }
+#stats dt { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); line-height: 1.3; } #stats dd { font-size: 17px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; }
+footer { display: flex; gap: 6px; width: 100%; max-width: 900px; margin: 0 auto; padding: 8px 10px max(10px, env(safe-area-inset-bottom)); } footer button.b { flex: 1 1 0; padding: 4px; font-size: 13px; }
+/* ── TABLE ── */
+#table { position: relative; flex: 1 1 0; min-height: 0; margin: 0 6px; touch-action: none; overflow: hidden; border-radius: 18px; background: radial-gradient(ellipse at 50% 30%, var(--felt-edge), var(--felt) 70%); }
+.slot, .card { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); border-radius: calc(var(--w) * .11); }
+.slot { border: 1.5px solid rgba(255,255,255,.28); display: grid; place-items: center; background: none; } .slot svg { width: 42%; fill: rgba(255,255,255,.28); }
+.card { background: #fbfaf7; color: #161615; box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .16s ease-out; cursor: pointer; }
+.card.r { color: #c8261c; }
+.card.drag { transition: none; z-index: 900 !important; box-shadow: 0 10px 22px rgba(0,0,0,.45); }
+.card svg { fill: currentColor; position: absolute; }
+.card b { position: absolute; left: 8%; top: 4%; font-family: var(--font-disp); font-size: calc(var(--w) * .38); line-height: 1; letter-spacing: -.06em; font-weight: 700; }
+.card .s { width: 27%; right: 8%; top: 7%; } .card .m { width: 52%; right: 10%; bottom: 7%; }
+.card.down { background-color: #2f7a4d; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 2px #fbfaf7, 0 1px 2px rgba(0,0,0,.35); cursor: default; } .card.down > * { display: none; }
+.card.no { animation: no .25s; } @keyframes no { 25% { margin-left: -4px } 75% { margin-left: 4px } }
+#say { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; padding: 0 14px; pointer-events: none; z-index: 950; } #say span { display: inline-block; background: #111110; color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 10px; }
+/* ── SHEET ── */
+#veil { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 300; } #veil.solid { top: var(--nav-h); background: var(--page); }
+#box { background: var(--sheet); border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); width: 100%; max-width: 560px; max-height: 92%; overflow: auto; display: grid; gap: 10px; } .solid #box { align-self: center; border-radius: 14px; border: 1px solid var(--border); margin: 0 14px; background: var(--surface); }
+#box p { color: var(--text-secondary); font-size: 13px; line-height: 1.6; } #box p b { color: var(--text-primary); font-weight: 500; } #box .big { font: 800 44px/1 var(--font-disp); color: var(--text-primary); }
+#box input { margin-top: 6px; user-select: text; -webkit-user-select: text; }
+#box table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } #box td, #box th { padding: 8px 4px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 400; } #box th { color: var(--text-secondary); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; } #box td:nth-child(2), #box th:nth-child(2) { text-align: left; width: 50%; } #box tr.me td { color: var(--accent-text); font-weight: 500; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-height: 430px) { #stats { padding: 4px 10px; } #stats div { display: flex; justify-content: center; gap: 8px; align-items: baseline; padding: 1px; } #stats dd { font-size: 14px; } footer { padding-top: 4px; padding-bottom: 4px; } footer button.b { min-height: 36px; } }
 </style>
 </head>
 <body>
-<header><button class="b" id="menu" aria-label="Menu">···</button><dl><div><dt>Time</dt><dd id="tm">0:00</dd></div><div><dt>Moves</dt><dd id="mv">0</dd></div><div><dt>Score</dt><dd id="sc">0</dd></div></dl><button class="b" id="pause" aria-label="Pause">II</button></header>
+<nav>
+  <a class="nav-logo" href="/"><strong>davenn</strong><span class="dc">dotcom</span></a>
+  <div class="nav-right">
+    <button class="theme-toggle" id="theme" title="Toggle light/dark mode" aria-label="Toggle theme"><div class="theme-toggle-track"><div class="theme-toggle-thumb" id="toggle-icon">🌙</div></div></button>
+    <button class="btn-install" id="btn-install" aria-label="Install" title="Install">⊕&nbsp;Install</button>
+  </div>
+</nav>
+<dl id="stats"><div><dt>Time</dt><dd id="tm">0:00</dd></div><div><dt>Moves</dt><dd id="mv">0</dd></div><div><dt>Score</dt><dd id="sc">0</dd></div></dl>
 <main id="table"><div id="say" role="status"></div></main>
-<footer><button id="undo">Undo</button><button id="finish" hidden>Finish it</button><button id="new">New deal</button></footer>
+<footer><button class="b" id="undo">Undo</button><button class="b go" id="finish" hidden>Finish it</button><button class="b" id="new">New deal</button><button class="b" id="pause">Pause</button><button class="b" id="menu">Menu</button></footer>
 <div id="veil" hidden><div id="box" role="dialog" aria-modal="true"></div></div>
+<script>
+{ // theme switch and install button
+  const root = document.documentElement, icon = document.getElementById('toggle-icon'), ins = document.getElementById('btn-install'), show = () => icon.textContent = root.dataset.theme === 'light' ? '☀️' : '🌙'; let evt = null; show();
+  document.getElementById('theme').onclick = () => { const t = root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; try { localStorage.setItem('solitaire_theme', t); } catch {} show(); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); evt = e; ins.classList.add('ready'); });
+  addEventListener('appinstalled', () => ins.classList.remove('ready'));
+  ins.onclick = () => { evt?.prompt(); evt = null; ins.classList.remove('ready'); };
+}
+</script>
 <script>
 /* RULES:START  Three-card Klondike. A card is suit * 13 + rank (0 ace to 12 king); suits 0 spades, 1 hearts, 2 clubs, 3 diamonds.
    G: stock and waste (last is on top), f the four foundations by suit, t the seven columns, up how many cards of each
@@ -179,20 +243,19 @@ T.addEventListener('pointerup', drop); T.addEventListener('pointercancel', drop)
 function tap(L, el) { const to = L.from === 'f' ? null : home(G, L); if (to === null) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return; } turn(move(G, L, to)); }
 T.addEventListener('keydown', e => { const el = e.target.closest('.card'); if (!el || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); const c = +el.dataset.c; if (G.stock.includes(c)) return turn(draw(G)); const L = lift(G, c); if (L) tap(L, el); });
 $('undo').onclick = () => turn(undo(G)); $('finish').onclick = finish; $('menu').onclick = menu; $('pause').onclick = () => pause();
-$('new').onclick = () => { if (G.won || !G.moves) return fresh(); stop(); tick(); box('<h2>Deal a new game?</h2><p>This one won’t be scored.</p><div class="two"><button class="go" data-k="new">New deal</button><button data-k="x">Keep playing</button></div>'); };
+$('new').onclick = () => { if (G.won || !G.moves) return fresh(); stop(); tick(); box('<h2>Deal a new game?</h2><p>This one won’t be scored.</p><div class="two"><button class="b go" data-k="new">New deal</button><button class="b" data-k="x">Keep playing</button></div>'); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('veil').hidden && $('box').querySelector('[data-k=x]')) shut(); else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && $('veil').hidden) { e.preventDefault(); turn(undo(G)); } });
 
 // ---------- boxes
 function box(html, solid) { stop(); $('box').innerHTML = html; $('veil').hidden = false; $('veil').className = solid ? 'solid' : ''; ($('box').querySelector('.go') || $('box').querySelector('button'))?.focus({preventScroll: true}); }
 function shut() { $('veil').hidden = true; if (G.moves) start(); paint(); }
-function pause() { if (!$('veil').hidden || auto) return; if (!G.moves || G.won) return G.won ? 0 : menu(); save(); box(`<h2>Paused</h2><p>${clock(G.ms)}, ${G.moves} move${G.moves === 1 ? '' : 's'}. The cards are hidden while the clock is stopped.</p><button class="go" data-k="x">Keep playing</button>`, 1); }
+function pause() { if (!$('veil').hidden || auto) return; if (!G.moves || G.won) return G.won ? 0 : menu(); save(); box(`<h2>Paused</h2><p>${clock(G.ms)}, ${G.moves} move${G.moves === 1 ? '' : 's'}. The cards are hidden while the clock is stopped.</p><button class="b go" data-k="x">Keep playing</button>`, 1); }
 function fresh() { clearInterval(auto); auto = 0; G = deal(); told = false; say(''); $('veil').hidden = true; stop(); paint(); save(); }
 function menu() { if (auto) return; stop(); const s = stats();
-  box(`<h1>Solitaire</h1><p>Turn three at a time and go through the deck as often as you like. Tap a card to send it where it fits, or drag it.</p><p><b>Score is seconds plus moves. Lowest wins.</b> You can take back one move, and it still counts.</p><p>${s.won} won of ${s.played} played${s.best ? `. Your best: ${s.best}` : ''}</p><button class="go" data-k="x">${G.moves ? 'Keep playing' : 'Play'}</button><div class="two"><button data-k="board">Best scores</button><button data-k="theme">${document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'} colors</button></div><a class="btn" href="/">davenn.com</a>`, G.moves && !G.won); }
+  box(`<h1>Solitaire</h1><p>Turn three at a time and go through the deck as often as you like. Tap a card to send it where it fits, or drag it.</p><p><b>Score is seconds plus moves. Lowest wins.</b> You can take back one move, and it still counts.</p><p>${s.won} won of ${s.played} played${s.best ? `. Your best: ${s.best}` : ''}</p><button class="b go" data-k="x">${G.moves ? 'Keep playing' : 'Play'}</button><button class="b" data-k="board">Best scores</button>`, G.moves && !G.won); }
 function won() { stop(); const sc = score(G), s = stats(), best = !s.best || sc < s.best; if (!G.scored) { G.scored = 1; s.won++; if (best) s.best = sc; ls('stats', s); save(); }
-  box(`<h2>${best ? 'Your best yet' : 'You did it'}</h2><p class="big">${sc}</p><p>${clock(G.ms)} and ${G.moves} moves${best ? '' : `. Your best is ${s.best}`}</p>${G.sent ? '' : `<label>Name for the scoreboard<input id="nm" maxlength="12" value="${esc(ls('name') || '')}" style="margin-top:6px"></label><button class="go" data-k="post">Post my score</button>`}<button ${G.sent ? 'class="go"' : ''} data-k="new">Deal again</button><button data-k="board">Best scores</button>`); }
-$('box').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k === 'x') shut(); else if (k === 'new') fresh(); else if (k === 'board') board(); else if (k === 'back') G.won ? won() : menu(); else if (k === 'post') post();
-  else if (k === 'theme') { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('solitaire_theme', t); } catch {} menu(); } };
+  box(`<h2>${best ? 'Your best yet' : 'You did it'}</h2><p class="big">${sc}</p><p>${clock(G.ms)} and ${G.moves} moves${best ? '' : `. Your best is ${s.best}`}</p>${G.sent ? '' : `<label class="cap">Name for the scoreboard<input id="nm" maxlength="12" value="${esc(ls('name') || '')}"></label><button class="b go" data-k="post">Post my score</button>`}<button ${G.sent ? 'class="b go"' : 'class="b"'} data-k="new">Deal again</button><button class="b" data-k="board">Best scores</button>`); }
+$('box').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k === 'x') shut(); else if (k === 'new') fresh(); else if (k === 'board') board(); else if (k === 'back') G.won ? won() : menu(); else if (k === 'post') post(); };
 
 // ---------- the scoreboard. A score made offline waits on the phone and is posted next time there is a connection.
 const req = async (a, b) => { const r = await fetch(API + '?action=' + a, b && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(Error(), {refused: r.status === 400}); return j; };
@@ -200,7 +263,7 @@ let sending = null;
 const flush = () => sending ||= (async () => { let q = ls('queue') || []; while (q.length) { try { await req('so_save', q[0]); } catch (e) { if (!e.refused) break; } q = (ls('queue') || []).slice(1); ls('queue', q); } })().finally(() => sending = null);
 async function post() { const n = $('nm').value.trim(); if (!n) return $('nm').focus(); ls('name', n); if (!G.sent) { G.sent = 1; save(); ls('queue', [...(ls('queue') || []), {name: n, secs: Math.floor(G.ms / 1000), moves: G.moves}]); } board(); }
 async function board() {
-  const show = h => { $('box').innerHTML = `<h2>Best scores</h2>${h}<button class="go" data-k="back">Back</button>`; }; box(''); show('<p role="status">Looking…</p>'); const mine = $('box').firstChild;
+  const show = h => { $('box').innerHTML = `<h2>Best scores</h2>${h}<button class="b go" data-k="back">Back</button>`; }; box(''); show('<p role="status">Looking…</p>'); const mine = $('box').firstChild;
   await flush(); const wait = (ls('queue') || []).length, note = wait ? `<p>${wait} score${wait > 1 ? 's are' : ' is'} waiting to post. It happens by itself when you’re online.</p>` : '';
   try { const j = await req('so_board'), me = (ls('name') || '').toUpperCase(); if (mine !== $('box').firstChild) return;
     show((j.scores.length ? `<table><tr><th></th><th>Name</th><th>Time</th><th>Moves</th><th>Score</th></tr>${j.scores.map((s, i) => `<tr${s.name.toUpperCase() === me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(s.name)}</td><td>${clock(s.secs * 1000)}</td><td>${s.moves}</td><td>${s.score}</td></tr>`).join('')}</table>` : '<p>Nobody’s on the board yet.</p>') + note); }

@@ -6,8 +6,8 @@
   "scope": "/signbuddy.html",
   "start_url": "/signbuddy.html",
   "display": "standalone",
-  "theme_color": "#ffc93c",
-  "background_color": "#ffc93c",
+  "theme_color": "#0f0f0f",
+  "background_color": "#0f0f0f",
   "icons": [
     {
       "src": "/icons/signbuddy.svg",

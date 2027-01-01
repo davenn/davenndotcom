@@ -6,8 +6,8 @@
   "scope": "/settlers.html",
   "start_url": "/settlers.html",
   "display": "standalone",
-  "theme_color": "#24262b",
-  "background_color": "#24262b",
+  "theme_color": "#0f0f0f",
+  "background_color": "#0f0f0f",
   "icons": [
     {
       "src": "/icons/settlers.svg",
