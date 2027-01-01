@@ -6,6 +6,9 @@
   - The deploy workflow only fires a notification when this file changes in the push.
 -->
 
+## 2026-12-31
+New games: Settlers of Silicon, online for 3-4 players (davenn.com/settlers.html), and Solitaire (davenn.com/solitaire.html)
+
 ## 2026-10-08
 New app: WildcatsXC tracks Verona cross country results and rankings. davenn.com/wildcatsxc.html
 
