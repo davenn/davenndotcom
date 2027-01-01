@@ -12,7 +12,10 @@ grid, but `noindex`.
 The flow follows the multi-game machines found in bars: a menu of games, coin
 sizes, bills in, a ticket out, SEE PAYS and SPEED. The cards, sounds and layout
 are drawn or synthesised in the page. No manufacturer's name, logo, art or
-audio is used; keep it that way. The nine games are our own pick, not a
+audio is used; keep it that way. The look follows a photo the owner gave of a
+casino machine: a lit sign, a black-framed blue screen with its own row of
+touch keys (lit yellow when they work, blank grey when they do not), and a
+bronze cabinet with square HOLD buttons. The nine games are our own pick, not a
 documented factory menu. There is no light theme, because it is a machine's
 screen.
 
@@ -30,7 +33,11 @@ screen.
 3. **Money.** `S.bal` is in cents, so changing the coin size never rounds. A
    result is settled and saved before it is animated, and a hand waiting for a
    draw is saved in `S.live`, so a reload can neither undo a loss nor redeal.
-4. **Phases.** `bet`, `busy`, `hold`, `count`. The game, coin and bet can only
+4. **Controls.** Every button carries `data-act`, and `DO` maps that to what it
+   does, because the same action is on the screen and on the cabinet, as on a
+   real machine. A phone on its side hides the cabinet, so the game menu then
+   shows its own INSERT BILL, CASH OUT and SOUND.
+5. **Phases.** `bet`, `busy`, `hold`, `count`. The game, coin and bet can only
    change in `bet`. DEAL during `count` ends the count-up early.
 
 ## Pay tables

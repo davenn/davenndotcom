@@ -7,7 +7,7 @@
 <title>Video Poker — davenn.com</title>
 <meta name="description" content="A classic bartop video poker machine with nine games. Play money only.">
 <link rel="manifest" href="/manifest-videopoker.json">
-<meta name="theme-color" content="#00004a">
+<meta name="theme-color" content="#2a1a0c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Video Poker">
@@ -15,18 +15,20 @@
 <link rel="apple-touch-icon" href="/icons/videopoker-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Mono:wght@400;500&family=Rokkitt:wght@500;800&family=Zilla+Slab:wght@500&family=Saira+Semi+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <style>
-/* No light theme on purpose: this is a machine's screen, and it is always blue. */
+/* No light theme on purpose: this is a machine in a bar, and it looks the same day or night. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --navy: #00004a;
-  --blue: #0a16b4;
-  --yellow: #ffe93b;
-  --red: #c40d0d;
+  --navy: #11127c;
+  --blue: #0b1be0;
+  --yellow: #fff27a;
+  --red: #e8202a;
   --face: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
+  --crt: 'Saira Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --slab: 'Rokkitt', Rockwell, 'Roboto Slab', Georgia, serif;
 }
-html, body { height: 100%; overflow: hidden; background: #000; }
+html, body { height: 100%; overflow: hidden; background: #120b05; }
 body {
   font-family: var(--face); font-weight: 700; color: #fff;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -35,111 +37,124 @@ body {
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 [hidden] { display: none !important; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* ---- the cabinet ---- */
 #machine {
   position: fixed; inset: 0; display: flex; flex-direction: column;
-  max-width: 1180px; margin: 0 auto;
+  max-width: 1100px; margin: 0 auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #17171b;
+  background: linear-gradient(100deg, transparent 55%, rgba(255,205,110,.22) 72%, transparent 88%), linear-gradient(#8d6636, #6e4a22 60%, #4f3314);
 }
-#screen {
-  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
-  background: linear-gradient(#0d1bc4, #070f8c); padding: 6px;
-}
+#glass { flex: 0 0 clamp(62px, 10.5vh, 120px); background: #241608; padding: 5px 8px; }
+#glass { position: relative; min-height: 0; }
+#glass svg { display: block; width: 100%; height: 100%; }
+#sign { position: absolute; inset: 5px 11%; width: 78% !important; height: calc(100% - 10px) !important; }
+#bezel { flex: 1000 1 0; min-height: 0; max-height: 128vw; margin: 7px 6px 0; padding: 9px; border-radius: 13px; background: linear-gradient(#26262a, #0b0b0d); box-shadow: 0 1px 0 #b98c50, inset 0 0 6px #000; }
+#screen { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--blue); overflow: hidden; }
 
 /* ---- pay table ---- */
 #pays {
-  flex: 0 0 auto; display: grid; border: 2px solid var(--yellow); background: var(--navy);
+  flex: 0 0 auto; display: grid; border: 2px solid var(--yellow); background: var(--navy); font-family: var(--crt);
   color: var(--yellow); line-height: var(--lh, 1); grid-template-columns: minmax(0, 1fr) repeat(5, auto);
 }
 #pays > div { display: contents; }
-#pays span { padding: .17em .32em .13em; border-left: 2px solid var(--yellow); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pays span { padding: .08em .35em .04em; border-left: 2px solid var(--yellow); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #pays span:first-child { border-left: 0; text-align: left; overflow: hidden; }
-#pays span:first-child::after { content: ' ............................................................................................................................................................................................................................................................................................................'; opacity: .75; }
+#pays span:first-child::after { content: '................................................................................................................................................................................................................'; }
 #pays span.on { background: var(--red); }
 #pays .hit span { color: #fff; }
-#pays .hit span.on { background: #fff; color: var(--red); }
+#pays .hit span.on { background: #fff; color: #b00710; }
 #pays .flash span { animation: blink .5s steps(1) infinite; }
 @keyframes blink { 50% { color: transparent; } }
 
 /* ---- cards ---- */
 #msg {
-  flex: 0 0 auto; height: 1.5em; line-height: 1.5em; font-size: clamp(20px, 4.4vmin, 38px); font-weight: 800;
-  text-align: center; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
-  text-shadow: 2px 2px 0 #000;
+  flex: 0 0 auto; height: 1.3em; line-height: 1.35em; font-family: var(--crt); font-size: clamp(16px, 3.9vmin, 34px); font-weight: 800;
+  text-align: center; white-space: nowrap; overflow: hidden;
 }
-#cards { flex: 1 1 0; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; gap: 1.2cqw; }
-.slot {
-  --w: min(18.8cqw, (100cqh - 30px) * .714);
-  width: var(--w); flex: none; display: block; text-align: center;
-}
-.slot b { display: block; height: 28px; line-height: 28px; font-size: clamp(17px, calc(var(--w) * .27), 26px); font-weight: 800; color: var(--yellow); text-shadow: 2px 2px 0 #000; visibility: hidden; }
+#cards { flex: 1 1 0; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; gap: .9cqw; }
+.slot { --h: 22px; --w: min(19.1cqw, (100cqh - var(--h)) / 1.28); width: var(--w); flex: none; display: block; text-align: center; }
+.slot b { display: block; height: var(--h); line-height: var(--h); font-family: var(--crt); font-size: clamp(16px, calc(var(--w) * .19), 28px); font-weight: 800; color: #fff; visibility: hidden; }
 .slot.held b { visibility: visible; }
-.slot svg { display: block; width: 100%; height: auto; filter: drop-shadow(2px 3px 0 rgba(0,0,0,.45)); }
-.slot:focus-visible { outline-offset: -1px; }
+.slot svg { display: block; width: 100%; height: auto; }
+.slot:focus-visible { outline-offset: -2px; }
 
 /* ---- meters ---- */
-#meters { flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; gap: 0 14px; padding: 2px 6px 0; }
-#meters > * { font-size: clamp(20px, 5vmin, 42px); font-weight: 800; color: var(--yellow); text-shadow: 2px 2px 0 #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#meters { flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 0 6px; }
+#mBet { font-family: var(--crt); font-weight: 800; font-size: clamp(16px, 3.9vmin, 32px); }
+#mWin, #mCredit {
+  font-family: var(--slab); font-weight: 800; font-size: clamp(23px, 6vmin, 50px); line-height: 1.15; white-space: nowrap;
+  color: #e3141b; -webkit-text-stroke: .13em #ffd58a; paint-order: stroke fill; font-variant-numeric: lining-nums tabular-nums; text-align: left;
+}
 #mCredit { text-align: right; }
+
+/* ---- the touch keys along the bottom of the screen: lit yellow when they work, blank grey when not ---- */
+#touch { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr) 1.05fr repeat(3, 1fr); gap: 4px; padding: 3px 4px 5px; align-items: stretch; }
+.tk {
+  height: 44px; padding: 0 1px; line-height: 1; font-size: clamp(13px, 3.3vmin, 21px); color: #16160a; background: #fff07a;
+  border: solid; border-width: 2px 3px 3px 2px; border-color: #fffce0 #55532a #55532a #fffce0;
+}
+.tk:active { border-color: #55532a #fffce0 #fffce0 #55532a; }
+.tk:disabled { color: transparent; background: #8f97a3; border-color: #dfe4ea #3a3e46 #3a3e46 #dfe4ea; cursor: default; }
 #denom {
-  min-width: 2.3em; height: 1.45em; line-height: 1.3em; border-radius: 1em; padding: 0 .4em;
-  background: radial-gradient(#ffef7a, #e0a800); color: #7a0000; border: 2px solid #fff; text-shadow: none;
+  border: 2px solid #d99a25; border-radius: 50%; background: radial-gradient(#fffbe8 45%, #ffe3a0); font-family: var(--slab); font-weight: 800;
+  font-size: clamp(23px, 5.6vmin, 38px); line-height: 1; color: #e3141b; -webkit-text-stroke: .1em #ffbf5e; paint-order: stroke fill; padding: 0; height: 44px;
 }
+#denom:disabled { cursor: default; }
 
-/* ---- the button deck ---- */
-#deck { flex: 0 0 auto; padding: 8px; display: grid; gap: 7px; background: linear-gradient(#34343b, #17171b); border-top: 3px solid #6d6d76; }
-.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; }
+/* ---- the buttons on the cabinet ---- */
+#deck { flex: 1 0 auto; min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px; padding: 10px clamp(6px, 2.6vw, 16px); }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(4px, 1.8vw, 12px); }
 .key {
-  min-height: 46px; padding: 3px 4px; border-radius: 7px; line-height: 1; font-size: 16px; letter-spacing: .02em;
-  color: #16160f; background: linear-gradient(#fffef2, #d9d6bd); border: 1px solid #000;
-  box-shadow: inset 0 2px 0 #fff, 0 4px 0 #77745f;
+  min-height: 46px; padding: 3px; line-height: 1; font-size: clamp(13px, 3.6vw, 15px); color: #1b1813;
+  background: linear-gradient(#fffdf6, #e2dccd); border: 6px solid #141416; border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #8f897b, inset 0 -4px 5px rgba(0,0,0,.16), 0 1px 0 #c39a5c, 0 3px 5px rgba(0,0,0,.5);
 }
-.key:active, .key.down { transform: translateY(3px); box-shadow: inset 0 2px 0 #fff, 0 1px 0 #77745f; }
-.key small { display: block; font-size: 12px; font-weight: 700; margin-top: 3px; }
-.key:disabled { filter: brightness(.55); cursor: default; }
-#holds .key { min-height: 54px; font-size: 17px; }
-#holds .key.held { background: linear-gradient(#fff27d, #ffcf1c); }
-.main { grid-auto-columns: auto; grid-template-columns: 1fr 1fr 1.5fr; }
-.main .key { min-height: 62px; font-size: 21px; }
-#bDeal { background: linear-gradient(#ffe96a, #f3b400); box-shadow: inset 0 2px 0 #fff6b8, 0 4px 0 #8a6200; font-size: 26px; font-weight: 800; }
-
+.key:active { background: #fff8cf; box-shadow: inset 0 0 0 1px #8f897b, inset 0 3px 6px rgba(0,0,0,.35), 0 1px 0 #c39a5c; }
+.key small { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
+.key:disabled { background: linear-gradient(#b5ad9f, #958d80); color: #3a352c; cursor: default; }
+.key.change { background: linear-gradient(#f0353c, #b80f17); color: #fff; }
+#holds .key { min-height: 60px; font-size: 16px; }
+#holds .key.held { background: radial-gradient(#fffef0, #ffe262); }
+#acts .key { min-height: 62px; }
+#ticketSlot { display: grid; place-items: center; gap: 5px; justify-self: center; align-self: center; width: min(210px, 60%); padding: 6px 12px 9px; border-radius: 7px; background: linear-gradient(#2a2a2e, #0c0c0e); box-shadow: 0 1px 0 #b98c50, 0 3px 6px rgba(0,0,0,.5); font-family: var(--crt); font-size: 13px; }
+#ticketSlot i { color: #4fd36a; font-style: normal; }
+#ticketSlot::after { content: ''; width: 100%; height: 7px; border-radius: 3px; background: #000; box-shadow: inset 0 2px 2px #000, 0 1px 0 #55555c; }
+@media (max-height: 739px) { #ticketSlot { display: none; } }
+@media (max-height: 659px) { #glass { flex-basis: 46px; } #holds .key { min-height: 50px; } #acts .key { min-height: 52px; } }
+@media (min-width: 700px) {
+  #pays { grid-template-columns: minmax(0, 2.5fr) repeat(5, 1fr); }
+  .slot { --h: 30px; } .tk, #denom { height: 54px; } #touch { gap: 9px; padding: 4px 8px 8px; }
+  #bezel { margin: 10px 14px 0; padding: 16px; } .key { font-size: 18px; } .key small { font-size: 14px; } #holds .key { font-size: 20px; }
+}
 @media (orientation: landscape) {
-  #holds { display: none; }
-  #deck { grid-template-columns: 1.35fr 1fr; padding: 6px 8px 8px; }
-  .key, .main .key { min-height: 48px; font-size: 16px; }
-  #bDeal { font-size: 22px; }
+  #bezel { max-height: none; margin-top: 6px; padding: 10px; } #glass { flex-basis: 74px; }
+  #deck { flex: 0 0 auto; flex-direction: row; gap: 18px; padding: 9px 20px; } #deck .row { flex: 1; }
+  #holds .key, #acts .key { min-height: 58px; font-size: 15px; } #ticketSlot { display: none; }
 }
-@media (orientation: landscape) and (max-height: 480px) {
-  .key, .main .key { min-height: 40px; font-size: 14px; }
-  .key small { font-size: 11px; margin-top: 1px; }
-  #meters > * { font-size: 21px; } #msg { font-size: 19px; }
-  #screen { padding: 3px 6px; }
-  .slot { --w: min(18.8cqw, (100cqh - 20px) * .714); }
-  .slot b { height: 18px; line-height: 18px; font-size: 16px; }
-}
-@media (max-width: 699px) and (min-height: 760px) and (orientation: portrait) {
-  #holds .key { min-height: 66px; } .key { min-height: 52px; } .main .key { min-height: 74px; }
-}
-@media (min-width: 700px) and (orientation: portrait) {
-  .key { min-height: 64px; font-size: 22px; } .key small { font-size: 16px; }
-  #holds .key { min-height: 76px; font-size: 24px; }
-  .main .key { min-height: 88px; font-size: 30px; }
+/* A phone on its side: the screen is the whole machine. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #glass, #deck { display: none; } #bezel { margin: 0; padding: 5px; border-radius: 0; }
+  .slot { --h: 18px; } .tk, #denom { height: 44px; } #denom { font-size: 25px; } .tk { font-size: 15px; }
+  #mWin, #mCredit { font-size: 24px; line-height: 1; } #msg { height: 20px; line-height: 20px; }
 }
 
-/* ---- full-screen panels ---- */
-.panel { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: linear-gradient(#0d1bc4, #050a63); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
-.panel h1, .panel h2 { text-align: center; font-weight: 800; color: var(--yellow); text-shadow: 2px 2px 0 #000; font-size: clamp(24px, 6vmin, 44px); line-height: 1.05; }
-#grid { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(84px, 1fr); gap: 9px; max-height: 660px; }
-.game { border: 3px solid var(--yellow); border-radius: 10px; padding: 6px 4px; background: linear-gradient(var(--g1), var(--g2)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 0 #000; }
+/* ---- the game menu, on the same screen ---- */
+.panel { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: var(--blue); padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.panel h1, .panel h2 { text-align: center; font-weight: 800; color: var(--yellow); text-shadow: 2px 2px 0 #000; font-family: var(--crt); font-size: clamp(21px, 5vmin, 38px); line-height: 1.05; }
+#grid { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(58px, 1fr); gap: 7px; }
+.game { border: 3px solid var(--yellow); border-radius: 6px; padding: 3px; background: linear-gradient(var(--g1), var(--g2)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: 0 4px 0 #000; }
 .game:active { transform: translateY(3px); box-shadow: 0 1px 0 #000; }
-.game strong { font-size: clamp(19px, 5vmin, 34px); font-weight: 800; line-height: .98; text-shadow: 2px 2px 0 #000; }
+.game strong { font-size: clamp(18px, 4.6vmin, 32px); font-weight: 800; line-height: .98; text-shadow: 2px 2px 0 #000; }
 .game i { font-style: normal; font-size: clamp(14px, 2.6vmin, 19px); color: var(--yellow); line-height: 1.05; text-shadow: 1px 1px 0 #000; }
 .game.last { border-color: #fff; }
 .bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .bar .key.sel { background: linear-gradient(#fff27d, #ffcf1c); }
-.line { text-align: center; font-size: 20px; color: #fff; }
+.bar .key { border-width: 4px; min-height: 44px; font-size: 18px; }
+.line { text-align: center; font-size: 19px; line-height: 1.1; color: #fff; }
+#menuKeys { display: none; }
+@media (max-height: 739px) { .game i { display: none; } }
+@media (orientation: landscape) and (max-height: 560px) { #menuKeys { display: grid; } .panel { gap: 5px; } #grid { grid-auto-rows: minmax(50px, 1fr); } .panel .key { min-height: 42px; } .game i { display: none; } }
 .tribute { text-align: center; font-size: 20px; color: var(--yellow); }
 
 .veil { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,20,.8); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
@@ -165,44 +180,58 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 </head>
 <body>
 <main id="machine">
-  <div id="screen">
+  <div id="glass" aria-hidden="true"><svg viewBox="0 0 520 100" preserveAspectRatio="none">
+    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3b3b"/><stop offset=".5" stop-color="#d30d1a"/><stop offset="1" stop-color="#ff4a3a"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fc4ff"/><stop offset="1" stop-color="#1340d8"/></linearGradient></defs>
+    <rect width="520" height="100" rx="5" fill="url(#rg)"/>
+    <path d="M0 22L24 30L38 12L60 0M0 70L18 62L30 84L52 100M520 30L500 38L486 18L470 0M520 78L498 70L484 88L470 100M200 0L212 7L236 0M300 100L318 93L340 100" fill="none" stroke="#4a0408" stroke-width="2"/>
+    <rect x="42" y="9" width="436" height="82" fill="#08080c" stroke="#d77bff" stroke-width="4"/>
+    <rect x="50" y="17" width="420" height="66" fill="none" stroke="#35e06a" stroke-width="4"/>
+  </svg><svg id="sign" viewBox="44 10 432 80"><text x="260" y="67" text-anchor="middle" textLength="330" lengthAdjust="spacingAndGlyphs" font-family="Rokkitt, Rockwell, Georgia, serif" font-weight="800" font-size="56" fill="url(#bg)" stroke="#fff27a" stroke-width="5" paint-order="stroke" stroke-linejoin="round">VIDEO POKER</text>
+    <g id="signPips" stroke="#fff27a" stroke-width="5"></g></svg></div>
+  <div id="bezel"><div id="screen">
     <div id="pays" aria-label="Pay table"></div>
     <div id="msg" role="status"></div>
     <div id="cards"></div>
     <div id="meters">
       <span id="mWin"></span>
       <span id="mBet"></span>
-      <button id="denom"></button>
       <button id="mCredit"></button>
     </div>
-  </div>
+    <div id="touch">
+      <button class="tk" data-act="menu">MORE GAMES</button>
+      <button class="tk" data-act="help">SEE PAYS HELP</button>
+      <button class="tk" data-act="speed" id="bSpeed"></button>
+      <button id="denom" data-act="denom"></button>
+      <button class="tk" data-act="one">BET ONE</button>
+      <button class="tk" data-act="max">BET MAX</button>
+      <button class="tk" data-act="deal" id="bDeal">DEAL</button>
+    </div>
+    <section class="panel" id="menu" hidden>
+      <h1>TOUCH A GAME TO PLAY</h1>
+      <div id="grid"></div>
+      <p class="tribute" hidden></p>
+      <p class="line" id="menuCredit"></p>
+      <div class="bar" id="denoms" aria-label="Coin size"></div>
+      <div class="bar" id="menuKeys">
+        <button class="key change" data-act="change">INSERT BILL</button>
+        <button class="key" data-act="cash">CASH OUT</button>
+        <button class="key" data-act="vol"></button>
+      </div>
+    </section>
+  </div></div>
   <div id="deck">
     <div class="row" id="holds"></div>
-    <div class="row">
-      <button class="key" id="bMenu">MORE GAMES</button>
-      <button class="key" id="bHelp">SEE PAYS</button>
-      <button class="key" id="bSpeed"></button>
-      <button class="key" id="bVol"></button>
-      <button class="key" id="bCash">CASH OUT</button>
+    <div class="row" id="acts">
+      <button class="key change" data-act="change">INSERT BILL</button>
+      <button class="key" data-act="cash">CASH OUT</button>
+      <button class="key" data-act="vol"></button>
+      <button class="key" data-act="one">BET ONE CREDIT</button>
+      <button class="key" data-act="max">PLAY MAX</button>
+      <button class="key" data-act="deal">DEAL DRAW</button>
     </div>
-    <div class="row main">
-      <button class="key" id="bOne">BET ONE</button>
-      <button class="key" id="bMax">BET MAX</button>
-      <button class="key" id="bDeal">DEAL</button>
-    </div>
+    <div id="ticketSlot" aria-hidden="true"><span>COLLECT <i>&#9660;</i> TICKET</span></div>
   </div>
-
-  <section class="panel" id="menu" hidden>
-    <h1>TOUCH A GAME TO PLAY</h1>
-    <div id="grid"></div>
-    <p class="tribute" hidden></p>
-    <p class="line" id="menuCredit"></p>
-    <div class="bar" id="denoms" aria-label="Coin size"></div>
-    <div class="bar">
-      <button class="key" id="mInsert">INSERT BILL</button>
-      <button class="key" id="mCash">CASH OUT</button>
-    </div>
-  </section>
 
   <div class="veil" id="insert" hidden>
     <div class="box" role="dialog" aria-modal="true" aria-labelledby="insH">
@@ -346,77 +375,62 @@ const SUIT = [
   'M50 5C63 5 72 15 72 27C72 33 70 38 66 42C81 38 94 48 94 62C94 75 84 83 73 83C64 83 57 79 53 71C54 84 58 91 65 95H35C42 91 46 84 47 71C43 79 36 83 27 83C16 83 6 75 6 62C6 48 19 38 34 42C30 38 28 33 28 27C28 15 37 5 50 5Z',
   'M50 3C60 20 72 36 87 50C72 64 60 80 50 97C40 80 28 64 13 50C28 36 40 20 50 3Z'
 ];
-const pip = (s, x, y, z, flip) => `<path d="${SUIT[s]}" transform="translate(${x} ${y})${flip ? ' rotate(180)' : ''} scale(${z / 100}) translate(-50 -50)"/>`;
-// Pip positions: column (0 left, 1 middle, 2 right) and height (0 top to 1 bottom).
-const PIPS = [
-  [[1, 0], [1, 1]], [[1, 0], [1, .5], [1, 1]], [[0, 0], [2, 0], [0, 1], [2, 1]],
-  [[0, 0], [2, 0], [1, .5], [0, 1], [2, 1]], [[0, 0], [2, 0], [0, .5], [2, .5], [0, 1], [2, 1]],
-  [[0, 0], [2, 0], [1, .25], [0, .5], [2, .5], [0, 1], [2, 1]],
-  [[0, 0], [2, 0], [1, .25], [0, .5], [2, .5], [1, .75], [0, 1], [2, 1]],
-  [[0, 0], [2, 0], [0, .333], [2, .333], [1, .5], [0, .667], [2, .667], [0, 1], [2, 1]],
-  [[0, 0], [2, 0], [1, .167], [0, .333], [2, .333], [0, .667], [2, .667], [1, .833], [0, 1], [2, 1]]
-];
-// Half a court card, 58 wide and 60 tall, shown twice with one turned over.
-function court(r, s) {
-  const red = s % 2, a = red ? '#d4141c' : '#1b3fae', b = red ? '#1b3fae' : '#d4141c', y = '#ffd21f', k = '#1a1208';
-  const hair = r === 11 ? '#8a5a1e' : r === 10 ? '#f0b429' : '#c98a2b';
-  const robe = `<path d="M36 70V57Q39 45 53 42H75Q89 45 92 57V70Z" fill="${a}"/>
-    <path d="M36 62L52 43L58 42L42 70H36ZM92 62L76 43L70 42L86 70H92Z" fill="${y}"/>
-    <path d="M50 70L60 46H68L78 70Z" fill="${b}"/><path d="M64 48V70" stroke="${y}" stroke-width="3"/>
-    <g fill="${y}"><circle cx="58" cy="62" r="1.8"/><circle cx="70" cy="62" r="1.8"/></g>`;
-  const face = `<path d="M55 25Q55 44 64 46Q73 44 73 25Z" fill="#ffe6c7"/>
-    <path d="M57.500 31Q59.500 29.300 61.500 31M66.500 31Q68.500 29.300 70.500 31" fill="none" stroke-width="1"/>
-    <g fill="${k}" stroke="none"><circle cx="59.700" cy="32.600" r="1.150"/><circle cx="68.300" cy="32.600" r="1.150"/></g>
-    <path d="M64.300 32V37H62.500" fill="none" stroke-width=".8"/><path d="M61.500 40.500Q64 42 66.500 40.500" fill="none" stroke="#c01520" stroke-width="1.500"/>`;
-  let art;
-  if (r === 11) art = `<path d="M50 24Q46 38 52 43L56 38V24ZM78 24Q82 38 76 43L72 38V24Z" fill="${hair}"/>${robe}${face}
-    <path d="M55 36Q55 52 64 54Q73 52 73 36Q70 39.500 64 38.500Q58 39.500 55 36ZM61 41Q64 43.500 67 41Q64 39.800 61 41Z" fill="${hair}" fill-rule="evenodd"/>
-    <path d="M52 26L48 12L56 18L64 9L72 18L80 12L76 26Z" fill="${y}"/><path d="M52 26H76V22.500H52Z" fill="${b}"/>
-    <path d="M86 66V22L88 17L90 22V66ZM82.500 52H93.500V55H82.500Z" fill="#dfe6ef"/>`;
-  else if (r === 10) art = `<path d="M53 22Q44 34 47 52L56 48V24ZM75 22Q84 34 81 52L72 48V24Z" fill="${hair}"/>${robe}${face}
-    <path d="M55 30Q56 22 64 22Q72 22 73 30Q74 20 64 19Q54 20 55 30Z" fill="${hair}"/>
-    <path d="M53 22L51 13L58 17L64 11L70 17L77 13L75 22Q64 18 53 22Z" fill="${y}"/>
-    <g fill="#fff"><circle cx="51" cy="12.500" r="1.900"/><circle cx="64" cy="11" r="1.900"/><circle cx="77" cy="12.500" r="1.900"/></g>
-    <path d="M42 66Q45 58 43 51" fill="none" stroke="#1d7a34" stroke-width="2"/>
-    <g fill="${b}"><circle cx="43" cy="45" r="2.900"/><circle cx="39.500" cy="48.500" r="2.900"/><circle cx="46.500" cy="48.500" r="2.900"/></g><circle cx="43" cy="48" r="1.900" fill="${y}"/>`;
-  else art = `<path d="M52 23Q47 36 50 43Q55 44 57 38V23ZM76 23Q81 36 78 43Q73 44 71 38V23Z" fill="${hair}"/>${robe}${face}
-    <path d="M50 25Q50 14 64 13Q78 14 78 25Z" fill="${a}"/><path d="M49 25H79V21H49Z" fill="${y}"/>
-    <path d="M75 20Q88 18 88 9Q78 9 73 18Z" fill="${b}"/>
-    <path d="M40 68V28" fill="none" stroke="#7a4a12" stroke-width="2.400"/><path d="M40 16L43 28H37ZM41 29Q49 29 48 40Q44 36 41 37Z" fill="#dfe6ef"/>`;
-  const half = `<g stroke="${k}" stroke-width=".9" stroke-linejoin="round">${art}</g>`;
-  return `<rect x="35" y="8" width="58" height="124" fill="#fffbe9" stroke="#1b3fae" stroke-width="1.200"/>${half}<g transform="rotate(180 64 70)">${half}</g>
-    <path d="M36 70H92" stroke="${y}" stroke-width="2.500"/>`;
-}
-const frame = inner => `<svg viewBox="0 0 100 140" aria-hidden="true"><rect x=".5" y=".5" width="99" height="139" rx="6" fill="#fff" stroke="#111"/>${inner}</svg>`;
-const BACK = frame(`<rect x="5" y="5" width="90" height="130" rx="4" fill="#b01217"/><g fill="none" stroke="#ffd9a8" stroke-width="1.300">
-  <rect x="9" y="9" width="82" height="122" rx="3"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${10 + i * 10} 10L50 ${70}L${10 + i * 10} 130M10 ${10 + i * 15}L50 70L90 ${10 + i * 15}"/>`).join('')}</g>
-  <circle cx="50" cy="70" r="19" fill="#b01217" stroke="#ffd9a8" stroke-width="2"/><g fill="#ffd9a8">${pip(0, 50, 70, 24)}</g>`);
+const pip = (s, x, y, z) => `<path d="${SUIT[s]}" transform="translate(${x} ${y}) scale(${z / 100}) translate(-50 -50)"/>`;
+// The little portrait in a court card's top right corner, drawn in a 52 x 56 box.
+const collar = (a, b) => `<path d="M7 42L26 55L45 42L40 34H12Z" fill="${a}"/><path d="M7 42L26 55L45 42L42.500 38L26 49L9.500 38Z" fill="#ffd21f"/><path d="M12 35L26 45L40 35L37 32H15Z" fill="${b}"/>`;
+const ART = {
+  // King, facing front: battlement crown, long hair, beard.
+  11: `<path d="M9 16Q5 30 9 41L17 38V16ZM43 16Q47 30 43 41L35 38V16Z" fill="#b9a888"/><path d="M11 20Q9 30 12 39M41 20Q43 30 40 39" fill="none"/>
+    ${collar('#3f5fc4', '#d92028')}<path d="M15 15V29Q16 40 26 42Q36 40 37 29V15Z" fill="#ffe3c8"/>
+    <path d="M15 28Q16 46 26 47Q36 46 37 28Q32 33 26 30.500Q20 33 15 28ZM22 34.500Q26 37 30 34.500Q26 33 22 34.500Z" fill="#b9a888" fill-rule="evenodd"/>
+    <path d="M18 21Q20.500 19 23 21M29 21Q31.500 19 34 21M26.500 22L27.500 28H25" fill="none"/><g fill="#1a1208" stroke="none"><circle cx="20.700" cy="23.300" r="1.200"/><circle cx="31.300" cy="23.300" r="1.200"/></g>
+    <path d="M10 17V2H15.500V6H20V2H24V6H28V2H32V6H36.500V2H42V17Z" fill="#ffd21f"/><path d="M10 17V11H42V17Z" fill="#d92028"/>`,
+  // Queen, turned a little: pearls on the crown, a veil, a rose at the collar.
+  10: `<path d="M12 14Q3 30 8 44L18 40L17 16ZM40 14Q49 30 44 44L34 40L35 16Z" fill="#f2c14a"/><path d="M12 20Q8 31 11 41M40 20Q44 31 41 41" fill="none"/>
+    ${collar('#d92028', '#3f5fc4')}<path d="M16 15V27Q17 38 26 42Q35 38 36 27V15Z" fill="#ffe3c8"/>
+    <path d="M15 24Q17 14 26 14Q35 14 37 24L38 12H14Z" fill="#f2c14a"/>
+    <path d="M18.500 23Q21 21 23.500 23M28.500 23Q31 21 33.500 23M26.300 24V30H24.500" fill="none"/><g fill="#1a1208" stroke="none"><circle cx="21" cy="25" r="1.200"/><circle cx="31" cy="25" r="1.200"/></g>
+    <path d="M22.500 34Q24.500 32.500 26 33.500Q27.500 32.500 29.500 34Q26 37 22.500 34Z" fill="#d92028" stroke="none"/>
+    <path d="M13 14L10 3L18 8L26 1L34 8L42 3L39 14Q26 10 13 14Z" fill="#ffd21f"/><g fill="#fff"><circle cx="10" cy="3" r="2"/><circle cx="26" cy="2" r="2"/><circle cx="42" cy="3" r="2"/></g>
+    <circle cx="26" cy="49" r="4" fill="#d92028"/><path d="M24 49Q26 46.500 28 49Q26 51 24 49Z" fill="none"/>`,
+  // Jack, in profile to the left: a broad flat cap and curled hair.
+  9: `${collar('#d92028', '#3f5fc4')}<path d="M26 13H42Q45 28 46 36Q50 39 46 42Q42 43 41 39Q36 42 30 40Z" fill="#c9b48c"/><path d="M34 16Q37 28 36 39M39 16Q42 28 41 38" fill="none"/>
+    <path d="M14 13L12.500 20L8 27.500L11.500 29L10.800 32L12.500 33.500L11.800 36Q13 40.500 21 39L30 42V13Z" fill="#ffe3c8"/>
+    <path d="M14 20.500L19 19.500M11.500 32.500L16 32" fill="none"/><circle cx="16.500" cy="22.800" r="1.200" fill="#1a1208" stroke="none"/>
+    <path d="M7 3Q26 9 48 2L43 14Q27 18 12 14Z" fill="#3f5fc4"/><path d="M7 3Q26 9 48 2L47 5Q26 12 8.500 6.500Z" fill="#ffd21f"/><path d="M12 14Q27 18 43 14L43.800 11.500Q27 15 11.200 11.500Z" fill="#d92028"/>`,
+  // Ace: a quartered shield with a ribbon under it.
+  12: `<path d="M5 6L13 9L26 4L39 9L47 6Q44 14 46 22Q46 38 26 47Q6 38 6 22Q8 14 5 6Z" fill="#ffd21f"/>
+    <path d="M11 12L26 8V42Q11 35 11 22Z" fill="#6f95e8"/><path d="M41 12L26 8V42Q41 35 41 22Z" fill="#e0343b"/>
+    <g fill="#fff" stroke-width=".6">${pip(3, 18.500, 18, 11)}${pip(1, 33.500, 18, 11)}${pip(2, 19.500, 30, 10)}${pip(0, 32.500, 30, 10)}</g>
+    <path d="M4 40Q26 50 48 40L46 47L49 51Q26 58 3 51L6 47Z" fill="#fff6de"/><path d="M14 48.500Q26 52 38 48.500" fill="none"/>`
+};
+const frame = inner => `<svg viewBox="0 0 100 128" aria-hidden="true"><rect width="100" height="128" rx="7" fill="#fbfbf8"/>${inner}</svg>`;
+const BACK = frame(`<rect x="5" y="5" width="90" height="118" rx="4" fill="#b01217"/><g fill="none" stroke="#ffd9a8" stroke-width="1.300"><rect x="9" y="9" width="82" height="110" rx="3"/>${
+  Array.from({ length: 9 }, (_, i) => `<path d="M${10 + i * 10} 10L50 64L${10 + i * 10} 118M10 ${10 + i * 13.5}L50 64L90 ${10 + i * 13.5}"/>`).join('')}</g>
+  <circle cx="50" cy="64" r="18" fill="#b01217" stroke="#ffd9a8" stroke-width="2"/><g fill="#ffd9a8">${pip(0, 50, 64, 23)}</g>`);
 const faceCache = {};
 function cardSvg(c, wild) {
   const key = c + (wild ? 'w' : '');
   if (faceCache[key]) return faceCache[key];
-  const F = `font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif" font-weight="800"`;
+  const slab = `font-family="Rokkitt, Rockwell, Georgia, serif"`, ink = 'stroke="#1a1208" stroke-width=".9" stroke-linejoin="round"';
   let inner;
   if (c === 52) {
-    inner = `<text ${F} font-size="19" fill="#c40d0d" text-anchor="middle" x="50" y="22">JOKER</text>
-    <g stroke="#1a1208" stroke-width="1.400" stroke-linejoin="round">
+    inner = `<text ${slab} font-weight="800" font-size="23" fill="#d92028" text-anchor="middle" x="50" y="22">JOKER</text>
+    <g transform="translate(0 -9)"><g stroke="#1a1208" stroke-width="1.400" stroke-linejoin="round">
       <path d="M26 104Q30 88 50 86Q70 88 74 104L66 100L58 110L50 101L42 110L34 100Z" fill="#ffd21f"/>
-      <path d="M34 66Q34 88 50 90Q66 88 66 66Z" fill="#ffe6c7"/>
-      <path d="M33 68Q12 62 16 42Q30 42 40 54Q40 36 50 30Q60 36 60 54Q70 42 84 42Q88 62 67 68Q50 60 33 68Z" fill="#7a1fa8"/>
-      <path d="M40 54Q40 36 50 30Q60 36 60 54L58 64Q50 61 42 64Z" fill="#0b9a4a"/>
-      <g fill="#ffd21f"><circle cx="15" cy="42" r="4"/><circle cx="50" cy="29" r="4"/><circle cx="85" cy="42" r="4"/></g>
-      <path d="M41 79Q50 88 59 79Q50 82 41 79Z" fill="#c40d0d"/></g>
-      <circle cx="43" cy="72" r="2"/><circle cx="57" cy="72" r="2"/>
-      <text ${F} font-size="24" fill="#c40d0d" text-anchor="middle" x="50" y="131">WILD</text>`;
+      <path d="M34 66Q34 88 50 90Q66 88 66 66Z" fill="#ffe3c8"/>
+      <path d="M33 68Q12 62 16 42Q30 42 40 54Q40 40 50 36Q60 40 60 54Q70 42 84 42Q88 62 67 68Q50 60 33 68Z" fill="#7a1fa8"/>
+      <path d="M40 54Q40 40 50 36Q60 40 60 54L58 64Q50 61 42 64Z" fill="#0b9a4a"/>
+      <g fill="#ffd21f"><circle cx="15" cy="42" r="4"/><circle cx="50" cy="36" r="4"/><circle cx="85" cy="42" r="4"/></g>
+      <path d="M41 79Q50 88 59 79Q50 82 41 79Z" fill="#d92028"/></g>
+      <circle cx="43" cy="72" r="2"/><circle cx="57" cy="72" r="2"/></g>
+      <text ${slab} font-weight="800" font-size="24" fill="#d92028" text-anchor="middle" x="50" y="121">WILD</text>`;
   } else {
-    const r = c % 13, s = c / 13 | 0, col = s % 2 ? '#d4141c' : '#0c0c0c';
-    const idx = `<text ${F} font-size="38" x="${r === 8 ? 2 : 17}" y="33" ${r === 8 ? 'textLength="31" lengthAdjust="spacingAndGlyphs"' : 'text-anchor="middle"'}>${RANK[r]}</text>${pip(s, 17, 49, 24)}`;
-    let art;
-    if (r === 12) art = pip(s, 62, 84, 58);
-    else if (r > 8) art = court(r, s);
-    else art = PIPS[r].map(([x, y]) => pip(s, [47, 65, 83][x], 21 + y * 98, 21, y > .5)).join('');
-    if (wild) art = `${pip(s, 63, 40, 42)}<rect x="5" y="80" width="90" height="38" fill="#ffd21f" stroke="#c40d0d" stroke-width="3"/><text ${F} font-size="35" fill="#c40d0d" text-anchor="middle" x="50" y="111">WILD</text>`;
-    inner = `<g fill="${col}">${art}${idx}</g>`;
+    const r = c % 13, s = c / 13 | 0, col = s % 2 ? '#e8303a' : '#0c0c0c';
+    const index = `<text font-family="Zilla Slab, Rokkitt, Rockwell, Georgia, serif" font-weight="500" font-size="38" style="font-variant-numeric:lining-nums" ${r === 8 ? 'x="3" textLength="33" lengthAdjust="spacingAndGlyphs"' : 'x="20" text-anchor="middle"'} y="31">${RANK[r]}</text>${pip(s, 20, 47, 26)}`;
+    const art = ART[r] ? `<g transform="translate(43 6)" ${ink}>${ART[r]}</g>` : '';
+    const sign = wild ? `<rect x="42" y="10" width="54" height="27" fill="#ffd21f" stroke="#e8202a" stroke-width="2.500"/><text ${slab} font-weight="800" font-size="23" fill="#d1121b" text-anchor="middle" x="69" y="31" textLength="46" lengthAdjust="spacingAndGlyphs">WILD</text>` : '';
+    inner = `<g fill="${col}">${index}${pip(s, 57, 93, 47)}</g>${art}${sign}`;
   }
   return faceCache[key] = frame(inner);
 }
@@ -490,7 +504,7 @@ function light(key, flash) {
 }
 function drawMeters() {
   $('mWin').textContent = win === null ? '' : 'WIN ' + win;
-  $('mCredit').textContent = S.cash ? money(shownBal) : 'CREDIT ' + Math.floor(shownBal / S.denom);
+  $('mCredit').textContent = S.cash ? money(shownBal) : 'CREDITS ' + Math.floor(shownBal / S.denom);
   $('mCredit').setAttribute('aria-label', $('mCredit').textContent + '. Touch to switch between credits and dollars');
   $('denom').textContent = coin(S.denom);
   $('denom').setAttribute('aria-label', 'Coin size ' + coin(S.denom) + '. Touch to change');
@@ -508,19 +522,22 @@ function drawHeld(i) {
 }
 function drawKeys() {
   const bet = phase === 'bet', hold = phase === 'hold';
-  ['bMenu', 'bCash', 'bOne', 'bMax', 'denom'].forEach(id => $(id).disabled = !bet);
+  acts('menu', 'cash', 'one', 'max', 'denom').forEach(b => b.disabled = !bet || (!S.bal && b.dataset.act === 'cash'));
+  acts('change').forEach(b => b.disabled = !bet);
+  acts('deal').forEach(b => b.disabled = phase === 'busy');
   $('bDeal').textContent = hold ? 'DRAW' : 'DEAL';
-  $('bSpeed').innerHTML = 'SPEED<small>' + ['SLOW', 'NORMAL', 'FAST'][S.speed] + '</small>';
-  $('bVol').innerHTML = 'SOUND<small>' + ['OFF', 'LOW', 'HIGH'][S.vol] + '</small>';
+  $('bSpeed').innerHTML = 'SPEED<br>' + ['SLOW', 'NORMAL', 'FAST'][S.speed];
+  acts('vol').forEach(b => b.innerHTML = 'SOUND<small>' + ['OFF', 'LOW', 'HIGH'][S.vol] + '</small>');
   [...$('holds').children].forEach(k => k.disabled = !hold);
 }
+const acts = (...names) => [...document.querySelectorAll('[data-act]')].filter(b => names.includes(b.dataset.act));
 const say = t => { $('msg').textContent = t; };
 // The pay table's text is as large as both the width and the height allow.
 function fit() {
   const rows = Object.keys(G.pay).length, w = $('screen').clientWidth, h = $('screen').clientHeight;
-  const row = h * (h < 340 ? .45 : .52) / rows, fs = Math.max(9, Math.min(w / 21.5, row / 1.3, 32));
+  const row = h * (w > h ? .4 : .47) / rows, fs = Math.max(9, Math.min(w / 25, row / 1.13, 34));
   $('pays').style.fontSize = fs + 'px';
-  $('pays').style.setProperty('--lh', Math.max(1, Math.min(row / fs - .3, 1.55)));   // spare height opens the rows up
+  $('pays').style.setProperty('--lh', Math.max(1, Math.min(row / fs - .12, 1.35)));   // spare height opens the rows up
 }
 
 // ---- play ----
@@ -579,13 +596,14 @@ async function countUp(won) {
   win = won; shownBal = S.bal; drawMeters();
 }
 function pressDeal() {
+  if (menuUp()) return;
   if (phase === 'bet') deal();
   else if (phase === 'hold' && performance.now() > readyAt) draw();
   else if (phase === 'count') skipCount = true;
 }
 function setBet(n) { S.bet = n; win = null; save(); light(null); drawBet(); drawMeters(); snd.bet(n); }
-function betOne() { if (phase === 'bet') setBet(S.bet % 5 + 1); }
-function betMax() { if (phase === 'bet') { setBet(5); deal(); } }
+function betOne() { if (phase === 'bet' && !menuUp()) setBet(S.bet % 5 + 1); }
+function betMax() { if (phase === 'bet' && !menuUp()) { setBet(5); deal(); } }
 
 // ---- panels ----
 let lastFocus = null;
@@ -599,9 +617,10 @@ function drawMenu() {
   $('grid').innerHTML = GAMES.map(g => `<button class="game${g === G ? ' last' : ''}" data-g="${g.id}" style="--g1:${g.c[0]};--g2:${g.c[1]}"><strong>${g.name.toUpperCase()}</strong><i>${g.tag}</i></button>`).join('');
   $('denoms').innerHTML = DENOMS.map(d => `<button class="key${d === S.denom ? ' sel' : ''}" data-d="${d}" aria-pressed="${d === S.denom}">${coin(d)}</button>`).join('');
   $('menuCredit').textContent = S.bal ? `CREDIT ${Math.floor(S.bal / S.denom)} · ${money(S.bal)}` : 'INSERT A BILL TO BEGIN';
-  $('mCash').disabled = !S.bal;
+  drawKeys();
 }
 function showMenu() { if (phase !== 'bet') return; drawMenu(); $('menu').hidden = false; }
+const menuUp = () => !$('menu').hidden;
 function choose(id) {
   G = GAMES.find(g => g.id === id); S.game = id; S.started = true; save();
   shown = [-1, -1, -1, -1, -1]; held = [false, false, false, false, false]; win = null;
@@ -634,7 +653,7 @@ function help() {
 
 // ---- wiring ----
 $('cards').innerHTML = [0, 1, 2, 3, 4].map(() => `<button class="slot"><b>HELD</b>${BACK}</button>`).join('');
-$('holds').innerHTML = [1, 2, 3, 4, 5].map(i => `<button class="key" aria-label="Hold card ${i}">HOLD<small>CANCEL</small></button>`).join('');
+$('holds').innerHTML = [1, 2, 3, 4, 5].map(i => `<button class="key" aria-label="Hold card ${i}">HOLD<br>CANCEL</button>`).join('');
 $('bills').innerHTML = [5, 10, 20, 50, 100].map(d => `<button class="bill" data-b="${d}">$${d}<small>PLAY MONEY</small></button>`).join('');
 if (TRIBUTE) document.querySelectorAll('.tribute').forEach(p => { p.textContent = TRIBUTE; p.hidden = false; });
 
@@ -648,12 +667,15 @@ function press(box) {
   });
 }
 press($('cards')); press($('holds'));
-$('bDeal').onclick = pressDeal; $('bOne').onclick = betOne; $('bMax').onclick = betMax;
-$('bMenu').onclick = showMenu; $('bHelp').onclick = help;
-$('bCash').onclick = $('mCash').onclick = cashOut; $('mInsert').onclick = () => open('insert');
-$('bSpeed').onclick = () => { S.speed = (S.speed + 1) % 3; save(); drawKeys(); };
-$('bVol').onclick = () => { S.vol = (S.vol + 1) % 3; save(); wake(); drawKeys(); snd.hold(); };
-$('denom').onclick = () => { if (phase === 'bet') setDenom(DENOMS[(DENOMS.indexOf(S.denom) + 1) % DENOMS.length]); };
+const DO = {
+  deal: pressDeal, one: betOne, max: betMax, menu: showMenu, help, cash: cashOut,
+  change: () => { if (phase === 'bet') open('insert'); },
+  speed: () => { S.speed = (S.speed + 1) % 3; save(); drawKeys(); },
+  vol: () => { S.vol = (S.vol + 1) % 3; save(); wake(); drawKeys(); snd.hold(); },
+  denom: () => { if (phase === 'bet') setDenom(DENOMS[(DENOMS.indexOf(S.denom) + 1) % DENOMS.length]); }
+};
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => DO[b.dataset.act]());
+$('signPips').innerHTML = [[74, 1], [446, 0]].map(([x, s]) => `<g fill="${s ? '#ff3b46' : '#2b6bff'}" paint-order="stroke">${pip(s, x, 50, 30)}</g>`).join('');
 $('mCredit').onclick = () => { S.cash = !S.cash; save(); drawMeters(); };
 $('grid').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { snd.hit(); choose(b.dataset.g); } };
 $('denoms').onclick = e => { const b = e.target.closest('[data-d]'); if (b) setDenom(+b.dataset.d); };
@@ -663,7 +685,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { closeTop(); return; }
   if (!$('menu').hidden || [...document.querySelectorAll('.veil')].some(v => !v.hidden)) return;
-  const onKey = document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement !== $('bDeal');
+  const onKey = document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.dataset.act !== 'deal';
   if (e.key >= '1' && e.key <= '5') toggle(+e.key - 1);
   else if (e.key === 'b' || e.key === 'B') betOne();
   else if (e.key === 'm' || e.key === 'M') betMax();
