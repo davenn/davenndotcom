@@ -1,0 +1,28 @@
+{
+  "name": "Settlers of Silicon",
+  "short_name": "Silicon",
+  "description": "Cover a perfectly nice county in data centers.",
+  "id": "/settlers.html",
+  "scope": "/settlers.html",
+  "start_url": "/settlers.html",
+  "display": "standalone",
+  "theme_color": "#24262b",
+  "background_color": "#24262b",
+  "icons": [
+    {
+      "src": "/icons/settlers.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/settlers-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/settlers-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

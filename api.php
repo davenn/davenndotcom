@@ -148,6 +148,16 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sk_scores (
     INDEX idx_ms (ms)
 )");
 
+$pdo->exec("CREATE TABLE IF NOT EXISTS so_scores (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(12)  NOT NULL UNIQUE,
+    score      INT          NOT NULL,
+    secs       INT          NOT NULL,
+    moves      INT          NOT NULL,
+    created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_score (score)
+)");
+
 $pdo->exec("CREATE TABLE IF NOT EXISTS dt_scores (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     name          VARCHAR(60)  NOT NULL,
@@ -475,6 +485,42 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sh_log (
 // with the game, when the player turns notifications off or leaves the seat,
 // and when the push service says the subscription is gone.
 $pdo->exec("CREATE TABLE IF NOT EXISTS sh_push (
+    game_id    INT           NOT NULL,
+    seat       TINYINT       NOT NULL,
+    endpoint   VARCHAR(1000) NOT NULL,
+    p256dh     VARCHAR(100)  NOT NULL,
+    auth       VARCHAR(40)   NOT NULL,
+    created_at DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, seat)
+)");
+
+// Online games of Settlers of Silicon, one row per game, built like
+// sh_games: the whole game is one JSON document in `state`, changed under a
+// row lock and only ever sent trimmed to what one seat may see. Seat tokens
+// are kept in it only as SHA-256 hashes. Rows untouched for 60 days are
+// deleted when a new game is made.
+$pdo->exec("CREATE TABLE IF NOT EXISTS st_games (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    code       CHAR(5)    NOT NULL UNIQUE,
+    state      MEDIUMTEXT NOT NULL,
+    version    INT        NOT NULL DEFAULT 1,
+    created_at DATETIME   DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+
+// One row per attempt to make or join a Settlers of Silicon game, kept for a
+// day, so one address cannot mint games or guess codes without limit.
+$pdo->exec("CREATE TABLE IF NOT EXISTS st_log (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ip         VARCHAR(45) NOT NULL,
+    kind       VARCHAR(8)  NOT NULL,
+    created_at DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip (ip, kind, created_at)
+)");
+
+// Turn notifications for Settlers of Silicon: one browser push subscription
+// per seat of a game, kept and deleted as sh_push's are.
+$pdo->exec("CREATE TABLE IF NOT EXISTS st_push (
     game_id    INT           NOT NULL,
     seat       TINYINT       NOT NULL,
     endpoint   VARCHAR(1000) NOT NULL,
@@ -1705,6 +1751,44 @@ if ($method === 'POST' && $action === 'sk_save') {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM sk_scores WHERE ms < ?");
     $stmt->execute([$best]);
     echo json_encode(['success' => true, 'improved' => $improved, 'best' => $best, 'rank' => (int)$stmt->fetchColumn() + 1]); exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SOLITAIRE — LEADERBOARD
+// ══════════════════════════════════════════════════════════════
+
+// GET ?action=so_board — the ten best Solitaire scores of all time (no auth).
+// A score is seconds plus moves, so the lowest is first. One row per name,
+// holding that name's best game.
+if ($method === 'GET' && $action === 'so_board') {
+    $rows = $pdo->query("SELECT name, score, secs, moves FROM so_scores ORDER BY score ASC, id ASC LIMIT 10")->fetchAll();
+    foreach ($rows as &$r) foreach (['score', 'secs', 'moves'] as $k) $r[$k] = (int)$r[$k];
+    unset($r);
+    echo json_encode(['success' => true, 'scores' => $rows]); exit;
+}
+
+// POST ?action=so_save  body: { name, secs, moves } — no auth required.
+// The score is worked out here. A name keeps only its best game. Phones post
+// games finished offline later and may post one twice, which changes nothing.
+// Fewer than 60 moves is refused: 52 cards to put up and at least 8 draws to
+// see the whole deck. So is under 20 seconds.
+if ($method === 'POST' && $action === 'so_save') {
+    $body  = json_decode(file_get_contents('php://input'), true);
+    $name  = is_string($body['name'] ?? null) ? trim(mb_substr(trim(preg_replace('/[<>\p{C}]/u', '', $body['name']) ?? ''), 0, 12)) : '';
+    $secs  = intval($body['secs'] ?? 0);
+    $moves = intval($body['moves'] ?? 0);
+    if ($name === '' || $secs < 20 || $secs > 86400 || $moves < 60 || $moves > 20000) {
+        http_response_code(400); echo json_encode(['error' => 'Invalid input.']); exit;
+    }
+    $score = $secs + $moves;
+    $stmt = $pdo->prepare("SELECT score FROM so_scores WHERE name = ?");
+    $stmt->execute([$name]);
+    $old = $stmt->fetchColumn();
+    if ($old === false || $score < (int)$old) {
+        $pdo->prepare("INSERT INTO so_scores (name, score, secs, moves) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE score = VALUES(score), secs = VALUES(secs), moves = VALUES(moves)")
+            ->execute([$name, $score, $secs, $moves]);
+    }
+    echo json_encode(['success' => true, 'improved' => $old === false || $score < (int)$old]); exit;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -5747,10 +5831,10 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 }
 
 // ══════════════════════════════════════════════════════════════
-// JOIN CODES (Cribbage, Sheepshead, Buddy Brawl)
+// JOIN CODES (Cribbage, Sheepshead, Settlers of Silicon, Buddy Brawl)
 // ══════════════════════════════════════════════════════════════
 // Every game on the site that others join by code gets a four-digit one,
-// 1000-9999, unique across all three games' tables, so one code names one
+// 1000-9999, unique across all four games' tables, so one code names one
 // game and davenn.com/join?1234 (join/index.html, through join_find) can send
 // a phone to the right one. Codes made before this (letters and digits, five
 // or six long) still work in their own game.
@@ -5758,7 +5842,7 @@ if ($method === 'DELETE' && $action === 'xc_meet') {
 // game is deleted when its code comes up again. Buddy Brawl's rooms are
 // already gone after a day.
 function siteCodeTaken(PDO $pdo, string $code): bool {
-    foreach ([['cr_games', 'cr_push'], ['sh_games', 'sh_push']] as [$t, $push]) {
+    foreach ([['cr_games', 'cr_push'], ['sh_games', 'sh_push'], ['st_games', 'st_push']] as [$t, $push]) {
         $st = $pdo->prepare("SELECT id, updated_at < NOW() - INTERVAL 14 DAY AS stale FROM $t WHERE code = ?");
         $st->execute([$code]);
         $r = $st->fetch();
@@ -5791,7 +5875,7 @@ if ($method === 'GET' && $action === 'join_find') {
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['code'] ?? '')));
     if ($code === '' || strlen($code) > 6) { http_response_code(400); echo json_encode(['error' => 'A game code is four digits.']); exit; }
     crLimit($pdo, 'find', 60);
-    foreach ([['cr_games', 'cribbage'], ['sh_games', 'sheepshead'], ['bk_rooms', 'buddybrawl']] as [$t, $app]) {
+    foreach ([['cr_games', 'cribbage'], ['sh_games', 'sheepshead'], ['st_games', 'settlers'], ['bk_rooms', 'buddybrawl']] as [$t, $app]) {
         $st = $pdo->prepare("SELECT 1 FROM $t WHERE code = ?");
         $st->execute([$code]);
         if ($st->fetchColumn()) { echo json_encode(['app' => $app, 'url' => "/$app.html?join=$code"]); exit; }
@@ -7401,6 +7485,747 @@ if ($method === 'POST' && $action === 'sh_push') {
         shErr(400, 'That is not a push subscription this site can use.');
     }
     $pdo->prepare("REPLACE INTO sh_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
+        ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
+    echo json_encode(['on' => true]);
+    exit;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SETTLERS OF SILICON (online, three or four players)
+// ══════════════════════════════════════════════════════════════
+// The server runs online games: it lays out the board, rolls, holds every
+// hand, checks every move and sends each player only their own cards. Empty
+// seats are played by bots, which move when somebody looks (stTick), as in
+// Sheepshead. The rules are a port of the ENGINE block in settlers.html, kept
+// function for function; tools/test-settlers.mjs plays whole games through
+// both and fails if they ever disagree.
+// The game document ($D) holds the seats and, once started, G: the engine's
+// own state, in the same shape the page uses. Resources are numbered
+// 0 land, 1 power, 2 water, 3 influence, 4 chips.
+
+// ST-ENGINE:START
+const ST_COST = ['pipe' => [1,1,0,0,0], 'dc' => [1,1,1,1,0], 'campus' => [0,0,0,2,3], 'card' => [0,0,1,1,1]];
+const ST_RES = ['land', 'power', 'water', 'influence', 'chips'];
+const ST_WIN = 10;
+
+// Every random choice goes through here, so a test can replay another game's.
+function stRand(): float {
+    if (isset($GLOBALS['st_seq'])) return array_shift($GLOBALS['st_seq']) ?? throw new RuntimeException('out of random numbers');
+    return random_int(0, 999999999) / 1000000000;
+}
+function stRnd(int $n): int { return (int)floor(stRand() * $n); }
+function stShuffle(array $a): array {
+    for ($i = count($a) - 1; $i > 0; $i--) { $j = stRnd($i + 1); [$a[$i], $a[$j]] = [$a[$j], $a[$i]]; }
+    return $a;
+}
+function stPips(int $n): int { return $n ? 6 - abs(7 - $n) : 0; }
+
+// The board's shape: 19 tiles, 54 corners, 72 sides, and the sides with docks.
+function stBoard(): array {
+    static $B = null;
+    if ($B) return $B;
+    $H = $V = $E = $vk = $ek = [];
+    for ($r = -2; $r <= 2; $r++) for ($q = max(-2, -2 - $r); $q <= min(2, 2 - $r); $q++) $H[] = ['x' => sqrt(3) * ($q + $r / 2), 'y' => 1.5 * $r, 'v' => [], 'e' => []];
+    foreach ($H as $hi => $h) {
+        for ($i = 0; $i < 6; $i++) {
+            $a = M_PI / 180 * (60 * $i - 90); $x = $h['x'] + cos($a); $y = $h['y'] + sin($a);
+            $k = (int)round($x * 50) . ',' . (int)round($y * 50);
+            if (!isset($vk[$k])) { $vk[$k] = count($V); $V[] = ['x' => $x, 'y' => $y, 'h' => [], 'e' => [], 'n' => []]; }
+            $H[$hi]['v'][] = $vk[$k]; $V[$vk[$k]]['h'][] = $hi;
+        }
+        for ($i = 0; $i < 6; $i++) {
+            $a = $H[$hi]['v'][$i]; $b = $H[$hi]['v'][($i + 1) % 6]; $k = min($a, $b) . '-' . max($a, $b);
+            if (!isset($ek[$k])) { $ek[$k] = $n = count($E); $E[] = ['a' => $a, 'b' => $b, 'h' => []]; $V[$a]['e'][] = $n; $V[$b]['e'][] = $n; $V[$a]['n'][] = $b; $V[$b]['n'][] = $a; }
+            $H[$hi]['e'][] = $ek[$k]; $E[$ek[$k]]['h'][] = $hi;
+        }
+    }
+    $coast = [];
+    foreach ($E as $i => $e) if (count($e['h']) === 1) $coast[] = ['i' => $i, 'a' => atan2(($V[$e['a']]['y'] + $V[$e['b']]['y']) / 2, ($V[$e['a']]['x'] + $V[$e['b']]['x']) / 2)];
+    usort($coast, fn($p, $q) => $p['a'] <=> $q['a']);
+    return $B = ['hexes' => $H, 'verts' => $V, 'edges' => $E, 'docks' => array_map(fn($i) => $coast[$i]['i'], [0, 3, 7, 10, 13, 17, 20, 23, 27])];
+}
+function stNear(int $a, int $b): bool { $H = stBoard()['hexes']; return $a !== $b && (bool)array_intersect($H[$a]['v'], $H[$b]['v']); }
+
+// $players: [{ name, bot }]
+function stNewGame(array $players): array {
+    $n = count($players); $first = stRnd($n);
+    $tiles = stShuffle([0,0,0, 1,1,1,1, 2,2,2,2, 3,3,3,3, 4,4,4, -1]);
+    do { // no two of the busiest numbers, 6 and 8, side by side
+        $pool = stShuffle([2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12]);
+        $nums = array_map(function ($t) use (&$pool) { return $t < 0 ? 0 : array_pop($pool); }, $tiles);
+        $hot = array_keys(array_filter($nums, fn($x) => $x === 6 || $x === 8)); $bad = false;
+        foreach ($hot as $i) foreach ($hot as $j) if (stNear($i, $j)) $bad = true;
+    } while ($bad);
+    $kinds = stShuffle([0,1,2,3,4,-1,-1,-1,-1]);
+    $deck = stShuffle(array_merge(array_fill(0, 14, 'lobby'), ['permit', 'permit', 'bailout', 'bailout', 'corner', 'corner'], array_fill(0, 5, 'press')));
+    $order = array_map(fn($i) => ($first + $i) % $n, range(0, $n - 1));
+    return ['v' => 1, 'tiles' => $tiles, 'nums' => $nums, 'docks' => array_map(fn($e, $k) => ['e' => $e, 'k' => $k], stBoard()['docks'], $kinds),
+        'protest' => array_search(-1, $tiles, true), 'bank' => [19,19,19,19,19], 'deck' => $deck,
+        'P' => array_map(fn($p) => $p + ['res' => [0,0,0,0,0], 'cards' => [], 'fresh' => [], 'lobby' => 0, 'pipes' => [], 'dcs' => [], 'campuses' => []], $players),
+        'order' => array_merge($order, array_reverse($order)), 'step' => 0, 'last' => null, 'turn' => $order[0], 'phase' => 'setup', 'dice' => null, 'owe' => [],
+        'back' => null, 'free' => 0, 'used' => false, 'offers' => 0, 'longest' => null, 'biggest' => null, 'turns' => 0, 'winner' => null, 'ln' => 0, 'log' => []];
+}
+function stSay(array &$S, int $p, string $k, array $d = []): void {
+    $S['log'][] = ['i' => ++$S['ln'], 'p' => $p, 'k' => $k] + $d;
+    if (count($S['log']) > 60) array_shift($S['log']);
+}
+function stOwner(array $S, int $v): int { foreach ($S['P'] as $i => $p) if (in_array($v, $p['dcs'], true) || in_array($v, $p['campuses'], true)) return $i; return -1; }
+function stPipeOwner(array $S, int $e): int { foreach ($S['P'] as $i => $p) if (in_array($e, $p['pipes'], true)) return $i; return -1; }
+function stHas(array $p, array $c): bool { foreach ($c as $i => $n) if ($p['res'][$i] < $n) return false; return true; }
+function stPay(array &$S, int $pi, array $c): void { foreach ($c as $i => $n) { $S['P'][$pi]['res'][$i] -= $n; $S['bank'][$i] += $n; } }
+function stOpen(array $S, int $v): bool {
+    if (stOwner($S, $v) >= 0) return false;
+    foreach (stBoard()['verts'][$v]['n'] as $u) if (stOwner($S, $u) >= 0) return false;
+    return true;
+}
+function stSpots(array $S, int $pi): array {
+    $out = [];
+    foreach (stBoard()['verts'] as $v => $x) if (($S['phase'] === 'setup' || array_intersect($x['e'], $S['P'][$pi]['pipes'])) && stOpen($S, $v)) $out[] = $v;
+    return $out;
+}
+function stPipeSpots(array $S, int $pi): array {
+    $B = stBoard(); $out = []; $mine = $S['P'][$pi]['pipes'];
+    foreach ($B['edges'] as $e => $x) {
+        if (stPipeOwner($S, $e) >= 0) continue;
+        if ($S['phase'] === 'setup') { if ($x['a'] === $S['last'] || $x['b'] === $S['last']) $out[] = $e; continue; }
+        foreach ([$x['a'], $x['b']] as $v) { $o = stOwner($S, $v); if ($o === $pi || ($o < 0 && array_intersect($B['verts'][$v]['e'], $mine))) { $out[] = $e; break; } }
+    }
+    return $out;
+}
+function stRate(array $S, int $pi, int $r): int {
+    $E = stBoard()['edges']; $k = 4;
+    foreach ($S['docks'] as $d) if (stOwner($S, $E[$d['e']]['a']) === $pi || stOwner($S, $E[$d['e']]['b']) === $pi) $k = min($k, $d['k'] === $r ? 2 : ($d['k'] === -1 ? 3 : 4));
+    return $k;
+}
+function stPoints(array $S, int $pi, bool $hidden = true): int {
+    $p = $S['P'][$pi];
+    return count($p['dcs']) + 2 * count($p['campuses']) + ($S['longest'] === $pi ? 2 : 0) + ($S['biggest'] === $pi ? 2 : 0)
+        + ($hidden ? count(array_keys(array_merge($p['cards'], $p['fresh']), 'press', true)) : 0);
+}
+function stRun(array $S, int $pi): int { // longest unbroken pipeline; another player's building cuts it
+    $B = stBoard(); $mine = array_flip($S['P'][$pi]['pipes']); $own = []; $best = 0; $seen = []; $from = [];
+    foreach ($S['P'][$pi]['pipes'] as $e) foreach (['a', 'b'] as $k) { $v = $B['edges'][$e][$k]; $from[$v] = true; $own[$v] ??= stOwner($S, $v); }
+    $go = function (int $v, int $n) use (&$go, &$best, &$seen, $B, $mine, $own, $pi) {
+        $best = max($best, $n);
+        if ($n && $own[$v] >= 0 && $own[$v] !== $pi) return;
+        foreach ($B['verts'][$v]['e'] as $e) if (isset($mine[$e]) && !isset($seen[$e])) { $seen[$e] = 1; $x = $B['edges'][$e]; $go($x['a'] === $v ? $x['b'] : $x['a'], $n + 1); unset($seen[$e]); }
+    };
+    foreach (array_keys($from) as $v) $go($v, 0);
+    return $best;
+}
+function stAwards(array &$S): void {
+    $len = []; foreach ($S['P'] as $i => $_) $len[] = stRun($S, $i);
+    $top = max($len); $was = $S['longest'];
+    if ($was === null || $len[$was] < $top || $top < 5) { $w = array_keys($len, $top, true); $S['longest'] = $top >= 5 && count($w) === 1 ? $w[0] : null; }
+    if ($S['longest'] !== $was && $S['longest'] !== null) stSay($S, $S['longest'], 'longest', ['n' => $top]);
+    $arm = array_column($S['P'], 'lobby'); $most = max($arm); $had = $S['biggest'];
+    if ($most >= 3 && ($had === null || $arm[$had] < $most)) $S['biggest'] = array_search($most, $arm, true);
+    if ($S['biggest'] !== $had) stSay($S, $S['biggest'], 'biggest');
+}
+function stCheckWin(array &$S): void {
+    if ($S['phase'] !== 'setup' && $S['winner'] === null && stPoints($S, $S['turn']) >= ST_WIN) { $S['winner'] = $S['turn']; $S['phase'] = 'over'; stSay($S, $S['turn'], 'win'); }
+}
+function stVictims(array $S, int $pi, int $h): array {
+    $out = [];
+    foreach (stBoard()['hexes'][$h]['v'] as $v) { $o = stOwner($S, $v); if ($o >= 0 && $o !== $pi && !in_array($o, $out, true) && array_sum($S['P'][$o]['res']) > 0) $out[] = $o; }
+    return $out;
+}
+// Who has to do something now.
+function stWaiting(array $S): array {
+    if ($S['phase'] === 'over') return [];
+    if ($S['phase'] === 'discard') return array_keys($S['owe']);
+    return [$S['phase'] === 'setup' ? $S['order'][$S['step']] : $S['turn']];
+}
+function stProduce(array &$S, int $n): array {
+    $want = array_fill(0, count($S['P']), [0,0,0,0,0]); $H = stBoard()['hexes'];
+    foreach ($S['tiles'] as $h => $t) if ($t >= 0 && $S['nums'][$h] === $n && $h !== $S['protest'])
+        foreach ($H[$h]['v'] as $v) { $o = stOwner($S, $v); if ($o >= 0) $want[$o][$t] += in_array($v, $S['P'][$o]['campuses'], true) ? 2 : 1; }
+    for ($r = 0; $r < 5; $r++) {
+        if (array_sum(array_column($want, $r)) <= $S['bank'][$r]) continue;
+        $who = array_keys(array_filter($want, fn($w) => $w[$r] > 0));
+        foreach ($who as $i) $want[$i][$r] = count($who) === 1 ? $S['bank'][$r] : 0;
+    }
+    foreach ($want as $i => $w) foreach ($w as $r => $k) { $S['P'][$i]['res'][$r] += $k; $S['bank'][$r] -= $k; }
+    return $want;
+}
+function stVec($a): bool {
+    if (!is_array($a) || !array_is_list($a) || count($a) !== 5) return false;
+    foreach ($a as $n) if (!is_int($n) || $n < 0) return false;
+    return true;
+}
+
+// One move by player $pi. Changes $S and answers null, or answers why not.
+function stAct(array &$S, int $pi, array $a): ?string {
+    $t = $a['t'] ?? ''; $p = $S['P'][$pi];
+    $int = fn(string $k): int => is_int($a[$k] ?? null) ? $a[$k] : -99;
+    if (!in_array($pi, stWaiting($S), true)) return 'It’s not your turn.';
+    $main = $S['phase'] === 'main';
+    if ($S['phase'] === 'setup') {
+        if ($S['last'] === null) {
+            $v = $int('v');
+            if ($t !== 'dc' || !in_array($v, stSpots($S, $pi), true)) return 'Pick an open corner at least two sides from any other building.';
+            $S['P'][$pi]['dcs'][] = $v; $S['last'] = $v; stSay($S, $pi, 'dc');
+            if ($S['step'] >= count($S['P'])) foreach (stBoard()['verts'][$v]['h'] as $h) { $r = $S['tiles'][$h]; if ($r >= 0) { $S['P'][$pi]['res'][$r]++; $S['bank'][$r]--; } }
+            return null;
+        }
+        if ($t !== 'pipe' || !in_array($int('e'), stPipeSpots($S, $pi), true)) return 'Run the pipeline from the data center you just placed.';
+        $S['P'][$pi]['pipes'][] = $int('e'); $S['last'] = null; $S['step']++;
+        if ($S['step'] >= count($S['order'])) { $S['phase'] = 'roll'; $S['turn'] = $S['order'][0]; $S['turns'] = 1; }
+        return null;
+    }
+    if ($S['phase'] === 'discard') {
+        $c = $a['c'] ?? null;
+        if ($t !== 'discard' || !stVec($c) || array_sum($c) !== $S['owe'][$pi] || !stHas($p, $c)) return "Pick {$S['owe'][$pi]} to give up.";
+        stPay($S, $pi, $c); stSay($S, $pi, 'discard', ['n' => $S['owe'][$pi]]); unset($S['owe'][$pi]);
+        if (!$S['owe']) $S['phase'] = 'protest';
+        return null;
+    }
+    if ($S['phase'] === 'protest') {
+        $h = $int('h');
+        if ($t !== 'protest' || $h < 0 || $h > 18 || $h === $S['protest']) return 'Move the protest to a different tile.';
+        $v = stVictims($S, $pi, $h); $from = $int('from');
+        if ($v && !in_array($from, $v, true)) return 'Choose who to take a card from.';
+        $S['protest'] = $h; stSay($S, $pi, 'protest', ['h' => $h]);
+        if ($v) {
+            $bag = []; foreach ($S['P'][$from]['res'] as $r => $n) for ($k = 0; $k < $n; $k++) $bag[] = $r;
+            $r = $bag[stRnd(count($bag))]; $S['P'][$from]['res'][$r]--; $S['P'][$pi]['res'][$r]++; stSay($S, $pi, 'steal', ['q' => $from, 'r' => $r]);
+        }
+        $S['phase'] = $S['back'] ?: 'main'; $S['back'] = null; stCheckWin($S);
+        return null;
+    }
+    if ($t === 'play') {
+        $c = $a['c'] ?? ''; $r = $int('r'); $get = $a['get'] ?? null;
+        if ($S['used']) return 'One card a turn.';
+        $i = is_string($c) ? array_search($c, $p['cards'], true) : false; if ($i === false || $c === 'press') return 'You can’t play that now.';
+        if (!$main && $c !== 'lobby') return 'Roll first.';
+        if ($c === 'bailout') { $ok = stVec($get) && array_sum($get) === min(2, array_sum($S['bank'])); if ($ok) foreach ($get as $x => $n) if ($n > $S['bank'][$x]) $ok = false; if (!$ok) return 'Pick two resources the bank still has.'; }
+        if ($c === 'corner' && ($r < 0 || $r > 4)) return 'Pick a resource.';
+        if ($c === 'permit' && (count($p['pipes']) >= 15 || !stPipeSpots($S, $pi))) return 'There’s nowhere to run a pipeline.';
+        array_splice($S['P'][$pi]['cards'], $i, 1); $S['used'] = true; stSay($S, $pi, $c, $c === 'corner' ? ['r' => $r] : []);
+        if ($c === 'lobby') { $S['P'][$pi]['lobby']++; $S['back'] = $S['phase']; $S['phase'] = 'protest'; stAwards($S); stCheckWin($S); }
+        if ($c === 'bailout') foreach ($get as $x => $n) { $S['P'][$pi]['res'][$x] += $n; $S['bank'][$x] -= $n; }
+        if ($c === 'corner') foreach ($S['P'] as $j => $q) if ($j !== $pi) { $S['P'][$pi]['res'][$r] += $q['res'][$r]; $S['P'][$j]['res'][$r] = 0; }
+        if ($c === 'permit') $S['free'] = min(2, 15 - count($p['pipes']));
+        return null;
+    }
+    if ($S['phase'] === 'roll') {
+        if ($t !== 'roll') return 'Roll first.';
+        $S['dice'] = [1 + stRnd(6), 1 + stRnd(6)]; $n = array_sum($S['dice']);
+        if ($n === 7) {
+            stSay($S, $pi, 'roll', ['n' => $n]); $S['owe'] = [];
+            foreach ($S['P'] as $j => $q) { $k = array_sum($q['res']); if ($k > 7) $S['owe'][$j] = intdiv($k, 2); }
+            $S['phase'] = $S['owe'] ? 'discard' : 'protest'; $S['back'] = 'main';
+        } else { $S['phase'] = 'main'; $got = stProduce($S, $n); stSay($S, $pi, 'roll', ['n' => $n, 'got' => $got]); }
+        return null;
+    }
+    if (!$main) return 'Not now.';
+    if ($t === 'pipe') {
+        if (count($p['pipes']) >= 15) return 'You’ve used all 15 pipelines.';
+        if (!$S['free'] && !stHas($p, ST_COST['pipe'])) return 'A pipeline costs land and power.';
+        if (!in_array($int('e'), stPipeSpots($S, $pi), true)) return 'Pipelines must connect to your own.';
+        if ($S['free']) $S['free']--; else stPay($S, $pi, ST_COST['pipe']);
+        $S['P'][$pi]['pipes'][] = $int('e'); stSay($S, $pi, 'pipe'); if ($S['free'] && !stPipeSpots($S, $pi)) $S['free'] = 0;
+    } elseif ($t === 'dc') {
+        if (count($p['dcs']) >= 5) return 'All 5 data centers are in use. Upgrade one to get it back.';
+        if (!stHas($p, ST_COST['dc'])) return 'A data center costs land, power, water and influence.';
+        if (!in_array($int('v'), stSpots($S, $pi), true)) return 'Build on your own pipeline, two sides from any other building.';
+        stPay($S, $pi, ST_COST['dc']); $S['P'][$pi]['dcs'][] = $int('v'); stSay($S, $pi, 'dc');
+    } elseif ($t === 'campus') {
+        if (count($p['campuses']) >= 4) return 'You’ve built all 4 campuses.';
+        if (!stHas($p, ST_COST['campus'])) return 'A campus costs 2 influence and 3 chips.';
+        $i = array_search($int('v'), $p['dcs'], true); if ($i === false) return 'Upgrade one of your data centers.';
+        stPay($S, $pi, ST_COST['campus']); array_splice($S['P'][$pi]['dcs'], $i, 1); $S['P'][$pi]['campuses'][] = $int('v'); stSay($S, $pi, 'campus');
+    } elseif ($t === 'card') {
+        if (!$S['deck']) return 'The cards have run out.';
+        if (!stHas($p, ST_COST['card'])) return 'A card costs water, influence and chips.';
+        stPay($S, $pi, ST_COST['card']); $S['P'][$pi]['fresh'][] = array_pop($S['deck']); stSay($S, $pi, 'card');
+    } elseif ($t === 'bank') {
+        $give = $int('give'); $get = $int('get');
+        if ($give < 0 || $give > 4 || $get < 0 || $get > 4 || $give === $get) return 'Pick two different resources.';
+        $k = stRate($S, $pi, $give);
+        if ($p['res'][$give] < $k) return "You need $k " . ST_RES[$give] . ' to swap.';
+        if (!$S['bank'][$get]) return 'The bank is out of ' . ST_RES[$get] . '.';
+        $S['P'][$pi]['res'][$give] -= $k; $S['bank'][$give] += $k; $S['P'][$pi]['res'][$get]++; $S['bank'][$get]--;
+        stSay($S, $pi, 'bank', ['give' => $give, 'get' => $get, 'n' => $k]);
+    } elseif ($t === 'swap') {
+        // The other player has to have said yes before this is sent.
+        $with = $int('with'); $give = $a['give'] ?? null; $get = $a['get'] ?? null;
+        if (!isset($S['P'][$with]) || $with === $pi || !stFair($give, $get)) return 'That isn’t a fair swap.';
+        if (!stHas($p, $give) || !stHas($S['P'][$with], $get)) return 'Someone doesn’t have those cards.';
+        for ($r = 0; $r < 5; $r++) { $d = $get[$r] - $give[$r]; $S['P'][$pi]['res'][$r] += $d; $S['P'][$with]['res'][$r] -= $d; }
+        stSay($S, $pi, 'swap', ['q' => $with, 'give' => $give, 'get' => $get]);
+    } elseif ($t === 'skip') { $S['free'] = 0; return null;
+    } elseif ($t === 'offered') { $S['offers']++; return null;
+    } elseif ($t === 'end') {
+        array_push($S['P'][$pi]['cards'], ...$p['fresh']); $S['P'][$pi]['fresh'] = [];
+        $S['used'] = false; $S['free'] = 0; $S['offers'] = 0; $S['dice'] = null;
+        $S['turn'] = ($S['turn'] + 1) % count($S['P']); $S['turns']++; $S['phase'] = 'roll'; stCheckWin($S);
+        return null;
+    } else return 'Unknown move.';
+    stAwards($S); stCheckWin($S);
+    return null;
+}
+// Something for something, and not the same thing both ways.
+function stFair($give, $get): bool {
+    if (!stVec($give) || !stVec($get) || !array_sum($give) || !array_sum($get)) return false;
+    foreach ($give as $r => $n) if ($n && $get[$r]) return false;
+    return true;
+}
+
+// ── Bots. They see only what a person at the table would, apart from counting cards. ──
+function stWorth(array $S, int $pi, int $v): float {
+    $B = stBoard(); $mine = []; $n = 0.0; $here = [];
+    foreach (array_merge($S['P'][$pi]['dcs'], $S['P'][$pi]['campuses']) as $u) foreach ($B['verts'][$u]['h'] as $h) $mine[$S['tiles'][$h]] = 1;
+    foreach ($B['verts'][$v]['h'] as $h) { $t = $S['tiles'][$h]; if ($t < 0) continue; $n += stPips($S['nums'][$h]) + (isset($mine[$t]) || isset($here[$t]) ? 0 : 1.6); $here[$t] = 1; }
+    foreach ($S['docks'] as $d) if ($B['edges'][$d['e']]['a'] === $v || $B['edges'][$d['e']]['b'] === $v) { $n += $d['k'] < 0 ? 1 : (isset($here[$d['k']]) || isset($mine[$d['k']]) ? 2 : .6); break; }
+    return $n;
+}
+// The best of a list by $f, ties broken at random: ['x' => it, 's' => its score].
+function stBest(array $l, callable $f): array {
+    $m = ['x' => null, 's' => -INF];
+    foreach ($l as $x) { $s = $f($x) + stRand() * .01; if ($s > $m['s']) $m = ['x' => $x, 's' => $s]; }
+    return $m;
+}
+function stPipeGoal(array $S, int $pi): array { // the free pipeline that leads soonest to the best open corner
+    $B = stBoard(); $mine = $S['P'][$pi]['pipes'];
+    return stBest(stPipeSpots($S, $pi), function ($e) use ($S, $pi, $B, $mine) {
+        $top = 0; $seen = []; $q = [[$B['edges'][$e]['a'], 0], [$B['edges'][$e]['b'], 0]];
+        while ($q) {
+            [$v, $d] = array_shift($q); if (isset($seen[$v]) || $d > 2) continue; $seen[$v] = 1; $o = stOwner($S, $v);
+            if ($d === 0 && array_intersect($B['verts'][$v]['e'], $mine)) { if (stOpen($S, $v)) $top = max($top, stWorth($S, $pi, $v) * .3); continue; }
+            if (stOpen($S, $v)) $top = max($top, stWorth($S, $pi, $v) / (1 + $d * .7));
+            if ($o >= 0 && $o !== $pi) continue;
+            foreach ($B['verts'][$v]['e'] as $x) if (stPipeOwner($S, $x) < 0) $q[] = [$B['edges'][$x]['a'] === $v ? $B['edges'][$x]['b'] : $B['edges'][$x]['a'], $d + 1];
+        }
+        return $top;
+    });
+}
+function stGap(array $p, array $c): array { return array_map(fn($n, $h) => max(0, $n - $h), $c, $p['res']); }
+function stGoals(array $S, int $pi): array {
+    $p = $S['P'][$pi]; $g = []; $open = count($p['dcs']) < 5 ? stSpots($S, $pi) : [];
+    if ($open) $g[] = ['dc', ST_COST['dc']];
+    if ($p['dcs'] && count($p['campuses']) < 4) $g[] = ['campus', ST_COST['campus']];
+    if (!$open && count($p['pipes']) < 15 && count($p['dcs']) < 5 && stPipeGoal($S, $pi)['s'] > 2) $g[] = ['pipe', ST_COST['pipe']];
+    if ($S['deck']) $g[] = ['card', ST_COST['card']];
+    return $g;
+}
+function stBot(array $S, int $pi): array {
+    $B = stBoard(); $p = $S['P'][$pi];
+    if ($S['phase'] === 'setup') {
+        if ($S['last'] === null) return ['t' => 'dc', 'v' => stBest(stSpots($S, $pi), fn($v) => stWorth($S, $pi, $v))['x']];
+        return ['t' => 'pipe', 'e' => stBest(stPipeSpots($S, $pi), function ($e) use ($S, $pi, $B) {
+            $far = $B['edges'][$e]['a'] === $S['last'] ? $B['edges'][$e]['b'] : $B['edges'][$e]['a']; $m = 0;
+            foreach ($B['verts'][$far]['n'] as $u) if ($u !== $S['last'] && stOpen($S, $u)) $m = max($m, stWorth($S, $pi, $u));
+            return $m;
+        })['x']];
+    }
+    if ($S['phase'] === 'discard') {
+        $c = [0,0,0,0,0]; $left = $p['res']; $g = stGoals($S, $pi)[0][1] ?? ST_COST['card'];
+        for ($k = $S['owe'][$pi]; $k; $k--) { $r = stBest(array_keys(array_filter($left)), fn($i) => $left[$i] - $g[$i] * 1.5)['x']; $left[$r]--; $c[$r]++; }
+        return ['t' => 'discard', 'c' => $c];
+    }
+    if ($S['phase'] === 'protest') {
+        $h = stBest(array_values(array_diff(range(0, 18), [$S['protest']])), function ($i) use ($S, $pi, $B) {
+            $n = 0;
+            foreach ($B['hexes'][$i]['v'] as $v) { $o = stOwner($S, $v); if ($o < 0) continue; $k = (in_array($v, $S['P'][$o]['campuses'], true) ? 2 : 1) * stPips($S['nums'][$i]); $n += $o === $pi ? -3 * $k : $k * (1 + stPoints($S, $o, false) / 5); }
+            return $n;
+        })['x'];
+        return ['t' => 'protest', 'h' => $h, 'from' => stBest(stVictims($S, $pi, $h), fn($o) => stPoints($S, $o, false) + array_sum($S['P'][$o]['res']) / 4)['x']];
+    }
+    $blocked = false; foreach ($B['hexes'][$S['protest']]['v'] as $v) if (stOwner($S, $v) === $pi) $blocked = true;
+    if (!$S['used'] && in_array('lobby', $p['cards'], true) && ($blocked || ($S['phase'] === 'main' && $S['biggest'] !== $pi && $p['lobby'] + 1 >= max(3, $S['biggest'] === null ? 2 : $S['P'][$S['biggest']]['lobby'])))) return ['t' => 'play', 'c' => 'lobby'];
+    if ($S['phase'] === 'roll') return ['t' => 'roll'];
+    if ($S['free']) { $e = stPipeGoal($S, $pi)['x']; if ($e !== null) return ['t' => 'pipe', 'e' => $e]; }
+    $G = stGoals($S, $pi);
+    foreach ($G as [$k, $c]) if (stHas($p, $c)) {
+        if ($k === 'dc') return ['t' => 'dc', 'v' => stBest(stSpots($S, $pi), fn($v) => stWorth($S, $pi, $v))['x']];
+        if ($k === 'campus') return ['t' => 'campus', 'v' => stBest($p['dcs'], fn($v) => array_sum(array_map(fn($h) => stPips($S['nums'][$h]), $B['verts'][$v]['h'])))['x']];
+        if ($k === 'pipe') return ['t' => 'pipe', 'e' => stPipeGoal($S, $pi)['x']];
+        // Don't spend on a card what the next building is one short of, unless the hand is getting big.
+        $near = false; foreach ($G as [$j, $d]) if ($j !== 'card' && array_sum(stGap($p, $d)) <= 1) $near = true;
+        if (!$near || array_sum($p['res']) > 7) return ['t' => 'card'];
+    }
+    if (!$S['used'] && $G) {
+        $m = stGap($p, $G[0][1]);
+        if (in_array('bailout', $p['cards'], true) && array_sum($m) && array_sum($m) <= 2) {
+            $get = $m; for ($r = 0; array_sum($get) < 2 && $r < 9; $r++) { $i = ($r + 3) % 5; if ($S['bank'][$i] > $get[$i]) $get[$i]++; }
+            $ok = array_sum($get) === 2; foreach ($get as $r => $n) if ($n > $S['bank'][$r]) $ok = false;
+            if ($ok) return ['t' => 'play', 'c' => 'bailout', 'get' => $get];
+        }
+        $others = 0; foreach ($S['P'] as $j => $q) if ($j !== $pi) $others += array_sum($q['res']);
+        if (in_array('corner', $p['cards'], true) && max($m) > 0 && $others >= 8) return ['t' => 'play', 'c' => 'corner', 'r' => array_search(max($m), $m, true)];
+        if (in_array('permit', $p['cards'], true) && !stSpots($S, $pi) && count($p['pipes']) < 14 && stPipeSpots($S, $pi)) return ['t' => 'play', 'c' => 'permit'];
+    }
+    foreach ($G as [$k, $c]) {
+        $m = stGap($p, $c); if (!array_sum($m)) continue;
+        $spare = array_map(fn($n, $x) => $n - $x, $p['res'], $c); $swaps = [];
+        foreach ($spare as $i => $n) $swaps[] = $n > 0 ? intdiv($n, stRate($S, $pi, $i)) : 0;
+        if (array_sum($swaps) >= array_sum($m)) {
+            $get = -1; foreach ($m as $r => $n) if ($n && $S['bank'][$r]) { $get = $r; break; }
+            if ($get >= 0) return ['t' => 'bank', 'give' => stBest(array_keys(array_filter($swaps)), fn($i) => $spare[$i])['x'], 'get' => $get];
+        }
+        if ($S['offers'] < 1 && array_sum($m) === 1 && max($spare) > 0) { $give = [0,0,0,0,0]; $give[array_search(max($spare), $spare, true)] = 1; return ['t' => 'offer', 'give' => $give, 'get' => $m]; }
+    }
+    return ['t' => 'end'];
+}
+// Would this bot hand over $want and take $get from player $from?
+function stAgrees(array $S, int $pi, int $from, array $get, array $want): bool {
+    $p = $S['P'][$pi]; if (!stHas($p, $want) || stPoints($S, $from, false) >= ST_WIN - 2) return false;
+    $after = ['res' => array_map(fn($n, $w, $g) => $n - $w + $g, $p['res'], $want, $get)];
+    $need = function (array $q) use ($S, $pi) { $m = INF; foreach (stGoals($S, $pi) as [$k, $c]) $m = min($m, array_sum(stGap($q, $c)) + ($k === 'card' ? .7 : 0)); return $m; };
+    $a = $need($p); $b = $need($after); if ($a === INF) return false;
+    return $a > $b ? array_sum($want) - array_sum($get) <= 1 : $a == $b && array_sum($get) > array_sum($want);
+}
+
+// ── The table around the game: seats, offers, and who is asked for what. ──
+// $D: phase lobby | play | ended, host, n, seats [{name, bot, tok}], G, offer, t.
+const ST_BOTS = ['Cloudzilla', 'Hyperbole', 'Synergex', 'Omnivolt'];
+const ST_ANSWER = 20; // seconds a bot waits for people to answer its offer
+
+function stStart(array &$D): void {
+    $free = stShuffle(array_values(array_diff(ST_BOTS, array_column($D['seats'], 'name'))));
+    while (count($D['seats']) < $D['n']) $D['seats'][] = ['name' => array_pop($free), 'bot' => true, 'tok' => null];
+    $D['G'] = stNewGame(array_map(fn($s) => ['name' => $s['name'], 'bot' => $s['bot']], $D['seats']));
+    $D['phase'] = 'play'; $D['offer'] = null;
+}
+// Puts an offer on the table. Bots answer at once. A person who can't pay is
+// not asked, and nobody is told that is why.
+function stOffer(array &$D, array $give, array $get): void {
+    $G = &$D['G']; $pi = $G['turn'];
+    $D['offer'] = ['p' => $pi, 'give' => $give, 'get' => $get, 'yes' => [], 'ask' => [], 'at' => microtime(true)];
+    foreach ($G['P'] as $j => $q) {
+        if ($j === $pi || !stHas($q, $get)) continue;
+        if (!$q['bot']) $D['offer']['ask'][] = $j;
+        elseif (stAgrees($G, $j, $pi, $give, $get)) $D['offer']['yes'][] = $j;
+    }
+}
+// The seat a bot should act for now, or null. A bot with an offer out waits
+// for the people it asked, up to ST_ANSWER seconds.
+function stBotDue(array $D): ?int {
+    if ($D['phase'] !== 'play') return null;
+    foreach (stWaiting($D['G']) as $i) if ($D['G']['P'][$i]['bot']) {
+        $o = $D['offer'];
+        return $o && $o['p'] === $i && $o['ask'] && !array_filter($o['yes'], fn($j) => !$D['G']['P'][$j]['bot']) && microtime(true) - $o['at'] < ST_ANSWER ? null : $i;
+    }
+    return null;
+}
+function stBotStep(array &$D, int $i): ?string {
+    $o = $D['offer'];
+    if ($o && $o['p'] === $i) { // a person's yes beats a bot's
+        $D['offer'] = null; $y = $o['yes']; usort($y, fn($a, $b) => $D['G']['P'][$a]['bot'] <=> $D['G']['P'][$b]['bot']);
+        return $y && stHas($D['G']['P'][$y[0]], $o['get']) ? stAct($D['G'], $i, ['t' => 'swap', 'with' => $y[0], 'give' => $o['give'], 'get' => $o['get']]) : null;
+    }
+    $a = stBot($D['G'], $i);
+    if ($a['t'] !== 'offer') return stAct($D['G'], $i, $a);
+    stAct($D['G'], $i, ['t' => 'offered']); stOffer($D, $a['give'], $a['get']);
+    return null;
+}
+function stLeave(array &$D, int $me): void {
+    if ($D['phase'] === 'lobby') { array_splice($D['seats'], $me, 1); $D['host'] = 0; if (!$D['seats']) $D['phase'] = 'ended'; return; }
+    stToBot($D, $me);
+    $people = array_keys(array_filter($D['seats'], fn($s) => !$s['bot']));
+    if (!$people) $D['phase'] = 'ended'; elseif ($D['host'] === $me) $D['host'] = $people[0];
+}
+function stToBot(array &$D, int $i): void {
+    $D['seats'][$i]['bot'] = true; $D['seats'][$i]['tok'] = null; if (isset($D['G'])) $D['G']['P'][$i]['bot'] = true;
+    if (!empty($D['offer'])) { foreach (['ask', 'yes'] as $k) $D['offer'][$k] = array_values(array_diff($D['offer'][$k], [$i])); }
+}
+// One request from a seat. Answers why not, or null when it is done.
+function stMove(array &$D, int $me, array $b): ?string {
+    $m = $b['move'] ?? ''; $host = $me === $D['host'];
+    if ($m === 'leave') { stLeave($D, $me); return null; }
+    if ($D['phase'] === 'ended') return 'That game is over.';
+    if (in_array($m, ['players', 'start', 'again', 'bot', 'end'], true) && !$host) return 'Only the host can do that.';
+    if ($m === 'end') { $D['phase'] = 'ended'; $D['offer'] = null; return null; }
+    if ($m === 'bot') { $i = $b['seat'] ?? null; if (!is_int($i) || !isset($D['seats'][$i]) || $i === $me || $D['phase'] !== 'play') return 'Pick another player.'; stToBot($D, $i); return null; }
+    if ($D['phase'] === 'lobby') {
+        if ($m === 'players') { $n = (int)($b['n'] ?? 0); if ($n < 3 || $n > 4 || $n < count($D['seats'])) return 'Three or four can play.'; $D['n'] = $n; return null; }
+        if ($m === 'start') { stStart($D); return null; }
+        return 'The game hasn’t started yet.';
+    }
+    $G = &$D['G'];
+    if ($m === 'again') { if ($G['phase'] !== 'over') return 'Finish this game first.'; stStart($D); return null; }
+    $o = $D['offer']; $mine = $G['phase'] === 'main' && $G['turn'] === $me;
+    if ($m === 'answer') {
+        if (!$o || !in_array($me, $o['ask'], true) || ($b['at'] ?? null) != $o['at']) return 'That offer is gone.';
+        $D['offer']['ask'] = array_values(array_diff($o['ask'], [$me])); if (!empty($b['yes'])) $D['offer']['yes'][] = $me;
+        return null;
+    }
+    if ($m === 'offer') {
+        if (!$mine) return 'You can trade on your own turn, after rolling.';
+        $give = $b['give'] ?? null; $get = $b['get'] ?? null;
+        if (!stFair($give, $get) || !stHas($G['P'][$me], $give)) return 'That isn’t a fair swap.';
+        if ($G['offers'] >= 12) return 'That’s enough offers for one turn.';
+        stAct($G, $me, ['t' => 'offered']); stOffer($D, $give, $get);
+        return null;
+    }
+    if ($m === 'cancel') { if ($o && $o['p'] === $me) $D['offer'] = null; return null; }
+    if ($m === 'deal') {
+        $w = $b['with'] ?? null;
+        if (!$mine || !$o || $o['p'] !== $me || !in_array($w, $o['yes'], true)) return 'They haven’t agreed to that.';
+        $e = stAct($G, $me, ['t' => 'swap', 'with' => $w, 'give' => $o['give'], 'get' => $o['get']]); $D['offer'] = null;
+        return $e;
+    }
+    if ($m !== 'act') return 'Unknown move.';
+    $a = is_array($b['a'] ?? null) ? $b['a'] : [];
+    if (in_array($a['t'] ?? '', ['swap', 'offered'], true)) return 'Make an offer instead.'; // only 'deal' may swap
+    $e = stAct($G, $me, $a);
+    if ($e === null && $o && $o['p'] === $me) $D['offer'] = null; // the offer was for the hand as it stood
+    return $e;
+}
+// What each person is being asked to do, by seat.
+function stDue(array $D): array {
+    if ($D['phase'] !== 'play') return [];
+    $G = $D['G']; $out = [];
+    foreach (stWaiting($G) as $i) if (!$G['P'][$i]['bot']) $out[$i] = $G['phase'] === 'setup' ? ($G['last'] === null ? 'place' : 'pipe') : $G['phase'];
+    foreach ($D['offer']['ask'] ?? [] as $i) $out[$i] = 'offer' . $D['offer']['at'];
+    return $out;
+}
+// ST-ENGINE:END
+
+// The game as one seat may see it. Other players' resources and cards are
+// sent only as counts, the deck as how many are left, and a stolen card's
+// name only to the two it passed between. Puff pieces stay hidden until the end.
+function stView(array $row, array $D, int $me): array {
+    $v = ['code' => $row['code'], 'v' => (int)$row['version'], 'me' => $me, 'phase' => $D['phase'], 'host' => $D['host'], 'n' => $D['n'],
+          'seats' => array_map(fn($s) => ['name' => $s['name'], 'bot' => $s['bot']], $D['seats']), 'bot' => stBotDue($D) !== null, 'G' => null, 'offer' => null];
+    if (empty($D['G'])) return $v;
+    $G = $D['G']; $over = $G['phase'] === 'over';
+    $G['deck'] = count($G['deck']); $G['owe'] = (object)$G['owe'];
+    foreach ($G['P'] as $i => &$p) {
+        $p['name'] = $D['seats'][$i]['name'];
+        if ($i === $me) continue;
+        $p['res'] = [array_sum($p['res']), 0, 0, 0, 0];
+        if (!$over) { $p['cards'] = array_fill(0, count($p['cards']), 'x'); $p['fresh'] = array_fill(0, count($p['fresh']), 'x'); }
+    }
+    unset($p);
+    foreach ($G['log'] as &$l) if ($l['k'] === 'steal' && $l['p'] !== $me && $l['q'] !== $me) unset($l['r']);
+    unset($l);
+    $v['G'] = $G; $o = $D['offer'];
+    // Who was asked and hasn't answered would show who can pay, so only yeses are sent.
+    if ($o) $v['offer'] = ['p' => $o['p'], 'give' => $o['give'], 'get' => $o['get'], 'yes' => $o['p'] === $me ? $o['yes'] : [], 'ask' => in_array($me, $o['ask'], true), 'at' => $o['at'],
+                           'open' => $o['p'] === $me && microtime(true) - $o['at'] < ST_ANSWER && (bool)array_filter($G['P'], fn($p, $i) => $i !== $me && !$p['bot'], ARRAY_FILTER_USE_BOTH)];
+    return $v;
+}
+
+// Which seat the X-ST-Token header holds in this game, or answer 401.
+function stSeat(array $D): int {
+    $h = hash('sha256', (string)($_SERVER['HTTP_X_ST_TOKEN'] ?? ''));
+    foreach ($D['seats'] as $i => $s) if ($s['tok'] !== null && hash_equals($s['tok'], $h)) return $i;
+    shErr(401, 'This device is not playing in that game.');
+}
+
+// Caps making and joining games per address per hour, as shLimit does.
+function stLimit(PDO $pdo, string $kind, int $max): void {
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $pdo->exec("DELETE FROM st_log WHERE created_at < NOW() - INTERVAL 1 DAY");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM st_log WHERE ip = ? AND kind = ? AND created_at > NOW() - INTERVAL 1 HOUR");
+    $st->execute([$ip, $kind]);
+    if ((int)$st->fetchColumn() >= $max) shErr(429, 'Too many tries from here this hour. Try again later.');
+    $pdo->prepare("INSERT INTO st_log (ip, kind) VALUES (?, ?)")->execute([$ip, $kind]);
+}
+function stRow(PDO $pdo, string $code, bool $lock = false): array {
+    $st = $pdo->prepare("SELECT * FROM st_games WHERE code = ?" . ($lock ? ' FOR UPDATE' : ''));
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) { if ($lock) $pdo->rollBack(); shErr(404, 'That game no longer exists.'); }
+    return $row;
+}
+function stSave(PDO $pdo, array &$row, array &$D): void {
+    $D['t'] = microtime(true);
+    $row['state'] = json_encode($D, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+    $row['version'] = (int)$row['version'] + 1;
+    $pdo->prepare("UPDATE st_games SET state = ?, version = ? WHERE id = ?")->execute([$row['state'], $row['version'], $row['id']]);
+}
+// How long a bot waits before moving, so people can follow.
+function stBotDelay(array $D): float { return $D['G']['phase'] === 'setup' ? .7 : ($D['G']['phase'] === 'roll' ? 1.3 : 1.0); }
+
+// Lets a due bot make one move, if it has waited long enough. Like shTick,
+// the first check is a plain read, so a poll with no bot to move takes no lock.
+// Answers what stNotify needs, or null when nothing moved.
+function stTick(PDO $pdo, string $code): ?array {
+    $st = $pdo->prepare("SELECT state FROM st_games WHERE code = ?");
+    $st->execute([$code]);
+    $raw = $st->fetchColumn();
+    if (!$raw) return null;
+    $ready = function (string $s) { $D = json_decode($s, true); return stBotDue($D) !== null && microtime(true) - $D['t'] >= stBotDelay($D) ? $D : null; };
+    if (!$ready($raw)) return null;
+    $pdo->beginTransaction();
+    $row = stRow($pdo, $code, true);
+    $D = $ready($row['state']);
+    if (!$D) { $pdo->rollBack(); return null; }
+    $before = $D; $i = stBotDue($D);
+    // A bot that somehow picks a bad move ends its turn instead of stalling the table.
+    if (stBotStep($D, $i) !== null && stAct($D['G'], $i, ['t' => 'end']) !== null) { $pdo->rollBack(); return null; }
+    stSave($pdo, $row, $D);
+    $pdo->commit();
+    return [$row, $before, $D];
+}
+
+// After a change, tell each person who now has something to do and did not
+// before, through their push subscription, as shNotify does.
+function stNotify(PDO $pdo, array $row, array $before, array $D): void {
+    $was = stDue($before); $send = [];
+    foreach (stDue($D) as $seat => $kind) {
+        if (($was[$seat] ?? null) === $kind) continue;
+        $send[$seat] = match (true) {
+            $kind === 'roll' => 'Your turn. Roll the dice.',
+            $kind === 'place' => 'Place a data center.',
+            $kind === 'discard' => 'A protest. Choose what to give up.',
+            str_starts_with($kind, 'offer') => $D['seats'][$D['offer']['p']]['name'] . ' has an offer for you.',
+            default => null,
+        };
+    }
+    if ($before['phase'] === 'play' && $before['G']['phase'] !== 'over' && $D['phase'] === 'play' && $D['G']['phase'] === 'over')
+        foreach ($D['seats'] as $i => $s) if (!$s['bot'] && $i !== $D['G']['winner']) $send[$i] = $D['seats'][$D['G']['winner']]['name'] . ' wins the county.';
+    if (!($send = array_filter($send))) return;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    foreach ($send as $seat => $text) {
+        try {
+            $st = $pdo->prepare("SELECT * FROM st_push WHERE game_id = ? AND seat = ?");
+            $st->execute([$row['id'], $seat]);
+            $sub = $st->fetch();
+            if (!$sub) continue;
+            $code = crPushSend($pdo, $sub, ['title' => 'Settlers of Silicon', 'body' => $text, 'tag' => 'st' . $row['code'],
+                                            'url' => '/settlers.html', 'icon' => '/icons/settlers-192.png']);
+            if ($code === 404 || $code === 410) $pdo->prepare("DELETE FROM st_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $seat]);
+        } catch (Throwable $e) {}
+    }
+}
+
+// POST ?action=st_new  body: { name, n }
+// Starts an online game of Settlers of Silicon for n players (3 or 4) and
+// takes the first seat, as host. Answers the game's four-digit code
+// (siteCode), which others join with, and a seat token the page keeps and
+// sends as X-ST-Token from then on. No account: losing the token means losing
+// the seat, though joining again takes back a seat a bot is keeping warm.
+// Capped at 20 games per address per hour.
+if ($method === 'POST' && $action === 'st_new') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    stLimit($pdo, 'new', 20);
+    $pdo->exec("DELETE FROM st_games WHERE updated_at < NOW() - INTERVAL 60 DAY");
+    $pdo->exec("DELETE FROM st_push WHERE game_id NOT IN (SELECT id FROM st_games)");
+    $token = bin2hex(random_bytes(16));
+    $D = ['phase' => 'lobby', 'host' => 0, 'n' => (int)($b['n'] ?? 4) === 3 ? 3 : 4, 'seats' => [['name' => $name, 'bot' => false, 'tok' => hash('sha256', $token)]], 'G' => null, 'offer' => null, 't' => microtime(true)];
+    for ($try = 0; ; $try++) {
+        $code = siteCode($pdo);
+        try {
+            $pdo->prepare("INSERT INTO st_games (code, state) VALUES (?, ?)")->execute([$code, json_encode($D, JSON_UNESCAPED_UNICODE)]);
+            break;
+        } catch (PDOException $e) {
+            if ($try >= 4) throw $e;                 // a duplicate code, five times running
+        }
+    }
+    echo json_encode(['token' => $token, 'state' => stView(stRow($pdo, $code), $D, 0)]);
+    exit;
+}
+
+// POST ?action=st_join  body: { code, name }
+// Takes a seat in a game from its code. Before the game starts it is a new
+// seat; after, it is a seat a bot is playing, with everything that bot has
+// built: one the same name left, if there is one. A game with a person in
+// every seat answers 409. Capped at 30 tries per address per hour, so codes
+// cannot be guessed at speed.
+if ($method === 'POST' && $action === 'st_join') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $name = shName($b['name'] ?? '');
+    if ($name === '') shErr(400, 'Pick a name first.');
+    stLimit($pdo, 'join', 30);
+    $pdo->beginTransaction();
+    $row = stRow($pdo, shCode($b['code'] ?? ''), true);
+    $D = json_decode($row['state'], true); $before = $D;
+    if ($D['phase'] === 'ended') { $pdo->rollBack(); shErr(409, 'That game is over.'); }
+    $token = bin2hex(random_bytes(16)); $tok = hash('sha256', $token); $me = null;
+    if ($D['phase'] === 'lobby') {
+        if (count($D['seats']) >= $D['n']) { $pdo->rollBack(); shErr(409, $D['n'] < 4 ? 'That game is full. The host can make room for one more.' : 'That game is full.'); }
+        $D['seats'][] = ['name' => $name, 'bot' => false, 'tok' => $tok]; $me = count($D['seats']) - 1;
+    } else {
+        foreach ($D['seats'] as $i => $s) if ($s['bot'] && ($me === null || $s['name'] === $name)) $me = $i;
+        if ($me === null) { $pdo->rollBack(); shErr(409, 'Every seat in that game is taken.'); }
+        $D['seats'][$me] = ['name' => $name, 'bot' => false, 'tok' => $tok]; $D['G']['P'][$me]['bot'] = false; $D['G']['P'][$me]['name'] = $name;
+        if (($D['offer']['p'] ?? null) === $me) $D['offer'] = null;
+    }
+    stSave($pdo, $row, $D);
+    $pdo->commit();
+    echo json_encode(['token' => $token, 'state' => stView($row, $D, $me)]);
+    stNotify($pdo, $row, $before, $D);
+    exit;
+}
+
+// GET ?action=st_state&code=X&v=N  header: X-ST-Token
+// The game as this seat sees it. Phones poll this; each poll may let a due
+// bot move first (stTick). If the game is still at version N it answers only
+// {v, same: true, bot}, and that poll is left out of the an_api request counts,
+// which polling would otherwise swamp.
+if ($method === 'GET' && $action === 'st_state') {
+    $code = shCode($_GET['code'] ?? '');
+    $moved = stTick($pdo, $code);
+    $row = stRow($pdo, $code);
+    $D = json_decode($row['state'], true);
+    $me = stSeat($D);
+    if ((int)($_GET['v'] ?? -1) === (int)$row['version']) {
+        $an_skip = true;
+        echo json_encode(['v' => (int)$row['version'], 'same' => true, 'bot' => stBotDue($D) !== null]);
+    } else {
+        echo json_encode(stView($row, $D, $me));
+    }
+    if ($moved) stNotify($pdo, ...$moved);
+    exit;
+}
+
+// POST ?action=st_move  body: { code, move, a?, give?, get?, with?, yes?, at?, n?, seat? }  header: X-ST-Token
+// One request from a seat. act plays a move in the game (a: roll, pipe, dc,
+// campus, card, play, bank, protest, discard, skip, end). Trading between
+// players is offer (give, get), answer (yes, and the offer's at), deal (with)
+// and cancel. leave gives the seat to a bot. For the host: players (n, in the
+// lobby), start, bot (hand a seat to a bot), again (a new game at the same
+// table) and end. The server checks it is this seat's move and legal. Answers
+// the new state, or 409 with the reason and the current state, so the page
+// can catch up. Then tells anyone it hands a move to (stNotify).
+if ($method === 'POST' && $action === 'st_move') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $pdo->beginTransaction();
+    $row = stRow($pdo, shCode($b['code'] ?? ''), true);
+    $D = json_decode($row['state'], true); $before = $D;
+    $me = stSeat($D);
+    $err = stMove($D, $me, $b);
+    if ($err !== null) { $pdo->rollBack(); shErr(409, $err, ['state' => stView($row, $before, $me)]); }
+    stSave($pdo, $row, $D);
+    $pdo->commit();
+    if (($b['move'] ?? '') === 'leave') {
+        $pdo->prepare("DELETE FROM st_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['left' => true]);
+    } else {
+        if (($b['move'] ?? '') === 'bot') $pdo->prepare("DELETE FROM st_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], (int)$b['seat']]);
+        echo json_encode(stView($row, $D, $me));
+    }
+    stNotify($pdo, $row, $before, $D);
+    exit;
+}
+
+// POST ?action=st_push  body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }
+// header: X-ST-Token
+// Turns turn notifications on or off for this seat of a game, exactly as
+// sh_push does for Sheepshead.
+if ($method === 'POST' && $action === 'st_push') {
+    $b = json_decode(file_get_contents('php://input'), true) ?: [];
+    $row = stRow($pdo, shCode($b['code'] ?? ''));
+    $me = stSeat(json_decode($row['state'], true));
+    if (!empty($b['off'])) {
+        $pdo->prepare("DELETE FROM st_push WHERE game_id = ? AND seat = ?")->execute([$row['id'], $me]);
+        echo json_encode(['on' => false]); exit;
+    }
+    $endpoint = (string)($b['sub']['endpoint'] ?? '');
+    $p256dh = (string)($b['sub']['keys']['p256dh'] ?? '');
+    $auth = (string)($b['sub']['keys']['auth'] ?? '');
+    if (strlen($endpoint) > 1000 || !crPushHostOk($endpoint)
+        || !preg_match('/^[A-Za-z0-9_-]{80,100}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_-]{16,30}$/', $auth)) {
+        shErr(400, 'That is not a push subscription this site can use.');
+    }
+    $pdo->prepare("REPLACE INTO st_push (game_id, seat, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)")
         ->execute([$row['id'], $me, $endpoint, $p256dh, $auth]);
     echo json_encode(['on' => true]);
     exit;

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solitaire — davenn.com</title>
+<meta name="description" content="Three-card Klondike against the clock. Time plus moves, lowest score wins. Works offline.">
+<script>(function(){var t;try{t=localStorage.getItem('solitaire_theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))})()</script>
+<link rel="manifest" href="/manifest-solitaire.json">
+<link rel="icon" href="/icons/solitaire.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/solitaire-192.png">
+<meta name="theme-color" content="#1d3a5f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme="light"]{--page:#2f5b8c;--surface:#fff;--surface-2:#eef2f7;--border:#c9d3df;--text-primary:#16202c;--text-secondary:#45566a;--text-muted:#5f7084;--bar:#1d3a5f;--slot:rgba(255,255,255,.28);--card:#fff;--ink:#16202c;--red:#c4201f;--edge:#9fb0c3}
+[data-theme="dark"]{--page:#14202e;--surface:#1b2837;--surface-2:#243446;--border:#3a4d63;--text-primary:#eef3f9;--text-secondary:#b9c7d6;--text-muted:#93a5b8;--bar:#0d1620;--slot:rgba(255,255,255,.2);--card:#e9edf2;--ink:#131c27;--red:#b81c1c;--edge:#7b8da1}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--page);color:#fff;font:400 15px/1.45 'DM Mono',ui-monospace,Menlo,monospace;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+[hidden]{display:none!important}
+header,footer{background:var(--bar);display:flex;align-items:center;gap:8px;padding:8px max(10px,env(safe-area-inset-left)) 8px max(10px,env(safe-area-inset-right))}
+header{padding-top:max(8px,env(safe-area-inset-top));justify-content:space-between}
+footer{padding-bottom:max(8px,env(safe-area-inset-bottom));justify-content:center}
+footer button{flex:1 1 0;max-width:180px;min-height:46px;border-radius:10px;background:rgba(255,255,255,.13);font-weight:500}
+footer button:disabled{opacity:.4;cursor:default}
+header dl{display:flex;gap:18px}
+header dt{font-size:12px;color:#c3d2e3}header dd{font-size:20px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+header .b{min-width:46px;min-height:44px;border-radius:10px;background:rgba(255,255,255,.13);font-size:18px;letter-spacing:1px}
+#table{position:relative;flex:1 1 0;min-height:0;touch-action:none;overflow:hidden}
+.slot,.card{position:absolute;left:0;top:0;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.1)}
+.slot{border:2px solid var(--slot);display:grid;place-items:center;padding:0}
+.slot svg{width:45%;fill:var(--slot)}
+.card{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--edge);transition:transform .16s ease-out;cursor:pointer}
+.card.r{color:var(--red)}
+.card.drag{transition:none;z-index:900!important;box-shadow:0 0 0 1px var(--edge),0 10px 22px rgba(0,0,0,.35)}
+.card svg{fill:currentColor;position:absolute}
+.card b{position:absolute;left:7%;top:2%;font-size:calc(var(--w)*.44);line-height:1.05;letter-spacing:-.08em;font-weight:500}
+.card .s{width:31%;right:7%;top:6%}.card .m{width:58%;left:21%;bottom:8%}
+.card.down{background:#b5472f;box-shadow:0 0 0 1px #6f2818,inset 0 0 0 calc(var(--w)*.06) #f3e9df;cursor:default}
+.card.down>*{display:none}
+.card.no{animation:no .25s}@keyframes no{25%{margin-left:-4px}75%{margin-left:4px}}
+#say{position:absolute;left:0;right:0;bottom:8px;text-align:center;padding:0 16px;pointer-events:none;z-index:950}
+#say:not(:empty)::before{content:''}#say span{display:inline-block;background:var(--bar);padding:8px 14px;border-radius:10px}
+#veil{position:fixed;inset:0;background:rgba(8,16,26,.55);display:grid;place-items:center;padding:16px;z-index:1000}
+#veil.solid{background:var(--page)}
+#box{background:var(--surface);color:var(--text-primary);border-radius:16px;padding:22px 20px;width:min(430px,100%);max-height:100%;overflow:auto;display:grid;gap:14px}
+#box h1,#box h2{font-size:26px;line-height:1.15;font-weight:500}
+#box p{color:var(--text-secondary)}
+#box button,#box .btn{min-height:48px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-weight:500;padding:0 14px;color:inherit;text-decoration:none;display:grid;place-items:center}
+#box .go{background:#1d5fa8;border-color:#1d5fa8;color:#fff}
+#box input{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--text-muted);background:var(--surface);padding:0 12px;font-size:17px;user-select:text;-webkit-user-select:text}
+#box .big{font-size:44px;font-weight:500;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums}
+#box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#box td,#box th{padding:7px 4px;border-bottom:1px solid var(--border);text-align:right;font-weight:400}#box th{color:var(--text-muted);font-size:13px}#box td:nth-child(2),#box th:nth-child(2){text-align:left;width:60%}#box tr.me td{font-weight:500;color:#1d5fa8}[data-theme="dark"] #box tr.me td{color:#8fc1f5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-height:420px){header{padding-top:4px;padding-bottom:4px}footer{padding-top:4px;padding-bottom:4px}footer button,header .b{min-height:38px}header dl div{display:flex;gap:7px;align-items:baseline}}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card.no{animation:none}}
+</style>
+</head>
+<body>
+<header><button class="b" id="menu" aria-label="Menu">···</button><dl><div><dt>Time</dt><dd id="tm">0:00</dd></div><div><dt>Moves</dt><dd id="mv">0</dd></div><div><dt>Score</dt><dd id="sc">0</dd></div></dl><button class="b" id="pause" aria-label="Pause">II</button></header>
+<main id="table"><div id="say" role="status"></div></main>
+<footer><button id="undo">Undo</button><button id="finish" hidden>Finish it</button><button id="new">New deal</button></footer>
+<div id="veil" hidden><div id="box" role="dialog" aria-modal="true"></div></div>
+<script>
+/* RULES:START  Three-card Klondike. A card is suit * 13 + rank (0 ace to 12 king); suits 0 spades, 1 hearts, 2 clubs, 3 diamonds.
+   G: stock and waste (last is on top), f the four foundations by suit, t the seven columns, up how many cards of each
+   column are face up, fan how many waste cards show, moves, ms, prev the position before the last move (the one undo). */
+const suit = c => c / 13 | 0, rank = c => c % 13, red = c => suit(c) % 2;
+function deal(rand = Math.random) {
+  const d = [...Array(52).keys()]; for (let i = 51; i; i--) { const j = rand() * (i + 1) | 0; [d[i], d[j]] = [d[j], d[i]]; }
+  return {t: [...Array(7)].map((_, i) => d.splice(0, i + 1)), up: Array(7).fill(1), f: [[], [], [], []], waste: [], stock: d, fan: 0, moves: 0, ms: 0, prev: null, won: false};
+}
+const snap = G => JSON.stringify([G.stock, G.waste, G.f, G.t, G.up, G.fan]);
+function undo(G) { if (!G.prev || G.won) return false; [G.stock, G.waste, G.f, G.t, G.up, G.fan] = JSON.parse(G.prev); G.prev = null; return true; } // the move taken back still counts
+function draw(G) {
+  if (G.won || !(G.stock.length + G.waste.length)) return false; G.prev = snap(G); G.moves++;
+  if (G.stock.length) { const n = Math.min(3, G.stock.length); for (let i = 0; i < n; i++) G.waste.push(G.stock.pop()); G.fan = n; }
+  else { G.stock = G.waste.reverse(); G.waste = []; G.fan = 0; }
+  return true;
+}
+// The cards that lift when card c is picked up, as {from, i, cards}, or null if it can't be.
+function lift(G, c) {
+  if (G.waste.at(-1) === c) return {from: 'w', cards: [c]};
+  for (let s = 0; s < 4; s++) if (G.f[s].at(-1) === c) return {from: 'f', i: s, cards: [c]};
+  for (let i = 0; i < 7; i++) { const k = G.t[i].indexOf(c); if (k >= 0 && k >= G.t[i].length - G.up[i]) return {from: 't', i, cards: G.t[i].slice(k)}; }
+  return null;
+}
+// Where a lifted pile may go: to is 'f' or a column number.
+function fits(G, L, to) {
+  const c = L.cards[0]; if (to === 'f') return L.from !== 'f' && L.cards.length === 1 && G.f[suit(c)].length === rank(c);
+  if (L.from === 't' && L.i === to) return false; const o = G.t[to].at(-1);
+  return o === undefined ? rank(c) === 12 : rank(o) === rank(c) + 1 && red(o) !== red(c);
+}
+function move(G, L, to) {
+  if (G.won || !fits(G, L, to)) return false; G.prev = snap(G); G.moves++; const n = L.cards.length;
+  if (L.from === 'w') { G.waste.pop(); G.fan = Math.max(G.fan - 1, G.waste.length ? 1 : 0); } else if (L.from === 'f') G.f[L.i].pop();
+  else { G.t[L.i].splice(-n); G.up[L.i] -= n; if (!G.up[L.i] && G.t[L.i].length) G.up[L.i] = 1; }
+  if (to === 'f') G.f[suit(L.cards[0])].push(L.cards[0]); else { G.t[to].push(...L.cards); G.up[to] += n; }
+  G.won = G.f.every(f => f.length === 13); return true;
+}
+// A tap sends a card to its best home: up first, then onto a column, then a king to a gap if that helps.
+function home(G, L) {
+  if (fits(G, L, 'f')) return 'f'; const ok = [0, 1, 2, 3, 4, 5, 6].filter(i => fits(G, L, i)), on = ok.find(i => G.t[i].length); if (on !== undefined) return on;
+  return L.from === 't' && L.cards.length === G.t[L.i].length ? null : ok[0] ?? null;
+}
+const open = G => !G.won && !G.stock.length && !G.waste.length && G.t.every((t, i) => t.length === G.up[i]); // nothing left but putting cards up
+// No card anywhere has a home: not one in the stock, and not one that is face up.
+function stuck(G) {
+  if (G.won) return false; if ([...G.stock, ...G.waste].some(c => home(G, {from: 'w', cards: [c]}) !== null)) return false;
+  return !G.t.some((t, i) => t.slice(t.length - G.up[i]).some(c => home(G, lift(G, c)) !== null));
+}
+const score = G => Math.floor(G.ms / 1000) + G.moves;
+/* RULES:END */
+{
+const $ = id => document.getElementById(id), T = $('table'), ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('solitaire_' + k)); localStorage.setItem('solitaire_' + k, JSON.stringify(v)); } catch { return null; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`), API = '/api.php';
+const PATH = ['<path d="M50 4C56 26 94 42 94 65c0 13-11 20-22 20-8 0-14-4-18-10l7 22H39l7-22c-4 6-10 10-18 10C17 85 6 78 6 65 6 42 44 26 50 4z"/>', '<path d="M50 92C12 60 5 46 5 31 5 16 16 7 28 7c10 0 18 6 22 16C54 13 62 7 72 7c12 0 23 9 23 24 0 15-7 29-45 61z"/>', '<circle cx="50" cy="27" r="22"/><circle cx="26" cy="60" r="22"/><circle cx="74" cy="60" r="22"/><path d="M44 45h12l6 52H38z"/>', '<path d="M50 3l37 47-37 47-37-47z"/>'];
+const NAME = ['ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king'], SUIT = ['spades', 'hearts', 'clubs', 'diamonds'], pip = (s, k = '') => `<svg class="${k}" viewBox="0 0 100 100" aria-hidden="true">${PATH[s]}</svg>`;
+let G = ls('game'), since = 0, going = false, drag = null, told = false, W = 50, H = 70, auto = 0;
+const slots = [], cards = [];
+for (let i = 0; i < 12; i++) { const e = document.createElement(i ? 'div' : 'button'); e.className = 'slot'; if (!i) { e.setAttribute('aria-label', 'Draw three cards'); e.onclick = () => turn(draw(G)); } else if (i < 5) e.innerHTML = pip(i - 1); T.append(e); slots.push(e); }
+for (let c = 0; c < 52; c++) { const e = document.createElement('div'); e.className = 'card' + (red(c) ? ' r' : ''); e.innerHTML = `<b>${['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'][rank(c)]}</b>${pip(suit(c), 's')}${pip(suit(c), 'm')}`; e.dataset.c = c; T.append(e); cards.push(e); }
+
+// ---------- time. It starts with the first move and stops whenever the board can't be seen.
+const sync = () => { if (going) { const n = performance.now(); G.ms += n - since; since = n; } };
+const start = () => { if (!going && !G.won && !$('veil').offsetParent && !auto) { going = true; since = performance.now(); } };
+const stop = () => { sync(); going = false; };
+const clock = ms => { const s = Math.floor(ms / 1000), h = s / 3600 | 0, m = (s / 60 | 0) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+function tick() { sync(); $('tm').textContent = clock(G.ms); $('mv').textContent = G.moves; $('sc').textContent = score(G); }
+setInterval(() => { if (going) tick(); }, 250);
+
+// ---------- the table
+const at = (e, x, y, z) => { e.style.transform = `translate(${x}px,${y}px)`; e.style.zIndex = z; e._x = x; e._y = y; };
+let gap = 5, left = 0, colY = 0;
+const colX = i => left + i * (W + gap);
+function size() {
+  const w = T.clientWidth, h = T.clientHeight; gap = Math.max(4, w * .012); W = Math.floor(Math.min((w - 8 * gap) / 7, h / 5.1, 110)); H = Math.round(W * 1.42); gap = Math.min((w - 7 * W) / 8, 18); left = (w - 7 * W - 6 * gap) / 2; colY = 10 + H + Math.max(10, H * .16);
+  T.style.setProperty('--w', W + 'px'); T.style.setProperty('--h', H + 'px'); paint();
+}
+function paint() {
+  at(slots[0], colX(0), 10, 0); for (let s = 0; s < 4; s++) at(slots[s + 1], colX(3 + s), 10, 0); for (let i = 0; i < 7; i++) at(slots[i + 5], colX(i), colY, 0);
+  slots[0].innerHTML = G.waste.length || G.stock.length ? '<svg viewBox="0 0 100 100"><path d="M50 14a36 36 0 1 0 36 36H72a22 22 0 1 1-22-22v14l26-21L50 0z"/></svg>' : '';
+  const put = (c, x, y, z, up, can) => { const e = cards[c]; at(e, x, y, z); e.classList.toggle('down', !up); e.setAttribute('aria-hidden', !can); if (can) { e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', NAME[rank(c)] + ' of ' + SUIT[suit(c)]); } else for (const a of ['tabindex', 'role', 'aria-label']) e.removeAttribute(a); };
+  G.stock.forEach((c, i) => put(c, colX(0), 10 - Math.min(3, i / 6 | 0), i + 1, false, false)); if (G.stock.length) { const e = cards[G.stock.at(-1)]; e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-hidden', 'false'); e.setAttribute('aria-label', 'Draw three cards'); }
+  const n = G.waste.length; G.waste.forEach((c, i) => put(c, colX(1) + Math.max(0, i - (n - G.fan)) * Math.min(W * .42, (W + gap) / 2), 10, i + 1, true, i === n - 1));
+  G.f.forEach((f, s) => f.forEach((c, i) => put(c, colX(3 + s), 10, i + 1, true, i === f.length - 1)));
+  const room = T.clientHeight - colY - H - 8;
+  G.t.forEach((t, i) => { const d = t.length - G.up[i], a = H * .13, b = Math.min(H * .34, Math.max(H * .17, (room - d * a) / Math.max(1, G.up[i] - 1))); t.forEach((c, k) => put(c, colX(i), colY + Math.min(k, d) * a + Math.max(0, k - d) * b, k + 1, k >= d, k >= d)); });
+  $('undo').disabled = !G.prev || G.won || !!auto; $('finish').hidden = !open(G) || !!auto; $('new').disabled = !!auto; tick();
+}
+const say = t => { clearTimeout(say.t); $('say').innerHTML = t ? `<span>${t}</span>` : ''; if (t) say.t = setTimeout(() => $('say').innerHTML = '', 6000); };
+const save = () => { sync(); ls('game', G); };
+function turn(ok) { // after every move
+  if (!ok) return; if (G.moves === 1 && !G.counted) { G.counted = 1; const s = stats(); s.played++; ls('stats', s); } start(); say(''); paint(); save();
+  if (G.won) return won(); if (stuck(G)) { if (!told) say(G.prev ? 'No moves left. Undo one, or deal again.' : 'No moves left. Deal again when you’re ready.'); told = true; } else told = false;
+}
+const stats = () => ls('stats') || {played: 0, won: 0, best: null};
+function finish() { if (!open(G)) return; stop(); auto = setInterval(() => { // the clock has stopped; each card put up is still a move
+  for (let i = 0; i < 7; i++) { const c = G.t[i].at(-1); if (c !== undefined && move(G, lift(G, c), 'f')) { paint(); if (G.won) { clearInterval(auto); auto = 0; paint(); save(); won(); } return; } } }, 70); paint(); }
+
+// ---------- touch: drag a card, or tap it to send it where it fits
+T.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.card'); if (!el || drag || auto || e.button) return; const c = +el.dataset.c; if (G.stock.includes(c)) return void (drag = {stock: 1, id: e.pointerId});
+  const L = lift(G, c); if (!L) return; e.preventDefault(); drag = {L, id: e.pointerId, x: e.clientX, y: e.clientY, els: L.cards.map(k => cards[k]), el}; try { T.setPointerCapture(e.pointerId); } catch {}
+});
+T.addEventListener('pointermove', e => { const d = drag; if (!d?.L || e.pointerId !== d.id) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.on && Math.hypot(x, y) < 7) return; if (!d.on) { d.on = 1; d.els.forEach(q => q.classList.add('drag')); } d.dx = x; d.dy = y; d.els.forEach((q, i) => { q.style.transform = `translate(${q._x + x}px,${q._y + y}px)`; q.style.zIndex = 900 + i; }); });
+const drop = e => { const d = drag; if (!d || e.pointerId !== d.id) return; drag = null; if (d.stock) return e.type === 'pointerup' ? turn(draw(G)) : 0; d.els.forEach(q => q.classList.remove('drag'));
+  if (e.type !== 'pointerup') return paint(); if (!d.on) return tap(d.L, d.el);
+  // the pile goes to the legal place it covers most
+  const x = d.els[0]._x + d.dx, y = d.els[0]._y + d.dy; let to = null, most = W * .25;
+  const see = (k, px, top, bottom) => { const o = W - Math.abs(x - px); if (o > most && y + H > top && y < bottom && fits(G, d.L, k)) { most = o; to = k; } };
+  for (let s = 0; s < 4; s++) see('f', colX(3 + s), 0, colY - H * .3); for (let i = 0; i < 7; i++) see(i, colX(i), colY - H * .3, 1e5);
+  if (to === null || !move(G, d.L, to)) return paint(); turn(true); };
+T.addEventListener('pointerup', drop); T.addEventListener('pointercancel', drop);
+function tap(L, el) { const to = L.from === 'f' ? null : home(G, L); if (to === null) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return; } turn(move(G, L, to)); }
+T.addEventListener('keydown', e => { const el = e.target.closest('.card'); if (!el || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); const c = +el.dataset.c; if (G.stock.includes(c)) return turn(draw(G)); const L = lift(G, c); if (L) tap(L, el); });
+$('undo').onclick = () => turn(undo(G)); $('finish').onclick = finish; $('menu').onclick = menu; $('pause').onclick = () => pause();
+$('new').onclick = () => { if (G.won || !G.moves) return fresh(); stop(); tick(); box('<h2>Deal a new game?</h2><p>This one won’t be scored.</p><div class="two"><button class="go" data-k="new">New deal</button><button data-k="x">Keep playing</button></div>'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('veil').hidden && $('box').querySelector('[data-k=x]')) shut(); else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && $('veil').hidden) { e.preventDefault(); turn(undo(G)); } });
+
+// ---------- boxes
+function box(html, solid) { stop(); $('box').innerHTML = html; $('veil').hidden = false; $('veil').className = solid ? 'solid' : ''; ($('box').querySelector('.go') || $('box').querySelector('button'))?.focus({preventScroll: true}); }
+function shut() { $('veil').hidden = true; if (G.moves) start(); paint(); }
+function pause() { if (!$('veil').hidden || auto) return; if (!G.moves || G.won) return G.won ? 0 : menu(); save(); box(`<h2>Paused</h2><p>${clock(G.ms)}, ${G.moves} move${G.moves === 1 ? '' : 's'}. The cards are hidden while the clock is stopped.</p><button class="go" data-k="x">Keep playing</button>`, 1); }
+function fresh() { clearInterval(auto); auto = 0; G = deal(); told = false; say(''); $('veil').hidden = true; stop(); paint(); save(); }
+function menu() { if (auto) return; stop(); const s = stats();
+  box(`<h1>Solitaire</h1><p>Turn three at a time and go through the deck as often as you like. Tap a card to send it where it fits, or drag it.</p><p><b>Score is seconds plus moves. Lowest wins.</b> You can take back one move, and it still counts.</p><p>${s.won} won of ${s.played} played${s.best ? `. Your best: ${s.best}` : ''}</p><button class="go" data-k="x">${G.moves ? 'Keep playing' : 'Play'}</button><div class="two"><button data-k="board">Best scores</button><button data-k="theme">${document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'} colors</button></div><a class="btn" href="/">davenn.com</a>`, G.moves && !G.won); }
+function won() { stop(); const sc = score(G), s = stats(), best = !s.best || sc < s.best; if (!G.scored) { G.scored = 1; s.won++; if (best) s.best = sc; ls('stats', s); save(); }
+  box(`<h2>${best ? 'Your best yet' : 'You did it'}</h2><p class="big">${sc}</p><p>${clock(G.ms)} and ${G.moves} moves${best ? '' : `. Your best is ${s.best}`}</p>${G.sent ? '' : `<label>Name for the scoreboard<input id="nm" maxlength="12" value="${esc(ls('name') || '')}" style="margin-top:6px"></label><button class="go" data-k="post">Post my score</button>`}<button ${G.sent ? 'class="go"' : ''} data-k="new">Deal again</button><button data-k="board">Best scores</button>`); }
+$('box').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k === 'x') shut(); else if (k === 'new') fresh(); else if (k === 'board') board(); else if (k === 'back') G.won ? won() : menu(); else if (k === 'post') post();
+  else if (k === 'theme') { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('solitaire_theme', t); } catch {} menu(); } };
+
+// ---------- the scoreboard. A score made offline waits on the phone and is posted next time there is a connection.
+const req = async (a, b) => { const r = await fetch(API + '?action=' + a, b && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(Error(), {refused: r.status === 400}); return j; };
+let sending = null;
+const flush = () => sending ||= (async () => { let q = ls('queue') || []; while (q.length) { try { await req('so_save', q[0]); } catch (e) { if (!e.refused) break; } q = (ls('queue') || []).slice(1); ls('queue', q); } })().finally(() => sending = null);
+async function post() { const n = $('nm').value.trim(); if (!n) return $('nm').focus(); ls('name', n); if (!G.sent) { G.sent = 1; save(); ls('queue', [...(ls('queue') || []), {name: n, secs: Math.floor(G.ms / 1000), moves: G.moves}]); } board(); }
+async function board() {
+  const show = h => { $('box').innerHTML = `<h2>Best scores</h2>${h}<button class="go" data-k="back">Back</button>`; }; box(''); show('<p role="status">Looking…</p>'); const mine = $('box').firstChild;
+  await flush(); const wait = (ls('queue') || []).length, note = wait ? `<p>${wait} score${wait > 1 ? 's are' : ' is'} waiting to post. It happens by itself when you’re online.</p>` : '';
+  try { const j = await req('so_board'), me = (ls('name') || '').toUpperCase(); if (mine !== $('box').firstChild) return;
+    show((j.scores.length ? `<table><tr><th></th><th>Name</th><th>Time</th><th>Moves</th><th>Score</th></tr>${j.scores.map((s, i) => `<tr${s.name.toUpperCase() === me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(s.name)}</td><td>${clock(s.secs * 1000)}</td><td>${s.moves}</td><td>${s.score}</td></tr>`).join('')}</table>` : '<p>Nobody’s on the board yet.</p>') + note); }
+  catch { if (mine === $('box').firstChild) show(`<p>The scoreboard needs a connection. Everything else works without one.</p>${note}`); }
+}
+addEventListener('online', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); save(); } }); addEventListener('pagehide', save); addEventListener('resize', size);
+if (!G?.t) G = deal(); size(); flush();
+if (G.won) won(); else if (G.moves) pause(); else if (!stats().played) menu();
+}
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+
+</body></html>

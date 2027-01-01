@@ -59,6 +59,8 @@ const PREFIX_GROUPS = [
   ['cr_', 'Cribbage'],
   ['bk_', 'Buddy Brawl'],
   ['sh_', 'Sheepshead'],
+  ['st_', 'Settlers of Silicon'],
+  ['so_', 'Solitaire'],
   ['fn_', 'Finance'],
   ['gf_', 'Gifts'],
   ['ss_', 'Secret Santa'],
@@ -90,14 +92,14 @@ const EXPLICIT_GROUPS = {
 const GROUP_ORDER = [
   'Meeting Cost Timer', 'Track Timer', 'Toolshare', 'Travel Buddy',
   'Glucose', 'Confidence Pool', 'WildcatsXC', 'Daily Tasks', 'DIY Projects', 'Face Breaker', 'Ski Patrol',
-  'Reaction Test', 'Movie List', 'Join Codes', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
+  'Reaction Test', 'Movie List', 'Join Codes', 'Cribbage', 'Buddy Brawl', 'Sheepshead', 'Settlers of Silicon', 'Solitaire', 'Finance', 'Gifts', 'Secret Santa', 'Build Buddy', 'Update Notifications', 'Analytics',
 ];
 
 // Table prefixes, for the schema section.
 const TABLE_GROUPS = [
   ['tb_', 'Toolshare'], ['ft_', 'Travel Buddy'], ['bg_', 'Glucose'],
   ['dt_', 'Daily Tasks'], ['diy_', 'DIY Projects'], ['cp_', 'Confidence Pool'], ['fb_', 'Face Breaker'], ['sk_', 'Ski Patrol'],
-  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Buddy Brawl'], ['sh_', 'Sheepshead'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
+  ['xc_', 'WildcatsXC'], ['ml_', 'Movie List'], ['cr_', 'Cribbage'], ['bk_', 'Buddy Brawl'], ['sh_', 'Sheepshead'], ['st_', 'Settlers of Silicon'], ['so_', 'Solitaire'], ['fn_', 'Finance'], ['gf_', 'Gifts'],
   ['ss_', 'Secret Santa'], ['tc_', 'Build Buddy'], ['an_', 'Analytics'],
 ];
 

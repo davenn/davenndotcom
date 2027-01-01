@@ -179,7 +179,7 @@
     <h1>API Reference</h1>
     <p class="lede">Every app on davenn.com is served by a single <code class="inline">api.php</code>. Endpoints are selected by an <code class="inline">action</code> query parameter and always return JSON.</p>
     <div class="base">https://davenn.com/api.php?action=&lt;action&gt;</div>
-    <p class="counts">132 endpoints · 69 tables</p>
+    <p class="counts">139 endpoints · 73 tables</p>
 
     <div class="filter-row">
         <input type="search" id="filter" placeholder="Filter endpoints…" aria-label="Filter endpoints">
@@ -2030,6 +2030,122 @@
         </div>
     </section>
     <section class="grp">
+        <h2 class="tag">Settlers of Silicon</h2>
+        <div class="op post" id="post-st_join" data-search="st_join post settlers of silicon takes a seat in a game from its code. before the game starts it is a new">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=st_join</span>
+                <span class="op-sum">Takes a seat in a game from its code. Before the game starts it is a new</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Takes a seat in a game from its code. Before the game starts it is a new seat; after, it is a seat a bot is playing, with everything that bot has built: one the same name left, if there is one. A game with a person in every seat answers 409. Capped at 30 tries per address per hour, so codes cannot be guessed at speed.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, name }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-st_move" data-search="st_move post settlers of silicon one request from a seat. act plays a move in the game (a: roll, pipe, dc,">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=st_move</span>
+                <span class="op-sum">One request from a seat. act plays a move in the game (a: roll, pipe, dc,</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">One request from a seat. act plays a move in the game (a: roll, pipe, dc, campus, card, play, bank, protest, discard, skip, end). Trading between players is offer (give, get), answer (yes, and the offer's at), deal (with) and cancel. leave gives the seat to a bot. For the host: players (n, in the lobby), start, bot (hand a seat to a bot), again (a new game at the same table) and end. The server checks it is this seat's move and legal. Answers the new state, or 409 with the reason and the current state, so the page can catch up. Then tells anyone it hands a move to (stNotify).</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, move, a?, give?, get?, with?, yes?, at?, n?, seat? }  header: X-ST-Token</p>
+            </div>
+        </div>
+        <div class="op post" id="post-st_new" data-search="st_new post settlers of silicon starts an online game of settlers of silicon for n players (3 or 4) and">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=st_new</span>
+                <span class="op-sum">Starts an online game of Settlers of Silicon for n players (3 or 4) and</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">Starts an online game of Settlers of Silicon for n players (3 or 4) and takes the first seat, as host. Answers the game's four-digit code (siteCode), which others join with, and a seat token the page keeps and sends as X-ST-Token from then on. No account: losing the token means losing the seat, though joining again takes back a seat a bot is keeping warm. Capped at 20 games per address per hour.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, n }</p>
+            </div>
+        </div>
+        <div class="op post" id="post-st_push" data-search="st_push post settlers of silicon header: x-st-token">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=st_push</span>
+                <span class="op-sum">header: X-ST-Token</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">header: X-ST-Token Turns turn notifications on or off for this seat of a game, exactly as sh_push does for Sheepshead.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { code, sub: { endpoint, keys: { p256dh, auth } } } or { code, off: true }</p>
+            </div>
+        </div>
+        <div class="op get" id="get-st_state" data-search="st_state get settlers of silicon the game as this seat sees it. phones poll this; each poll may let a due">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=st_state</span>
+                <span class="op-sum">The game as this seat sees it. Phones poll this; each poll may let a due</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The game as this seat sees it. Phones poll this; each poll may let a due bot move first (stTick). If the game is still at version N it answers only {v, same: true, bot}, and that poll is left out of the an_api request counts, which polling would otherwise swamp.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">&amp;code=X&amp;v=N  header: X-ST-Token</p>
+                <h4>Query parameters</h4>
+                <div class="table-wrap"><table><tbody>
+                    <tr><td class="pname">code</td></tr>
+                    <tr><td class="pname">v</td></tr>
+                </tbody></table></div>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
+        <h2 class="tag">Solitaire</h2>
+        <div class="op get" id="get-so_board" data-search="so_board get solitaire a score is seconds plus moves, so the lowest is first. one row per name,">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">GET</span>
+                <span class="op-path">?action=so_board</span>
+                <span class="op-sum">A score is seconds plus moves, so the lowest is first. One row per name,</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">A score is seconds plus moves, so the lowest is first. One row per name, holding that name's best game.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">the ten best Solitaire scores of all time (no auth).</p>
+            </div>
+        </div>
+        <div class="op post" id="post-so_save" data-search="so_save post solitaire the score is worked out here. a name keeps only its best game. phones post">
+            <button class="op-head" type="button" aria-expanded="false">
+                <span class="method">POST</span>
+                <span class="op-path">?action=so_save</span>
+                <span class="op-sum">The score is worked out here. A name keeps only its best game. Phones post</span>
+                <span class="caret">▶</span>
+            </button>
+            <div class="op-body" hidden>
+                <p class="op-desc">The score is worked out here. A name keeps only its best game. Phones post games finished offline later and may post one twice, which changes nothing. Fewer than 60 moves is refused: 52 cards to put up and at least 8 draws to see the whole deck. So is under 20 seconds.</p>
+                <h4>Authentication</h4>
+                <p class="op-desc">None</p>
+                <h4>Takes</h4>
+                <p class="op-desc">body: { name, secs, moves } — no auth required.</p>
+            </div>
+        </div>
+    </section>
+    <section class="grp">
         <h2 class="tag">Gifts</h2>
         <div class="op post" id="post-gf_idea_delete" data-search="gf_idea_delete post gifts ">
             <button class="op-head" type="button" aria-expanded="false">
@@ -2782,6 +2898,37 @@ p256dh     VARCHAR(100)  NOT NULL
 auth       VARCHAR(40)   NOT NULL
 created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
 PRIMARY KEY (game_id, seat)</code></pre>
+        <p class="group">Settlers of Silicon</p>
+        <h3>st_games</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+code       CHAR(5)    NOT NULL UNIQUE
+state      MEDIUMTEXT NOT NULL
+version    INT        NOT NULL DEFAULT 1
+created_at DATETIME   DEFAULT CURRENT_TIMESTAMP
+updated_at DATETIME   DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code></pre>
+        <h3>st_log</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+ip         VARCHAR(45) NOT NULL
+kind       VARCHAR(8)  NOT NULL
+created_at DATETIME    DEFAULT CURRENT_TIMESTAMP
+KEY idx_ip (ip, kind, created_at)</code></pre>
+        <h3>st_push</h3>
+        <pre><code>game_id    INT           NOT NULL
+seat       TINYINT       NOT NULL
+endpoint   VARCHAR(1000) NOT NULL
+p256dh     VARCHAR(100)  NOT NULL
+auth       VARCHAR(40)   NOT NULL
+created_at DATETIME      DEFAULT CURRENT_TIMESTAMP
+PRIMARY KEY (game_id, seat)</code></pre>
+        <p class="group">Solitaire</p>
+        <h3>so_scores</h3>
+        <pre><code>id         INT AUTO_INCREMENT PRIMARY KEY
+name       VARCHAR(12)  NOT NULL UNIQUE
+score      INT          NOT NULL
+secs       INT          NOT NULL
+moves      INT          NOT NULL
+created_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+INDEX idx_score (score)</code></pre>
         <p class="group">Finance</p>
         <h3>fn_vault</h3>
         <pre><code>id         TINYINT     NOT NULL PRIMARY KEY

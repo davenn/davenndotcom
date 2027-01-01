@@ -1,0 +1,28 @@
+{
+  "name": "Solitaire",
+  "short_name": "Solitaire",
+  "description": "Three-card Klondike against the clock.",
+  "id": "/solitaire.html",
+  "scope": "/solitaire.html",
+  "start_url": "/solitaire.html",
+  "display": "standalone",
+  "theme_color": "#1d3a5f",
+  "background_color": "#1d3a5f",
+  "icons": [
+    {
+      "src": "/icons/solitaire.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/solitaire-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/solitaire-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
