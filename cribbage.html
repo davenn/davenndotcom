@@ -1847,7 +1847,7 @@ function onlineModel() {
     M.table = { cls: 'lobby', html: `
       <label class="lb-field"><span>Your name</span><input id="lb-name" maxlength="16" autocomplete="nickname" placeholder="Optional" value="${esc(lb.name)}" oninput="lb.name = this.value"></label>
       <div class="lb-or">or join a friend’s game</div>
-      <div class="lb-join"><input id="lb-code" maxlength="6" inputmode="numeric" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
+      <div class="lb-join"><input id="lb-code" maxlength="4" inputmode="numeric" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="CODE" value="${esc(lb.code)}" oninput="lb.code = this.value" onkeydown="if (event.key === 'Enter') onlineStart(lb.code)"><button type="button" class="lb-btn" onclick="onlineStart(lb.code)"${oBusy ? ' disabled' : ''}>Join</button></div>` };
     M.msg = esc(oNote) || (lb.fromLink ? 'You’ve been invited to a game. Add your name if you like, then join.'
       : lb.n === 3 ? 'Play two friends online. Start a game and send them the link, or join one with its code.'
       : 'Play a friend online. Start a game and send them the link, or join theirs with its code.');
