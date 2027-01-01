@@ -37,6 +37,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | `tapelab.html` | Bluetooth diagnostic for the owner's Smart Life (Tuya) laser tape measure: pairs with the Tuya BLE protocol and logs its data points. **Unlisted**, `noindex`, no backend; the device keys stay in the browser's `localStorage` |
 | `videopoker.html` | Video Poker, a bartop machine with nine games. On the home grid but `noindex`, play money, no backend |
 | `merrychristmaserik.html` | Erik: Ski Patrol, a Game Boy style skiing game made as a gift. On the home grid but `noindex`; no sign-in. `skipatrol.html`, its first address, redirects to it |
+| `signbuddy/` | Sign Buddy's sign videos and hand-tracking files. Its code is all in `signbuddy.html`. The clips are CC BY-NC-SA, so the app must stay free, ad-free and credited (`LICENSE.txt`) |
 | `secretsanta.html` | The family Secret Santa. On the home grid but `noindex`; name + 4-digit PIN sign-in |
 | `buildbuddy.html` | Build Buddy, the owner's training log. On the home grid but `noindex`; 6-digit PIN. It holds health notes, so nothing personal goes in this public repo. `training.html`, its first address, redirects to it |
 | `api.php` | The entire backend. Every app, every endpoint |
@@ -75,6 +76,7 @@ Browser ──► /appname.html  (self-contained: HTML + CSS + JS)
 | Reaction Test | `reactiontest.html` | `reaction_scores` | — |
 | Pomodoro | `pomodoro.html`, `pomodoro-cast.html` | — | local only |
 | Sign Spotter | `signspotter.html` | — | local only |
+| Sign Buddy | `signbuddy.html`, plus `signbuddy/` (ASL Signbank clips, MediaPipe) | — | local only |
 | Work Approver | `workapprover.html` (a joke: every photo is approved) | — | local only |
 | Wi-Fi Chat | `wifichat.html` (phone to phone over WebRTC with no server, so it works offline; joined by scanning QR codes both ways) | — | local only |
 | Cribbage | `cribbage.html` (scorekeeper for 2 or 3, a game against one or two computers, and online games against one or two friends, as three icon tabs), `cribbage-cast.html` (the board on a TV, framed by Sheepshead's Cast receiver) | `cr_games` `cr_log` `cr_push` `cr_vapid` (online only) | local only, except online games: a per-seat token in `X-CR-Token` |

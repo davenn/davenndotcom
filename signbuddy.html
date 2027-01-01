@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sign Buddy — davenn.com</title>
+<meta name="description" content="Look up and learn everyday ASL signs with real videos, in packs you put in your own order.">
+<link rel="manifest" href="/manifest-signbuddy.json">
+<link rel="icon" href="/icons/signbuddy.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/signbuddy-192.png">
+<meta name="theme-color" content="#ffc93c">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Gabarito:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1024);--ink:light-dark(#24131a,#fbf3ff);--soft:light-dark(#66545f,#c5b3cd);--rule:light-dark(#e3d9e2,#443350);--panel:light-dark(#f6f0f7,#2a1a35);--act:light-dark(#3b1d52,#ffc93c);--act-ink:light-dark(#fff,#24131a);--good:light-dark(#0b6b45,#6fe0ac);--bad:light-dark(#b3261e,#ff9d92);--sun:#ffc93c;--ink-stage:#24131a;--skin:#a9683f;--skin-shade:#8a5230;--line:#6d3c20;--hair:#24131a;--lip:#6b2a22;--shirt:#3b1d52;--shirt-edge:#25103a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;line-height:1.08;margin:0;font-weight:700;text-wrap:balance}h1{font-size:clamp(34px,6vw,52px)}h2{font-size:28px}h3{font-size:20px}p{margin:0}
+button{font:600 17px/1.2 Figtree,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:12px;border:2px solid var(--act);background:none;color:inherit;cursor:pointer}
+button.go{background:var(--act);color:var(--act-ink)}button.text{border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
+:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}[hidden]{display:none!important}
+.wrap{max-width:1040px;margin:auto;padding:0 max(16px,4vw)}
+.stage{background:var(--sun);color:var(--ink-stage);overflow:hidden;position:relative}.stage svg,.stage video{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}.stage.clip{background:#0b5f66;height:auto!important;aspect-ratio:16/9}.stage.clip video{position:absolute;inset:0;object-fit:cover;object-position:center}.pick .stage.clip{aspect-ratio:4/3}.face{position:absolute;right:10px;bottom:10px;width:24%;max-width:130px;padding:6px 6px 0;background:var(--sun);border-radius:12px}.face svg{height:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hero{background:var(--sun);color:var(--ink-stage)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:0 32px;align-items:end}
+.ask{align-self:center;padding:28px 0;display:grid;gap:14px}.ask h1{font-size:clamp(32px,5vw,46px)}
+input{font:500 17px/1.2 Figtree,system-ui,sans-serif;width:100%;min-height:52px;padding:12px 16px;border-radius:12px;border:2px solid var(--ink-stage);background:#fff;color:#24131a}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:8px 14px;border-radius:22px;border-color:var(--rule);font-weight:500}.chips button[aria-pressed=true]{background:var(--act);color:var(--act-ink);border-color:var(--act)}
+.hero .chips button{border-color:#24131a;background:#fff3;color:#24131a}
+.hero .stage{height:min(360px,46vh);border-radius:16px;margin-block:10px 24px}.hero .word{font:700 22px Gabarito,sans-serif;padding-top:16px}
+@media(max-width:640px){.hero .wrap{grid-template-columns:1fr}.ask{padding:22px 0 12px}.hero .stage{height:210px;margin-block:0 20px}.hero .word{display:none}}
+.note{background:var(--panel);font-size:15px}.note .wrap{padding-block:12px}
+.home{padding-block:32px 56px;display:grid;gap:40px}
+.headrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.rows{list-style:none;margin:10px 0 0;padding:0;border-top:2px solid var(--ink)}
+.rows li{padding:16px 0;border-bottom:1px solid var(--rule);display:grid;gap:10px}
+.rows small{color:var(--soft);font-size:15px}.acts{display:flex;flex-wrap:wrap;gap:8px}
+.move{display:flex;gap:8px}.move button{min-width:48px;padding:8px 12px}
+#maker{display:grid;gap:16px;padding:18px;background:var(--panel);border-radius:16px;margin-top:14px}#maker h3{margin-top:4px}#maker label{display:grid;gap:6px;font-weight:600}
+</style>
+<main id="home">
+ <section class="hero"><div class="wrap"><div class="ask"><h1>What do you want to sign?</h1><input id="find" type="search" placeholder="Try bath, milk or grandma" aria-label="Find a sign" autocomplete="off"><div class="chips" id="hits" aria-live="polite"></div></div><div><p class="word" id="heroWord"></p><div class="stage" id="heroStage"></div></div></div></section>
+ <div class="note"><div class="wrap">The videos show real signers, from the ASL Signbank research dictionary. A Deaf ASL teacher hasn’t checked these lessons and instructions yet. Signs also vary by region and family.</div></div>
+ <div class="wrap home">
+  <section id="fresh" hidden><div class="headrow"><p id="freshText"></p><button id="freshGo">Quick refresher</button></div></section>
+  <section><div class="headrow"><h2>Packs</h2><div class="acts"><button id="order">Change order</button><button id="make">Make your own</button></div></div>
+   <div id="maker" hidden><label>Pack name<input id="packName" maxlength="40" autocomplete="off" placeholder="For example, Saturdays at our house"></label><div id="choose"></div><p id="makeSay" role="status"></p><div class="acts"><button class="go" id="packSave">Save pack</button><button id="packCancel">Cancel</button></div></div>
+   <ul class="rows" id="packs"></ul></section>
+  <section><h2>Sentences</h2><p style="margin-top:8px">ASL has its own grammar, and a lot of it is on your face. Each of these takes about a minute, and you can start any time.</p><ul class="rows" id="rules"></ul><p class="soft" style="margin-top:12px">For more on ASL grammar, see <a href="https://lifeprint.com/asl101/topics/sentencetypes.htm" style="color:inherit">Lifeprint’s guide to sentence types</a>.</p></section>
+  <section><h2>Credits</h2><p style="margin-top:8px">Sign Buddy is free and always will be.</p><p class="soft" style="margin-top:8px">Sign videos: Hochgesang, J. A., Crasborn, O., &amp; Lillo-Martin, D. (2017–2026). <a href="https://aslsignbank.com" style="color:inherit">ASL Signbank</a>. <a href="https://doi.org/10.6084/m9.figshare.9741788" style="color:inherit">doi.org/10.6084/m9.figshare.9741788</a>. Used under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" style="color:inherit">CC BY-NC-SA 4.0</a>. The clips were trimmed, silenced and resized, mostly by the <a href="https://github.com/yahelil/Signflow" style="color:inherit">Signflow</a> project, and each sign links to its original entry. ASL Signbank doesn’t endorse this app. The lessons here are shared under the same license.</p></section>
+  <p><a href="/" style="color:inherit">More apps on davenn.com</a></p>
+  <p><button class="text" id="wipe">Reset what I’ve learned</button><span id="sure" hidden>Erase your learning history? Your packs stay. <button class="text" id="wipeYes">Erase</button><button class="text" id="wipeNo">Keep it</button></span></p>
+ </div>
+</main>
+<style>
+#play{max-width:720px;min-height:100dvh;margin:auto;padding:12px max(16px,3vw) 24px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;align-items:center;gap:12px}.bar{flex:1;height:10px;border-radius:5px;background:var(--rule);overflow:hidden}.bar i{display:block;height:100%;background:var(--good);transition:width .3s}
+#card{display:grid;gap:14px}#card>.stage{height:min(46vh,380px);border-radius:16px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.opts button{border-color:var(--rule)}
+.pick{padding:0;overflow:hidden}.pick .stage{height:min(27vh,220px)}.pick b{display:block;padding:8px}
+.opts .right{border-color:var(--good);box-shadow:inset 0 0 0 2px var(--good)}.opts .wrong{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+ol{margin:0;padding-left:22px}#order-tiles{min-height:52px;padding:8px;border:2px dashed var(--rule);border-radius:12px}.gloss{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.gloss li{padding:8px 12px;border-radius:10px;border:2px solid var(--rule);font-weight:600;line-height:1.2}.gloss li small{display:block;font-weight:500;color:var(--soft);font-size:14px}.gloss li.on{border-color:var(--act);background:var(--panel)}
+#foot{display:grid;gap:10px}#say{font-weight:600;min-height:26px}
+.cam{position:relative;background:#120a18;border-radius:16px;overflow:hidden;aspect-ratio:4/3;max-height:50vh;width:100%}.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam .stage{position:absolute;right:10px;top:10px;width:38%;height:36%;border-radius:10px}.cam p{position:absolute;inset:auto 0 0;padding:12px 16px;background:#120a18e0;color:#fff;font-weight:600}
+.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;padding:0;margin:0}.checks li{padding:10px 6px;border:2px solid var(--rule);border-radius:10px;text-align:center;font-size:15px;line-height:1.2;font-weight:600}.checks li.on{border-color:var(--good);color:var(--good)}.checks li.on::before{content:"✓ "}
+.soft{color:var(--soft);font-size:15px}
+</style>
+<main id="play" hidden>
+ <div class="top"><button class="text" id="quit">Close</button><div class="bar" role="progressbar" aria-label="Lesson progress" id="bar"><i></i></div></div>
+ <div id="card"></div><div id="foot"><p id="say" role="status"></p><div class="acts" id="acts"></div></div>
+</main>
+<script>globalThis.BASE = 'signbuddy/';</script>
+<script>
+// All lesson content. CLIPS says which ASL Signbank entry each clip in clips/ came from: [entry number, its name there].
+// A sign that is not listed shows a sketch. The "keys" drive the sketches. R is the signer's right hand, which you see on the left.
+{
+const CLIPS = {"eat": [399, "EAT"],
+ "drink": [119, "DRINKc"],
+ "more": [508, "MORE"],
+ "alldone": [456, "FINISH"],
+ "help": [483, "HELPstr"],
+ "stop": [544, "STOP"],
+ "mom": [1590, "MOTHERstr"],
+ "dad": [764, "FATHERstr"],
+ "grandma": [1862, "GRANDMOTHER"],
+ "grandpa": [1863, "GRANDFATHER"],
+ "aunt": [24, "AUNTtwist"],
+ "uncle": [559, "UNCLE"],
+ "sister": [2962, "SISTERix"],
+ "brother": [52, "BROTHERix"],
+ "bath": [31, "BATH"],
+ "bed": [384, "BEDpa"],
+ "diaper": [794, "DIAPER"],
+ "dressed": [91, "CLOTHES"],
+ "teeth": [303, "TOOTHBRUSH"],
+ "washhands": [2553, "WASH-HANDS"],
+ "happy": [476, "HAPPY"],
+ "sad": [245, "SAD"],
+ "hurt": [489, "PAIN"],
+ "tired": [297, "TIRED"],
+ "scared": [246, "SCARED5"],
+ "play": [526, "PLAY"],
+ "ball": [382, "BALL"],
+ "book": [418, "BOOK"],
+ "music": [1584, "MUSIC"],
+ "outside": [209, "OUTSIDE"],
+ "swing": [2369, "SWING"],
+ "wait": [1405, "WAIT"],
+ "gentle": [542, "SOFT"],
+ "hot": [485, "HOT"],
+ "careful": [68, "CAREFUL"],
+ "hi": [482, "HELLO"],
+ "bye": [425, "BYE-BYE"],
+ "please": [527, "PLEASE"],
+ "thankyou": [1198, "THANK-YOU"],
+ "iloveyou": [156, "I-LOVE-YOU"],
+ "dog": [441, "DOGslapsnap"],
+ "cat": [1037, "CATf"],
+ "bird": [361, "BIRD"],
+ "fish": [387, "FISH"],
+ "cow": [436, "COW"],
+ "horse": [391, "HORSE"],
+ "milk": [506, "MILKasym"],
+ "water": [1414, "WATER"],
+ "apple": [406, "APPLEx"],
+ "banana": [392, "BANANAfull"],
+ "cracker": [647, "CRACKER"],
+ "cookie": [435, "COOKIE"],
+ "head": [1777, "HEAD"],
+ "tummy": [1128, "STOMACH"],
+ "hands": [389, "HANDS"],
+ "nose": [514, "NOSE"],
+ "again": [400, "AGAIN"],
+ "yes": [1472, "YES"],
+ "no": [512, "NO"],
+ "you": [1712, "IX"],
+ "want": [1409, "WANT"],
+ "where": [1427, "WHERE"],
+ "what": [1423, "WHAT-PU"],
+ "tomorrow": [301, "TOMORROW"],
+ "now": [517, "NOW"],
+ "me": [1751, "I"],
+ "myturn": [1172, "TAKE-TURN"]};
+const LOCAL = {tip: [0,-80], idx: [14,-80], thumb: [41,-42], pinch: [5,-77], hook: [14,-60], ring: [32,-48], palm: [0,-28], mid: [0,-50], side: [18,-44]};
+// Puts one point of the hand (say, the thumb tip) at x,y with the hand turned r degrees.
+const at = (p, x, y, r = 0, o = {}) => { const [a, b] = LOCAL[p], z = o.z ?? 1, X = a * (o.sx ?? 1) * z, Y = b * (o.sy ?? 1) * z, q = r * Math.PI / 180; return {x: x - (X * Math.cos(q) - Y * Math.sin(q)), y: y - (X * Math.sin(q) + Y * Math.cos(q)), r, ...o}; };
+const mir = k => ({...k, x: 400 - k.x, r: -k.r});
+const seq = (poses, L, gap = .32, hold = .5) => { let t = 0; const ks = [[0, poses[0], L?.[0]]]; poses.forEach((p, i) => { if (i) t += gap; if (i) ks.push([t, p, L?.[i] ?? L?.[0]]); }); ks.push([t + hold, poses.at(-1), L?.[poses.length-1] ?? L?.[0]]); ks.push([t + hold + .3, poses[0], L?.[0]]); return {keys: ks, len: t + hold + .4}; };
+const two = (poses, gap, hold) => seq(poses, poses.map(mir), gap, hold);
+const tap = (a, b, L, gap = .26) => seq([a, b, a, b], L, gap);
+const tap2 = (a, b, gap = .26) => two([a, b, a, b], gap);
+const flatL = (y = 322) => ({x: 292, y, r: -90, sx: .5});
+const S = (id, word, how, rs, anim, more = {}) => ({id, word, how, rs, ...anim, video: CLIPS[id] ? `${globalThis.BASE || ''}clips/${id}.mp4` : null, entry: CLIPS[id]?.[0], ...more});
+const old = (rs, keys, len, ls) => ({keys, len, ls});
+const B = {ls: null};
+
+globalThis.SIGNS = [
+ // mealtime
+ S('eat', 'Eat', ['Bring your fingertips together against your thumb.', 'Tap them toward your mouth, as if popping in a bite.'], 'flatO', {keys: [[0, {x: 128, y: 224, r: 41}], [.3, {x: 151, y: 205, r: 39}], [.55, {x: 134, y: 219, r: 41}], [.8, {x: 151, y: 205, r: 39}], [1.5, {x: 128, y: 224, r: 41}]], len: 1.9}, {camera: true, also: 'food hungry'}),
+ S('drink', 'Drink', ['Curve your hand into a C, as if around a glass.', 'Hold it at your mouth and tip it, as if taking a sip.'], 'c', {keys: [[0, {x: 160, y: 222, r: 0}], [.5, {x: 160, y: 206, r: 4}], [1, {x: 146, y: 190, r: 34}], [1.5, {x: 146, y: 190, r: 34}], [2, {x: 160, y: 222, r: 0}]], len: 2.3}, {camera: true, cup: true, also: 'thirsty cup'}),
+ S('more', 'More', ['Make both hands into the “eat” shape, fingertips on thumb.', 'Tap the fingertips of both hands together twice.'], 'flatO', two([{x: 100, y: 285, r: 84}, {x: 123, y: 280, r: 86}, {x: 104, y: 284, r: 84}, {x: 123, y: 280, r: 86}], .28), {ls: 'flatO'}),
+ S('alldone', 'All done', ['Hold up both open hands with your palms facing you.', 'Turn them over quickly so your palms face out.'], 'open', {keys: [[0, {x: 118, y: 285, r: 6, sx: -1}, {x: 282, y: 285, r: -6, sx: -1}], [.5, {x: 118, y: 285, r: 6, sx: -1}, {x: 282, y: 285, r: -6, sx: -1}], [.85, {x: 106, y: 288, r: -10, sx: 1}, {x: 294, y: 288, r: 10, sx: 1}], [1.6, {x: 106, y: 288, r: -10, sx: 1}, {x: 294, y: 288, r: 10, sx: 1}], [2, {x: 118, y: 285, r: 6, sx: -1}, {x: 282, y: 285, r: -6, sx: -1}]], len: 2.1}, {ls: 'open', camera: true, also: 'finished finish done over'}),
+ S('help', 'Help', ['Make a fist with your thumb up and rest it on your other open palm.', 'Lift both hands together.'], 'fist', {keys: [[0, {x: 226, y: 312, r: 0}, flatL()], [.4, {x: 226, y: 312, r: 0}, flatL()], [1, {x: 226, y: 262, r: 0}, flatL(272)], [1.5, {x: 226, y: 262, r: 0}, flatL(272)], [2, {x: 226, y: 312, r: 0}, flatL()]], len: 2.2}, {ls: 'flat'}),
+ S('stop', 'Stop', ['Hold one hand out flat with the palm up.', 'Bring the edge of your other flat hand down onto it, once and firmly.'], 'flat', {keys: [[0, {x: 150, y: 225, r: 48, sx: .6}, flatL()], [.4, {x: 150, y: 225, r: 48, sx: .6}, flatL()], [.62, {x: 160, y: 314, r: 84, sx: .6}, flatL()], [1.5, {x: 160, y: 314, r: 84, sx: .6}, flatL()], [2, {x: 150, y: 225, r: 48, sx: .6}, flatL()]], len: 2.2}, {ls: 'flat'}),
+ // family
+ S('mom', 'Mom', ['Open your hand with the fingers spread.', 'Tap your thumb on your chin twice.'], 'open', tap(at('thumb', 180, 190, 0, {sx: .7}), at('thumb', 196, 184, 0, {sx: .7})), {also: 'mother mama mommy'}),
+ S('dad', 'Dad', ['Open your hand with the fingers spread.', 'Tap your thumb on your forehead twice.'], 'open', tap(at('thumb', 178, 92, 0, {sx: .7}), at('thumb', 194, 86, 0, {sx: .7})), {also: 'father papa daddy'}),
+ S('grandma', 'Grandma', ['Start like “mom”, with your thumb on your chin.', 'Move your hand away from you in two small bounces.'], 'open', seq([at('thumb', 196, 184, 0, {sx: .7}), at('thumb', 178, 196, 4, {sx: .72, z: 1.08}), at('thumb', 172, 212, 6, {sx: .74, z: 1.1}), at('thumb', 156, 206, 8, {sx: .76, z: 1.18}), at('thumb', 148, 226, 10, {sx: .78, z: 1.24})], null, .24), {also: 'grandmother nana granny'}),
+ S('grandpa', 'Grandpa', ['Start like “dad”, with your thumb on your forehead.', 'Move your hand away from you in two small bounces.'], 'open', seq([at('thumb', 194, 86, 0, {sx: .7}), at('thumb', 176, 98, 4, {sx: .72, z: 1.08}), at('thumb', 168, 116, 6, {sx: .74, z: 1.1}), at('thumb', 152, 110, 8, {sx: .76, z: 1.18}), at('thumb', 142, 132, 10, {sx: .78, z: 1.24})], null, .24), {also: 'grandfather papa granddad'}),
+ S('aunt', 'Aunt', ['Make a fist with your thumb against the side, the letter A.', 'Hold it beside your jaw and give it a small shake from the wrist.'], 'a', tap({x: 132, y: 212, r: -8}, {x: 132, y: 212, r: 16}, null, .2), {also: 'auntie'}),
+ S('uncle', 'Uncle', ['Hold up your first two fingers together, the letter U.', 'Hold it beside your temple and give it a small shake from the wrist.'], 'u', tap({x: 126, y: 146, r: -8}, {x: 126, y: 146, r: 14}, null, .2)),
+ S('sister', 'Sister', ['Hold out your thumb and first finger on both hands, with one thumb at your jaw.', 'Bring that hand down to land on top of the other, first fingers out.'], 'l', seq([at('thumb', 178, 180, 0), at('thumb', 178, 180, 0), {x: 168, y: 296, r: 72, s: 'one'}, {x: 168, y: 302, r: 74, s: 'one'}], [{x: 282, y: 322, r: -72}], .38, .7), {ls: 'one', also: 'sibling'}),
+ S('brother', 'Brother', ['Hold out your thumb and first finger on both hands, with one thumb at your forehead.', 'Bring that hand down to land on top of the other, first fingers out.'], 'l', seq([at('thumb', 180, 92, 0), at('thumb', 180, 92, 0), {x: 168, y: 296, r: 72, s: 'one'}, {x: 168, y: 302, r: 74, s: 'one'}], [{x: 282, y: 322, r: -72}], .42, .7), {ls: 'one', also: 'sibling'}),
+ // routines
+ S('bath', 'Bath', ['Make two fists with your thumbs up and hold them at your chest.', 'Rub them up and down, as if washing.'], 's', tap2({x: 140, y: 262, r: 40}, {x: 140, y: 312, r: 40}), {ls: 's', also: 'wash bathe tub'}),
+ S('bed', 'Bed', ['Lay your flat hand against your cheek.', 'Tilt your head onto it, like a pillow.'], 'flat', seq([{x: 112, y: 222, r: 14}, {x: 130, y: 200, r: 6}, {x: 130, y: 200, r: 6}], null, .4, .8), {face: {tilt: -12}, also: 'bedtime sleep night'}),
+ S('diaper', 'Diaper', ['Hold both hands at your hips, first two fingers and thumb out.', 'Tap those fingers on your thumbs twice, like closing the tabs.'], 'n0', two([{x: 118, y: 372, r: 10}, {x: 118, y: 372, r: 10, s: 'n1'}, {x: 118, y: 372, r: 10}, {x: 118, y: 372, r: 10, s: 'n1'}], .24), {ls: 'n0', also: 'change nappy'}),
+ S('dressed', 'Clothes, get dressed', ['Open both hands with your thumbs near your chest.', 'Brush them down and out twice.'], 'open', two([at('thumb', 172, 236, 12), at('thumb', 166, 300, 22), at('thumb', 172, 236, 12), at('thumb', 166, 300, 22)], .32), {ls: 'open', also: 'clothes clothing dress'}),
+ S('teeth', 'Brush teeth', ['Point your first finger and hold it in front of your teeth.', 'Move it side to side, as if it’s the toothbrush.'], 'one', tap(at('idx', 190, 156, 78), at('idx', 218, 154, 78), null, .2), {face: {mouth: 'open'}, also: 'toothbrush toothpaste'}),
+ S('washhands', 'Wash hands', ['Put your palms together.', 'Rub them round each other, as if using soap.'], 'flat', seq([{x: 150, y: 296, r: 76}, {x: 166, y: 284, r: 82}, {x: 176, y: 300, r: 78}, {x: 160, y: 308, r: 74}, {x: 150, y: 296, r: 76}, {x: 166, y: 284, r: 82}, {x: 176, y: 300, r: 78}], [{x: 262, y: 318, r: -72, sx: .6}], .17), {ls: 'flat', also: 'soap clean'}),
+ // feelings
+ S('happy', 'Happy', ['Hold your open hands at your chest, palms in.', 'Brush them up and out twice, with a smile.'], 'flat', seq([{x: 130, y: 292, r: 74}, {x: 130, y: 248, r: 68}, {x: 112, y: 252, r: 64, z: 1.08}, {x: 118, y: 292, r: 74, z: 1.04}, {x: 130, y: 292, r: 74}, {x: 130, y: 248, r: 68}], null, .2), {face: {mouth: 'grin'}, also: 'glad joy'}),
+ S('sad', 'Sad', ['Hold both open hands in front of your face, palms in, one a little higher.', 'Draw them down and let your face fall.'], 'open', two([{x: 150, y: 178, r: 8, sx: -.9}, {x: 150, y: 178, r: 8, sx: -.9}, {x: 150, y: 250, r: 8, sx: -.9}], .5, .7), {ls: 'open', face: {mouth: 'sad', brow: 'sad'}, also: 'upset cry'}),
+ S('hurt', 'Hurt', ['Point your two first fingers at each other.', 'Jab them toward each other twice. Sign it near the spot that hurts.'], 'one', tap2({x: 92, y: 288, r: 88}, {x: 112, y: 288, r: 88}, .22), {ls: 'one', face: {mouth: 'sad', brow: 'down'}, also: 'pain ouch sore owie'}),
+ S('tired', 'Tired', ['Rest the fingertips of both bent hands on your chest.', 'Keep the tips there and let your hands drop as your shoulders sag.'], 'bent', two([{x: 124, y: 268, r: 20}, {x: 124, y: 268, r: 20}, {x: 128, y: 302, r: -18}], .5, .8), {ls: 'bent', face: {brow: 'sad', mouth: 'sad'}, also: 'sleepy exhausted'}),
+ S('scared', 'Scared', ['Hold both open hands in front of your chest, palms in.', 'Shake them toward each other, and look scared.'], 's', two([{x: 88, y: 284, r: 40}, {x: 88, y: 284, r: 40}, {x: 126, y: 284, r: 56, s: 'open'}], .22, .9), {ls: 's', face: {brow: 'up', mouth: 'open'}, also: 'afraid fear'}),
+ // play
+ S('play', 'Play', ['Stick out your thumb and little finger on both hands.', 'Shake both hands loosely from the wrist.'], 'y', tap2({x: 112, y: 284, r: -14}, {x: 112, y: 284, r: 20}, .17), {ls: 'y', also: 'playing game'}),
+ S('ball', 'Ball', ['Curve both hands as if holding a ball.', 'Bring the fingertips together twice.'], 'claw', tap2({x: 118, y: 306, r: 38}, {x: 138, y: 302, r: 38}), {ls: 'claw'}),
+ S('book', 'Book', ['Put your palms together.', 'Open them like the covers of a book, keeping the little fingers touching.'], 'flat', two([{x: 186, y: 322, r: 2, sx: .35}, {x: 186, y: 322, r: 2, sx: .35}, {x: 172, y: 318, r: -24, sx: .9}], .4, .8), {ls: 'flat', also: 'read story'}),
+ S('music', 'Music', ['Hold one forearm out in front of you.', 'Swing your other flat hand back and forth above it.'], 'flat', tap({x: 126, y: 276, r: 62, sx: .8}, {x: 186, y: 268, r: 74, sx: .8}, [{x: 214, y: 330, r: -78}], .36), {ls: 'flat', also: 'song sing'}),
+ S('outside', 'Outside', ['Hold up your open hand beside your shoulder.', 'Pull it back and away as your fingertips close. Do it twice.'], 'open', seq([{x: 168, y: 300, r: 32}, {x: 120, y: 252, r: 10, s: 'flatO'}, {x: 168, y: 300, r: 32}, {x: 120, y: 252, r: 10, s: 'flatO'}], null, .34), {also: 'out outdoors'}),
+ S('swing', 'Swing', ['Hook two fingers of one hand over two fingers of the other.', 'Swing both hands forward and back together.'], 'u', seq([{x: 146, y: 282, r: 80}, {x: 166, y: 300, r: 86}, {x: 146, y: 282, r: 80}, {x: 166, y: 300, r: 86}], [{x: 262, y: 304, r: -66}, {x: 282, y: 322, r: -60}, {x: 262, y: 304, r: -66}, {x: 282, y: 322, r: -60}], .4), {ls: 'u', also: 'park playground'}),
+ // safety
+ S('wait', 'Wait', ['Hold both hands up to one side with the palms facing you.', 'Wiggle your fingers.'], 'open', seq([{x: 150, y: 314, r: 20}, {x: 150, y: 314, r: 20, s: 'claw'}, {x: 150, y: 314, r: 20}, {x: 150, y: 314, r: 20, s: 'claw'}, {x: 150, y: 314, r: 20}], [{x: 306, y: 300, r: 12}, {x: 306, y: 300, r: 12, s: 'claw'}, {x: 306, y: 300, r: 12}, {x: 306, y: 300, r: 12, s: 'claw'}, {x: 306, y: 300, r: 12}], .2), {ls: 'open', also: 'patient'}),
+ S('gentle', 'Gentle', ['Hold both hands out with the palms up.', 'Draw them down softly as your fingertips close on your thumbs. Do it twice.'], 'open', two([{x: 118, y: 276, r: 6}, {x: 118, y: 308, r: 6, s: 'flatO'}, {x: 118, y: 276, r: 6}, {x: 118, y: 308, r: 6, s: 'flatO'}], .38), {ls: 'open', also: 'soft nice'}),
+ S('hot', 'Hot', ['Hold a curved hand at your mouth, palm in.', 'Turn it out and away fast, as if throwing out hot food.'], 'claw', seq([at('mid', 194, 160, 28, {sx: -1}), at('mid', 194, 160, 28, {sx: -1}), {x: 104, y: 254, r: 24, z: 1.15}], null, .26, .9), {face: {mouth: 'open'}, also: 'heat warm burn'}),
+ S('careful', 'Careful', ['Make a V with two fingers on each hand and tuck your thumbs between them.', 'Tap one hand on top of the other, little-finger sides down.'], 'k', tap({x: 160, y: 276, r: 50}, {x: 166, y: 290, r: 54}, [{x: 262, y: 322, r: -54}]), {ls: 'k', also: 'danger watch out'}),
+ // social
+ S('hi', 'Hi', ['Hold your flat hand at the side of your forehead.', 'Move it out and away, like a small salute.'], 'flat', seq([{x: 110, y: 138, r: 42}, {x: 110, y: 138, r: 42}, {x: 76, y: 126, r: 20}], null, .32, .7), {face: {mouth: 'grin'}, also: 'hello hey'}),
+ S('bye', 'Bye', ['Hold your hand up with the palm out.', 'Fold your fingers down and up a few times.'], 'flat', seq([{x: 102, y: 228, r: -4}, {x: 102, y: 228, r: -4, s: 'fold'}, {x: 102, y: 228, r: -4}, {x: 102, y: 228, r: -4, s: 'fold'}, {x: 102, y: 228, r: -4}], null, .22), {also: 'goodbye'}),
+ S('please', 'Please', ['Lay your flat hand on your chest.', 'Rub it in a circle.'], 'flat', seq([{x: 134, y: 274, r: 78}, {x: 148, y: 262, r: 78}, {x: 160, y: 276, r: 78}, {x: 146, y: 290, r: 78}, {x: 134, y: 274, r: 78}, {x: 148, y: 262, r: 78}, {x: 160, y: 276, r: 78}, {x: 146, y: 290, r: 78}], null, .16)),
+ S('thankyou', 'Thank you', ['Touch your fingertips to your chin with your hand flat.', 'Move your hand forward and down toward the person.'], 'flat', seq([at('tip', 194, 180, 36), at('tip', 194, 180, 36), {x: 128, y: 284, r: 40, z: 1.18}], null, .4, .7), {face: {mouth: 'grin'}, also: 'thanks'}),
+ S('iloveyou', 'I love you', ['Hold up your thumb, first finger and little finger together.', 'Face your palm toward the person and hold it there.'], 'ily', seq([{x: 106, y: 246, r: -6}, {x: 106, y: 246, r: 6}, {x: 106, y: 246, r: -6}, {x: 106, y: 246, r: 6}], null, .3), {face: {mouth: 'grin'}, also: 'love ily'}),
+ // animals
+ S('dog', 'Dog', ['Pat the side of your leg, as if calling a dog.', 'Then lift your hand and snap your fingers. Some people do only one of these.'], 'flat', tap({x: 92, y: 322, r: 188}, {x: 106, y: 318, r: 184}, null, .22), {also: 'puppy pet'}),
+ S('cat', 'Cat', ['Pinch your thumb and first finger together by your cheek.', 'Pull them out to the side twice, as if stroking whiskers.'], 'f', tap(at('ring', 172, 152, 0), at('ring', 128, 148, -12), null, .28), {also: 'kitty kitten'}),
+ S('bird', 'Bird', ['Hold your thumb and first finger at the side of your mouth, pointing forward.', 'Open and close them twice, like a beak.'], 'g0', seq([{x: 142, y: 200, r: 0}, {x: 142, y: 200, r: 0, s: 'g1'}, {x: 142, y: 200, r: 0}, {x: 142, y: 200, r: 0, s: 'g1'}], null, .22), {also: 'duck chicken'}),
+ S('fish', 'Fish', ['Hold your flat hand out sideways, thumb on top.', 'Move it forward with a wiggle, like a fish swimming.'], 'flat', seq([{x: 100, y: 284, r: 76, sx: .7}, {x: 124, y: 284, r: 98, sx: .7}, {x: 146, y: 282, r: 74, sx: .7}, {x: 168, y: 282, r: 98, sx: .7}, {x: 190, y: 280, r: 76, sx: .7}], null, .22)),
+ S('cow', 'Cow', ['Stick out your thumb and little finger, and put your thumb on your temple.', 'Twist your hand forward, like a horn.'], 'y', tap(at('thumb', 160, 104, 2, {sx: 1}), at('thumb', 160, 104, 2, {sx: .5}), null, .28)),
+ S('horse', 'Horse', ['Hold up two fingers with your thumb out, and put your thumb on your temple.', 'Bend the two fingers down twice, like an ear.'], 'h3', seq([at('thumb', 160, 104, 0), at('thumb', 160, 104, 0, {s: 'h3b'}), at('thumb', 160, 104, 0), at('thumb', 160, 104, 0, {s: 'h3b'})], null, .24), {also: 'pony'}),
+ // food
+ S('milk', 'Milk', ['Hold up a loose fist.', 'Squeeze and open it a few times, as if milking a cow.'], 'loose', seq([{x: 110, y: 262, r: 0}, {x: 110, y: 262, r: 0, s: 's'}, {x: 110, y: 262, r: 0}, {x: 110, y: 262, r: 0, s: 's'}, {x: 110, y: 262, r: 0}], null, .24)),
+ S('water', 'Water', ['Hold up three fingers, the letter W.', 'Tap your first finger on your chin twice.'], 'w', tap(at('idx', 176, 190, 18), at('idx', 192, 182, 18))),
+ S('apple', 'Apple', ['Make a fist with your first finger hooked.', 'Press the knuckle into your cheek and twist.'], 'x', tap(at('hook', 166, 158, 44), at('hook', 166, 158, 14), null, .28)),
+ S('banana', 'Banana', ['Hold up one finger. That’s the banana.', 'With your other hand, peel it from the top down, first one side, then the other.'], 'flatO', seq([{x: 196, y: 198, r: 66}, {x: 180, y: 282, r: 70}, {x: 206, y: 194, r: 70}, {x: 196, y: 282, r: 74}], [{x: 266, y: 292, r: -4}], .4), {ls: 'one'}),
+ S('cracker', 'Cracker', ['Bend one arm across your chest.', 'Knock near that elbow twice with your other fist.'], 's', tap({x: 236, y: 360, r: 74}, {x: 250, y: 352, r: 74}, [{x: 176, y: 272, r: -62}], .24), {ls: 's', also: 'snack biscuit'}),
+ S('cookie', 'Cookie', ['Hold one palm out flat. That’s the dough.', 'Press your curved fingertips on it, twist and press again, like a cookie cutter.'], 'claw', seq([{x: 232, y: 244, r: 176}, {x: 232, y: 256, r: 176}, {x: 232, y: 236, r: 186, sx: .6}, {x: 232, y: 256, r: 190, sx: .5}], [flatL(330)], .28), {ls: 'flat', also: 'treat snack'}),
+ // body
+ S('head', 'Head', ['Bend your hand and touch your fingertips to your temple.', 'Move them down and touch your jaw.'], 'bent', seq([{x: 122, y: 142, r: 2}, {x: 122, y: 142, r: 2}, {x: 106, y: 176, r: 2}, {x: 128, y: 212, r: 2}], null, .28, .6)),
+ S('tummy', 'Tummy', ['Put your flat hand on your stomach.', 'Pat it twice.'], 'flat', tap({x: 118, y: 358, r: 84}, {x: 132, y: 354, r: 84}), {also: 'stomach belly'}),
+ S('hands', 'Hands', ['Hold both flat hands in front of you, palms toward you.', 'Stroke one down over the back of the other, then swap.'], 'flat', seq([{x: 150, y: 268, r: 70}, {x: 120, y: 296, r: 64}, {x: 138, y: 310, r: 66}, {x: 138, y: 310, r: 66}], [{x: 262, y: 312, r: -66}, {x: 262, y: 312, r: -66}, {x: 250, y: 268, r: -70}, {x: 280, y: 296, r: -64}], .34), {ls: 'flat', also: 'hand'}),
+ S('feet', 'Feet', ['Point down at one foot.', 'Then point down at the other.'], 'one', seq([{x: 150, y: 290, r: 172}, {x: 150, y: 302, r: 172}, {x: 212, y: 290, r: 178}, {x: 212, y: 302, r: 178}], null, .3), {also: 'foot toes shoes'}),
+ S('nose', 'Nose', ['Touch the tip of your nose with your first finger.'], 'one', tap(at('idx', 186, 146, 30), at('idx', 199, 138, 30))),
+ // little words
+ S('again', 'Again', ['Hold one palm open. Hold your other hand beside it, bent.', 'Flip the bent hand over so its fingertips land on your palm.'], 'bent', seq([{x: 138, y: 292, r: -30}, {x: 138, y: 292, r: -30}, {x: 168, y: 246, r: 50}, {x: 196, y: 268, r: 96}], [flatL(330)], .24, .8), {ls: 'flat', also: 'repeat'}),
+ S('yes', 'Yes', ['Make a fist.', 'Nod it up and down from the wrist, like a head nodding.'], 's', tap({x: 114, y: 262, r: 0}, {x: 114, y: 268, r: 0, sy: .55}, null, .2), {face: {nod: 1}, also: 'yeah ok'}),
+ S('no', 'No', ['Hold out your first two fingers and your thumb.', 'Snap them shut, once or twice.'], 'n0', seq([{x: 102, y: 258, r: 0}, {x: 102, y: 258, r: 0, s: 'n1'}, {x: 102, y: 258, r: 0}, {x: 102, y: 258, r: 0, s: 'n1'}], null, .2), {face: {shake: 1}, also: 'nope not'}),
+ S('myturn', 'Take turns', ['Hold out your thumb and first finger, the letter L.', 'Rock it back and forth between you and the other person. For “my turn”, bring it back to your chest.'], 'l', seq([{x: 98, y: 262, r: -6, z: 1.15}, {x: 98, y: 262, r: -6, z: 1.15}, {x: 138, y: 288, r: 48, sx: -.9}], null, .36, .8), {also: 'your turn share'}),
+ // grammar glue
+ S('you', 'You', ['Point at the person.'], 'one', seq([{x: 150, y: 300, r: 20, sy: .8}, {x: 140, y: 290, r: 24, sy: .5, z: 1.35}], null, .3, .8), {also: 'your'}),
+ S('me', 'Me', ['Point at your own chest.'], 'one', seq([at('idx', 176, 276, 72), at('idx', 192, 272, 72)], null, .3, .8), {also: 'i my myself'}),
+ S('want', 'Want', ['Hold both curved hands out in front of you, palms up.', 'Pull them toward you as your fingers curl.'], 'open', two([{x: 104, y: 318, r: 4, z: 1.15}, {x: 104, y: 318, r: 4, z: 1.15}, {x: 126, y: 290, r: 10, s: 'claw', z: .95}], .36, .7), {ls: 'open', also: 'would like'}),
+ S('where', 'Where', ['Hold up your first finger.', 'Shake it side to side, with your eyebrows down.'], 'one', tap({x: 112, y: 250, r: -14}, {x: 112, y: 250, r: 14}, null, .18), {face: {brow: 'down'}}),
+ S('what', 'What', ['Hold both open hands out with the palms up.', 'Shake them slightly side to side, with your eyebrows down.'], 'open', tap2({x: 108, y: 312, r: -34}, {x: 120, y: 312, r: -34}, .2), {ls: 'open', face: {brow: 'down'}}),
+ S('tomorrow', 'Tomorrow', ['Make a fist with your thumb out and touch your thumb to your cheek.', 'Move it forward in a small arc.'], 'fist', seq([{x: 156, y: 222, r: 4}, {x: 156, y: 222, r: 4}, {x: 126, y: 206, r: 18, z: 1.12}, {x: 112, y: 232, r: 44, z: 1.2}], null, .26, .7)),
+ S('now', 'Now', ['Stick out your thumb and little finger on both hands, palms up.', 'Drop both hands a little, once and firmly.'], 'claw', two([{x: 116, y: 284, r: 2}, {x: 116, y: 284, r: 2}, {x: 116, y: 318, r: 2}], .24, .9), {ls: 'claw', also: 'today'})
+];
+globalThis.PACKS = [
+ {id: 'meal', name: 'Mealtime', signs: ['eat', 'drink', 'more', 'alldone', 'help', 'stop'], tip: 'Sign “eat” each time you call someone to the table, and “all done” before you clear the plate.'},
+ {id: 'family', name: 'Family', signs: ['mom', 'dad', 'grandma', 'grandpa', 'aunt', 'uncle', 'sister', 'brother'], tip: 'There’s a pattern here. Signs for women sit near the chin, and signs for men sit near the forehead.'},
+ {id: 'routine', name: 'Daily routines', signs: ['bath', 'bed', 'diaper', 'dressed', 'teeth', 'washhands'], tip: 'Sign “bath” just before every bath. The same sign at the same moment each day sticks for both of you.'},
+ {id: 'feel', name: 'Feelings', signs: ['happy', 'sad', 'hurt', 'tired', 'scared'], tip: 'Let your face show the feeling too. In ASL it’s part of the sign.'},
+ {id: 'play', name: 'Play', signs: ['play', 'ball', 'book', 'music', 'outside', 'swing'], tip: 'Hold up two toys, sign both, and wait for them to choose.'},
+ {id: 'safe', name: 'Safety and care', signs: ['stop', 'wait', 'gentle', 'hot', 'careful'], tip: 'Practise “stop” as a freezing game first, so it’s familiar when it matters.'},
+ {id: 'social', name: 'Hello and thank you', signs: ['hi', 'bye', 'please', 'thankyou', 'iloveyou'], tip: 'Start and end every visit with “hi” and “bye”.'},
+ {id: 'animal', name: 'Animals', signs: ['dog', 'cat', 'bird', 'fish', 'cow', 'horse'], tip: 'Picture books are the easiest place to use these.'},
+ {id: 'food', name: 'Food and drinks', signs: ['milk', 'water', 'apple', 'banana', 'cracker', 'cookie'], tip: 'Offer a choice of two and sign both.'},
+ {id: 'body', name: 'Body', signs: ['head', 'tummy', 'hands', 'feet', 'nose'], tip: 'These pair with “hurt”, so you can ask where it hurts.'},
+ {id: 'little', name: 'Little words', signs: ['again', 'more', 'alldone', 'yes', 'no', 'myturn'], tip: 'Stop in the middle of a game and wait. Then sign “again?”'},
+ {id: 'grammar', name: 'Putting it together', signs: ['you', 'me', 'want', 'where', 'what', 'tomorrow', 'now'], rules: true, tip: 'These small signs join the others into sentences.'}
+];
+// brow: what the face does on that sign. up, down, shake (head) or nothing.
+const p = (id, brow = '') => ({id, brow});
+globalThis.RULES = [
+ {id: 'small', name: 'Skip the small words', say: 'ASL has no signs for “is” or “the” in sentences like these. Sign the two ideas that matter and let your face do the rest.', ex: [['The milk is hot.', [p('milk'), p('hot')]], ['I’m tired.', [p('me'), p('tired')]]]},
+ {id: 'yesno', name: 'Yes or no? Eyebrows up', say: 'To ask a question that someone can answer with yes or no, raise your eyebrows and lean in a little. Your eyebrows are the question mark.', ex: [['Do you want more milk?', [p('more'), p('milk', 'up'), p('want', 'up')]], ['Are you hurt?', [p('you', 'up'), p('hurt', 'up')]]]},
+ {id: 'wh', name: 'Where or what? Eyebrows down', say: 'For who, what, where, when and why, lower your eyebrows. The question sign usually goes at the end.', ex: [['Where’s Mom?', [p('mom'), p('where', 'down')]], ['What do you want?', [p('you'), p('want', 'down'), p('what', 'down')]]]},
+ {id: 'topic', name: 'Say the topic first', say: 'You can name the thing you’re talking about first, with your eyebrows up, then say or ask something about it. Other orders are fine too, but this one is very common.', ex: [['Do you want a cookie?', [p('cookie', 'up'), p('you', 'up'), p('want', 'up')]], ['Where’s the ball?', [p('ball', 'up'), p('where', 'down')]]]},
+ {id: 'time', name: 'Say when it happens first', say: 'Put the time at the start, and use things in the order they happen. “All done” after an action shows that it’s finished.', ex: [['We’ll play outside tomorrow.', [p('tomorrow'), p('outside'), p('play')]], ['After you eat, it’s bath time.', [p('eat', 'up'), p('alldone', 'up'), p('bath')]]]},
+ {id: 'not', name: 'Shake your head for “not”', say: 'Shake your head while you sign something to make it negative.', ex: [['I’m not tired.', [p('me'), p('tired', 'shake')]], ['The dog isn’t scared.', [p('dog'), p('scared', 'shake')]]]}
+];
+}
+</script>
+<script>
+// Shows a sign: its clip if there is one, else a sketch. Also plays sentences.
+{
+const H = {
+ open: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-20,-52],[-27,-68]], [[-5,-40],[-8,-60],[-10,-80]], [[4,-41],[5,-63],[6,-85]], [[12,-38],[17,-58],[22,-78]]],
+ flat: [[[12,-14],[19,-30],[17,-46]], [[-13,-35],[-13,-52],[-13,-68]], [[-4,-40],[-4,-60],[-4,-79]], [[4,-41],[4,-62],[4,-84]], [[12,-38],[12,-58],[12,-78]]],
+ flatO: [[[-11,-33],[-15,-54],[-5,-74]], [[-4,-38],[-6,-60],[-2,-78]], [[4,-39],[6,-60],[1,-79]], [[11,-36],[16,-55],[5,-76]], [[12,-12],[22,-34],[9,-70]]],
+ c: [[[0,-36],[10,-62],[34,-60]], [[5,-13],[25,-17],[39,-8]], [[6,-23],[29,-29],[45,-19]], [[6,-33],[30,-41],[47,-30]], [[4,-43],[26,-53],[43,-42]]],
+ fist: [[[8,-38],[9,-52],[7,-68]], [[-9,-10],[0,-10],[10,-10]], [[-10,-19],[0,-19],[13,-19]], [[-10,-28],[0,-28],[14,-28]], [[-9,-37],[0,-37],[13,-37]]],
+ s: [[[12,-14],[18,-28],[-2,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[15,-49],[10,-29]]],
+ a: [[[12,-14],[20,-28],[18,-46]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[15,-49],[10,-29]]],
+ loose: [[[12,-14],[24,-30],[20,-52]], [[-13,-35],[-20,-52],[-8,-46]], [[-4,-40],[-7,-62],[0,-52]], [[4,-41],[5,-64],[9,-54]], [[12,-38],[18,-58],[18,-52]]],
+ one: [[[12,-14],[18,-28],[-2,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[13,-60],[14,-80]]],
+ l: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[13,-60],[14,-80]]],
+ u: [[[12,-14],[18,-28],[-2,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[4,-63],[4,-85]], [[12,-38],[13,-60],[14,-80]]],
+ h3: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[4,-63],[4,-85]], [[12,-38],[13,-60],[14,-80]]],
+ h3b: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[6,-60],[8,-52]], [[12,-38],[16,-58],[20,-50]]],
+ k: [[[12,-14],[18,-32],[10,-54]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[-1,-62],[-6,-82]], [[12,-38],[18,-58],[25,-76]]],
+ w: [[[12,-14],[12,-28],[-7,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-5,-40],[-11,-60],[-17,-78]], [[4,-41],[3,-63],[2,-85]], [[12,-38],[17,-58],[22,-78]]],
+ y: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-20,-51],[-28,-68]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[15,-49],[10,-29]]],
+ ily: [[[12,-14],[27,-27],[41,-42]], [[-13,-35],[-19,-51],[-25,-68]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[13,-60],[14,-80]]],
+ claw: [[[12,-14],[32,-20],[38,-38]], [[-13,-35],[-30,-50],[-22,-60]], [[-5,-40],[-17,-62],[-8,-70]], [[4,-41],[3,-67],[10,-72]], [[12,-38],[27,-56],[23,-67]]],
+ x: [[[12,-14],[18,-28],[-2,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[22,-60],[6,-62]]],
+ g0: [[[12,-14],[28,-20],[46,-30]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[24,-54],[46,-58]]],
+ g1: [[[12,-14],[30,-26],[46,-44]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[5,-52],[4,-30]], [[12,-38],[28,-54],[46,-48]]],
+ f: [[[12,-14],[26,-24],[32,-46]], [[-13,-35],[-20,-52],[-27,-68]], [[-5,-40],[-8,-60],[-10,-80]], [[4,-41],[5,-63],[6,-85]], [[12,-38],[28,-58],[32,-48]]],
+ n0: [[[12,-14],[28,-20],[44,-32]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[14,-64],[30,-80]], [[12,-38],[24,-56],[40,-70]]],
+ n1: [[[12,-14],[28,-26],[34,-50]], [[-13,-35],[-16,-45],[-9,-27]], [[-4,-40],[-5,-51],[-2,-29]], [[4,-41],[16,-62],[35,-56]], [[12,-38],[24,-56],[38,-52]]],
+ bent: [[[0,-32],[10,-46],[22,-48]], [[5,-13],[22,-16],[38,-12]], [[6,-23],[26,-26],[45,-20]], [[6,-33],[28,-36],[48,-29]], [[4,-42],[26,-46],[44,-38]]],
+ fold: [[[12,-14],[19,-30],[17,-46]], [[-13,-35],[-14,-50],[-13,-40]], [[-4,-40],[-5,-58],[-4,-45]], [[4,-41],[4,-60],[4,-46]], [[12,-38],[13,-56],[12,-44]]]
+};
+const PALM = 'M-9 0L-13 -34L0 -40L12 -36L11 0Z';
+const P = p => `M${p[0]}Q${p[1]} ${p[2]}`;
+const bend = p => { const c = [2*p[1][0]-(p[0][0]+p[2][0])/2, 2*p[1][1]-(p[0][1]+p[2][1])/2]; return P([p[0], c, p[2]]); };
+const STACK = {c: 1, bent: 1};
+const hand = (k, flip, cup) => {
+  const A = H[k.s], Z = H[k.s2], u = k.u, name = u < .5 ? k.s : k.s2;
+  const F = A === Z ? A : A.map((f, i) => f.map((p, j) => [p[0] + (Z[i][j][0] - p[0]) * u, p[1] + (Z[i][j][1] - p[1]) * u]));
+  const fs = F.map(f => { const q = bend(f); return `<path d="${q}" stroke="var(--line)" stroke-width="14.5"/><path d="${q}" stroke="var(--skin)" stroke-width="11"/>`; });
+  const palm = `<path d="${PALM}" fill="var(--skin)" stroke="var(--line)" stroke-width="12"/><path d="${PALM}" fill="var(--skin)" stroke="var(--skin)" stroke-width="8.5"/>`;
+  const back = STACK[name] ? fs[0] + palm + fs.slice(1).join('') : palm + fs.slice(1).join('') + fs[0];
+  const glass = cup ? '<path d="M10 -70L46 -70L41 4L15 4Z" fill="none" stroke="var(--ink-stage)" stroke-width="2.5" stroke-dasharray="5 6" opacity=".6"/>' : '';
+  let sx = k.sx; if (Math.abs(sx) < .12) sx = sx < 0 ? -.12 : .12;
+  return `<g transform="translate(${k.x} ${k.y}) rotate(${k.r}) scale(${(flip ? -1 : 1) * sx * k.z} ${k.sy * k.z})" fill="none" stroke-linecap="round" stroke-linejoin="round">${glass}${back}</g>`;
+};
+const arm = (sx, sy, w, side) => {
+  const ex = sx + side*24 + (w.x - sx)*.08, ey = sy + 88 + (w.y - 300)*.12;
+  const cx = ex + (w.x-ex)*.5, cy = ey + (w.y-ey)*.5;
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${ex} ${ey}L${w.x} ${w.y}" stroke="var(--line)" stroke-width="25"/><path d="M${ex} ${ey}L${w.x} ${w.y}" stroke="var(--skin)" stroke-width="21"/><path d="M${sx} ${sy}L${ex} ${ey}L${cx} ${cy}" stroke="var(--shirt-edge)" stroke-width="45"/><path d="M${sx} ${sy}L${ex} ${ey}L${cx} ${cy}" stroke="var(--shirt)" stroke-width="40"/></g>`;
+};
+const ease = u => u*u*(3-2*u);
+const REST = [{x: 84, y: 402, r: 170}, {x: 316, y: 402, r: -170}];
+const full = (k, s) => ({sx: 1, sy: 1, z: 1, s, ...k});
+function pose(s, t) {
+  const k = s.keys; let i = 0; while (i < k.length - 2 && t > k[i+1][0]) i++;
+  const u = ease(Math.max(0, Math.min(1, (t - k[i][0]) / (k[i+1][0] - k[i][0] || 1))));
+  return [1, 2].map(n => {
+    if (!k[i][n]) return full(REST[n-1], 'flat');
+    const sh = n === 1 ? s.rs : s.ls, a = full(k[i][n], sh), b = full(k[i+1][n], sh), o = {s: a.s, s2: b.s, u};
+    for (const q of ['x', 'y', 'r', 'sx', 'sy', 'z']) o[q] = a[q] + (b[q] - a[q]) * u;
+    return o;
+  });
+}
+const TORSO = '<path d="M92 420L96 262Q100 226 142 220L176 210L224 210L258 220Q300 226 304 262L308 420Z" fill="var(--shirt)"/><path d="M178 178L178 212Q200 236 222 212L222 178Z" fill="var(--skin-shade)"/>';
+const BROW = {none: 'M172 107Q180 102 188 106M212 106Q220 102 228 107', up: 'M171 98Q180 89 189 96M211 96Q220 89 229 98', down: 'M171 106Q181 104 190 109M210 109Q219 104 229 106', sad: 'M171 109Q180 101 189 100M211 100Q220 101 229 109'};
+const MOUTH = {smile: 'M189 155Q200 163 211 155', grin: 'M184 152Q200 170 216 152Q200 157 184 152Z', sad: 'M188 161Q200 152 212 161', open: 'M190 155Q200 149 210 155Q208 168 200 168Q192 168 190 155Z'};
+const head = (f, t) => {
+  const turn = f.shake ? Math.sin(t * 11) * 6 : 0, nod = f.nod ? Math.max(0, Math.sin(t * 12)) * 5 : 0, lean = f.brow === 'up' ? 3 : 0;
+  return `<g transform="translate(0 ${nod + lean}) rotate(${f.tilt || 0} 200 190)"><path d="M146 116Q142 48 200 46Q258 48 254 116Q256 150 244 168L156 168Q144 150 146 116Z" fill="var(--hair)"/><path d="M156 104Q156 66 200 66Q244 66 244 104L242 138Q236 180 200 184Q164 180 158 138Z" fill="var(--skin)"/><path d="M154 112Q158 74 206 72Q184 98 154 112ZM246 112Q242 80 206 72Q222 98 246 112Z" fill="var(--hair)"/><g transform="translate(${turn} 0)"><g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${BROW[f.brow] || BROW.none}" stroke="var(--hair)" stroke-width="5"/><path d="${MOUTH[f.mouth] || MOUTH.smile}" stroke="var(--lip)" fill="${f.mouth === 'open' || f.mouth === 'grin' ? 'var(--lip)' : 'none'}"/><path d="M200 124L197 138L202 139" stroke="var(--line)" stroke-width="3"/></g><circle cx="181" cy="119" r="4.5" fill="var(--hair)"/><circle cx="219" cy="119" r="4.5" fill="var(--hair)"/></g></g>`;
+};
+const scene = (s, t, face) => { const [r, l] = pose(s, t), f = {...s.face, ...face}; return TORSO + head(f, t) + arm(122, 246, r, -1) + arm(278, 246, l, 1) + (s.ls ? hand(l, true) : '') + hand(r, false, s.cup); };
+const live = new Set();
+let speed = 1, last = 0;
+const frame = (now) => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  for (const v of live) { if (!v.el.isConnected) { live.delete(v); continue; } if (v.on) { v.t = (v.t + dt * speed) % v.len; v.draw(); } }
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Fills el with the filmed clip if there is one, else the sketch.
+globalThis.showSign = (el, s, label) => {
+  if (s.video) {
+    const v = document.createElement('video'); v.src = s.video; v.loop = v.muted = v.playsInline = true; v.autoplay = !calm; v.defaultPlaybackRate = v.playbackRate = speed;
+    v.setAttribute('aria-label', label); el.replaceChildren(v); el.classList.add('clip');
+    return {toggle() { v.paused ? v.play() : v.pause(); return !v.paused; }};
+  }
+  el.classList.remove('clip');
+  return sketch(el, s.len, label, t => scene(s, t), Math.min(.6, s.len / 3));
+};
+function sketch(el, len, label, paint, still) {
+  el.innerHTML = '<svg viewBox="40 30 320 370" role="img"><g></g></svg>'; el.firstChild.setAttribute('aria-label', label);
+  const g = el.firstChild.firstChild, v = {el, len, t: calm ? still : 0, on: !calm, draw() { g.innerHTML = paint(v.t); }, toggle() { v.on = !v.on; return v.on; }};
+  v.draw(); live.add(v); return v;
+}
+// Plays several clips in a row. parts: [{sign, brow}]. onPart(i) says which one is showing. Each
+// clip shows its sign alone, so a drawn face in the corner shows what the eyebrows or head do.
+globalThis.showSentence = (el, parts, label, onPart) => {
+  el.classList.add('clip'); el.replaceChildren(); el.setAttribute('role', 'img'); el.setAttribute('aria-label', label);
+  const vs = parts.map(p => { const v = document.createElement('video'); v.src = p.sign.video; v.muted = v.playsInline = true; v.preload = 'auto'; v.style.visibility = 'hidden'; el.append(v); return v; });
+  const face = document.createElement('div'); face.className = 'face'; el.append(face);
+  const st = {el, on: !calm, toggle() { st.on = !st.on; st.on ? vs[i].play().catch(() => {}) : vs[i].pause(); return st.on; }, draw() {}};
+  let i = -1, t0 = performance.now();
+  // The clips start and end with hands at rest. Skipping most of that lets the signs run on.
+  const from = v => (v.duration || 2) * .12, to = v => (v.duration || 2) * .8;
+  const go = n => {
+    if (i >= 0) { vs[i].pause(); vs[i].style.visibility = 'hidden'; }
+    i = n; const v = vs[i]; v.currentTime = from(v); v.playbackRate = speed; v.style.visibility = ''; onPart?.(i); if (st.on) v.play().catch(() => {});
+  };
+  const tick = now => {
+    if (!el.isConnected) { vs.forEach(v => v.pause()); return; }
+    const v = vs[i], b = parts[i].brow;
+    face.hidden = !b; if (b) face.innerHTML = `<svg viewBox="140 38 120 152" aria-hidden="true">${head(b === 'shake' ? {shake: 1} : {brow: b}, (now - t0) / 1000)}</svg>`;
+    if (v.readyState && (v.currentTime >= to(v) || v.ended)) go((i + 1) % vs.length);
+    requestAnimationFrame(tick);
+  };
+  go(0); requestAnimationFrame(tick); return st;
+};
+globalThis.setSpeed = x => { speed = x; document.querySelectorAll('.stage video').forEach(v => v.playbackRate = x); };
+}
+</script>
+<script>
+// Camera scoring. No page code in here, so it can be tested and tuned alone.
+// A "frame" is {t, mouth:{x,y}|null, face:number|null, hands:[{img:[21], world:[21]}]}
+// img points are in picture units with x already multiplied by the aspect ratio.
+{
+const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
+const unit = v => { const n = Math.hypot(...v) || 1; return v.map(k => k / n); };
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0]*b[0]+a[1]*b[1]+a[2]*b[2]))) * 180 / Math.PI;
+const mid = (...p) => ({x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length});
+
+// Every threshold to tune against real clips is here.
+const T = {pinch: .5, pinchReach: 1.15, cMin: .4, cMax: 1.5, cStraight: .955, straight: .9, spread: .6,
+  near: .8, far: 1.05, nearDrink: 1.05, tilt: 18, flip: 75, window: 2500, together: 1500};
+
+function shape(w) {
+  const s = d(w[0], w[9]) || 1;
+  const straight = [5, 9, 13, 17].map(i => d(w[i], w[i+3]) / (d(w[i], w[i+1]) + d(w[i+1], w[i+2]) + d(w[i+2], w[i+3]) || 1));
+  return {pinch: (d(w[4], w[8]) + d(w[4], w[12])) / 2 / s, reach: d(w[0], w[12]) / s, straight,
+    spread: d(w[8], w[20]) / s, along: unit(sub(w[9], w[0])), normal: unit(cross(sub(w[5], w[0]), sub(w[17], w[0])))};
+}
+const isFlatO = s => s.pinch < T.pinch && s.reach > T.pinchReach;
+const isC = s => s.pinch >= T.cMin && s.pinch <= T.cMax && s.straight[0] < T.cStraight && s.straight[1] < T.cStraight && s.reach > T.pinchReach;
+const isOpen = s => s.straight.every(v => v > T.straight) && s.spread > T.spread;
+
+const RULES = {
+  eat: {parts: ['Handshape', 'At your mouth', 'Tap'], hands: 1},
+  drink: {parts: ['Handshape', 'At your mouth', 'Tip it'], hands: 1},
+  alldone: {parts: ['Open hands', 'Both hands', 'Turn them'], hands: 2}
+};
+
+class Coach {
+  constructor(id) { this.id = id; this.parts = RULES[id].parts; this.reset(); }
+  reset() { this.ok = [-1e9, -1e9, -1e9]; this.log = []; this.away = -1e9; this.mouth = null; this.votes = []; this.passed = false; }
+  // Handshape must hold in most recent frames, so one bad reading doesn't flicker.
+  vote(v) { this.votes.push(v ? 1 : 0); if (this.votes.length > 6) this.votes.shift(); return this.votes.length >= 3 && this.votes.reduce((a, b) => a + b, 0) / this.votes.length >= .6; }
+  push(f) {
+    const t = f.t;
+    if (f.mouth) this.mouth = {...f.mouth, face: f.face, t};
+    this.log = this.log.filter(e => t - e.t < T.window);
+    const m = this.mouth && t - this.mouth.t < 2000 ? this.mouth : null;
+    let tip;
+    if (this.id === 'alldone') tip = this.allDone(f, t); else tip = this.atMouth(f, t, m);
+    const on = this.ok.map(k => t - k < T.together);
+    if (on.every(Boolean)) this.passed = true;
+    return {on: this.passed ? [true, true, true] : on, tip: this.passed ? 'That matches. Nice signing.' : tip, passed: this.passed};
+  }
+  atMouth(f, t, m) {
+    if (!m) return 'Move back until your face is in the picture.';
+    if (!f.hands.length) return 'Bring one hand up into the picture.';
+    const eat = this.id === 'eat';
+    const c = f.hands.map(h => { const p = eat ? mid(h.img[4], h.img[8], h.img[12]) : mid(h.img[4], h.img[8]); return {h, gap: d2(p, m) / (m.face || 1)}; }).sort((a, b) => a.gap - b.gap)[0];
+    const s = shape(c.h.world), good = this.vote(eat ? isFlatO(s) : isC(s)), near = c.gap < (eat ? T.near : T.nearDrink);
+    if (good) this.ok[0] = t;
+    if (near) this.ok[1] = t;
+    if (eat) {
+      if (c.gap > T.far) this.away = t;
+      if (good && near && t - this.away < T.window) this.ok[2] = t;
+    } else if (good && near) {
+      this.log.push({t, s});
+      if (this.log.some(e => Math.max(angle(e.s.along, s.along), angle(e.s.normal, s.normal)) > T.tilt)) this.ok[2] = t;
+    }
+    if (!good) return eat ? (s.reach <= T.pinchReach ? 'Open your fist a little. Keep the fingers long.' : 'Bring all your fingertips together to touch your thumb.')
+      : (s.pinch < T.cMin ? 'Open your hand, as if it is around a glass.' : 'Curve your fingers into a C, as if holding a glass.');
+    if (!near) return 'Good handshape. Now bring it closer to your mouth.';
+    return eat ? 'Almost. Move your hand away, then tap back toward your mouth.' : 'Almost. Tip your hand, as if taking a sip.';
+  }
+  allDone(f, t) {
+    if (f.hands.length === 0) { this.vote(false); return 'Hold both hands up in front of your chest.'; }
+    const s = f.hands.map(h => ({s: shape(h.world), x: h.img[0].x})).sort((a, b) => a.x - b.x);
+    const good = this.vote(s.every(k => isOpen(k.s)));
+    if (good) this.ok[0] = t;
+    if (s.length < 2) return 'I can see one hand. Bring the other one up too.';
+    this.ok[1] = t;
+    // Pairs are matched left to right, so it works for either hand order.
+    this.log.push({t, n: s.map(k => k.s.normal)});
+    if (this.log.some(e => e.n.every((n, i) => angle(n, s[i].s.normal) > T.flip))) this.ok[2] = t;
+    if (!good) return 'Spread your fingers wide and keep them straight.';
+    return 'Good. Now turn both hands over quickly, from palms in to palms out.';
+  }
+}
+globalThis.ASLCoach = {Coach, RULES, T, shape, isFlatO, isC, isOpen};
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), KEY = 'signbuddy-v1', GAPS = [0, 1, 2, 4, 7, 14];
+const by = Object.fromEntries(SIGNS.map(s => [s.id, s]));
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+let S = {box: {}, due: {}, order: [], mine: [], read: []};
+try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('first-signs-v1') || '{}')}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const park = () => { try { run ? sessionStorage.setItem(KEY, JSON.stringify(run)) : sessionStorage.removeItem(KEY); } catch {} };
+const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const due = () => SIGNS.filter(s => s.id in S.box && S.due[s.id] <= day());
+const packs = () => { const all = [...S.mine, ...PACKS], at = p => { const i = S.order.indexOf(p.id); return i < 0 ? 999 : i; }; return all.map((p, i) => [p, at(p), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); };
+let run = null, cam = null, moving = false, chosen = new Set(), editing = null;
+
+// ---------- finding a sign
+const COMMON = ['milk', 'hurt', 'bath', 'mom', 'iloveyou'];
+const found = q => { q = q.trim().toLowerCase(); if (!q) return COMMON.map(i => by[i]);
+  const score = s => { const w = s.word.toLowerCase(), all = (w + ' ' + (s.also || '')).split(' '); return w === q ? 0 : w.startsWith(q) ? 1 : all.includes(q) ? 2 : all.some(x => x.startsWith(q)) ? 3 : q.length > 3 && all.some(x => x.length > 2 && q.startsWith(x)) ? 4 : 9; };
+  return SIGNS.map(s => [s, score(s)]).filter(x => x[1] < 9).sort((a, b) => a[1] - b[1]).slice(0, 8).map(x => x[0]); };
+let heroId = '';
+const hero = s => { if (s.id === heroId && $('heroStage').firstChild) return; heroId = s.id; $('heroWord').textContent = s.word; showSign($('heroStage'), s, 'The sign for ' + s.word); };
+function search() {
+  const q = $('find').value, l = found(q);
+  $('hits').innerHTML = l.length ? l.map(s => `<button data-see="${s.id}">${s.word}</button>`).join('') : `<p>That one isn’t here yet. Try <a href="https://www.signingsavvy.com" style="color:inherit">Signing Savvy</a>, a video dictionary.</p>`;
+  hero(l[0] || by.hi);
+}
+$('find').addEventListener('input', search);
+$('find').addEventListener('keydown', e => { if (e.key === 'Enter') { const l = found($('find').value); if (l[0]) see(l[0].id); } });
+const see = id => begin([{k: 'watch', id, look: 1}], {});
+
+// ---------- home
+function home() {
+  stopCam(); run = null; park(); $('play').hidden = true; $('home').hidden = false; scrollTo(0, 0);
+  const n = due().length; $('fresh').hidden = !n; $('freshText').textContent = n === 1 ? 'One sign is ready for a refresher, whenever you like.' : `${n} signs are ready for a refresher, whenever you like.`;
+  drawPacks(); search();
+  $('rules').innerHTML = RULES.map((r, i) => `<li><div><h3>${r.name}</h3><small>“${r.ex[0][0]}”${S.read.includes(r.id) ? ' · done' : ''}</small></div><div class="acts"><button data-rule="${i}">${S.read.includes(r.id) ? 'See it again' : 'Learn this'}</button></div></li>`).join('');
+}
+function drawPacks() {
+  const l = packs();
+  $('packs').innerHTML = l.map((p, i) => { const left = p.signs.filter(x => !S.box[x]).length, k = p.signs.length - left, own = S.mine.includes(p);
+    return `<li><div><h3>${esc(p.name)}</h3><small>${left === p.signs.length ? `${p.signs.length} signs` : left ? `${k} of ${p.signs.length} learned` : 'All learned'}</small></div>` + (moving
+      ? `<div class="move"><button data-up="${i}" aria-label="Move ${esc(p.name)} up" ${i ? '' : 'disabled'}>↑</button><button data-down="${i}" aria-label="Move ${esc(p.name)} down" ${i < l.length - 1 ? '' : 'disabled'}>↓</button></div>`
+      : `<div class="chips">${p.signs.map(x => `<button data-see="${x}">${by[x].word}</button>`).join('')}</div><div class="acts"><button data-learn="${p.id}" class="${i ? '' : 'go'}">${left ? (k ? 'Learn the next few' : 'Learn this pack') : 'Practise'}</button>${own ? `<button data-edit="${p.id}" class="text">Edit</button>` : ''}</div>`) + '</li>'; }).join('');
+  $('order').textContent = moving ? 'Done' : 'Change order';
+}
+$('home').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
+  if (q.see) see(q.see); else if (q.learn) learn(packs().find(p => p.id === q.learn)); else if (q.rule) rule(RULES[+q.rule]); else if (q.edit) openMaker(S.mine.find(p => p.id === q.edit));
+  else if (q.up || q.down) { const l = packs().map(p => p.id), i = +(q.up ?? q.down), j = q.up ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]]; S.order = l; save(); drawPacks(); const f = $('packs').children[j].querySelector(q.up ? '[data-up]' : '[data-down]'); (f.disabled ? $('packs').children[j].querySelector('button:not(:disabled)') : f).focus(); }
+  else if (q.pick) { chosen.has(q.pick) ? chosen.delete(q.pick) : chosen.add(q.pick); document.querySelectorAll(`[data-pick="${q.pick}"]`).forEach(x => x.setAttribute('aria-pressed', chosen.has(q.pick))); count(); }
+});
+$('order').onclick = () => { moving = !moving; drawPacks(); };
+$('freshGo').onclick = () => practise(mix(due()).slice(0, 8));
+const count = () => { $('makeSay').textContent = chosen.size ? `${chosen.size} ${chosen.size === 1 ? 'sign' : 'signs'} chosen` : 'Tap the signs you want.'; };
+function openMaker(p) {
+  editing = p || null; chosen = new Set(p?.signs); $('packName').value = p?.name || ''; $('maker').hidden = false; $('packCancel').textContent = p ? 'Delete pack' : 'Cancel';
+  const once = new Set();
+  $('choose').innerHTML = PACKS.map(g => { const l = g.signs.filter(x => !once.has(x) && once.add(x)); return `<h3>${g.name}</h3><div class="chips" style="margin:8px 0 14px">${l.map(x => `<button data-pick="${x}" aria-pressed="${chosen.has(x)}">${by[x].word}</button>`).join('')}</div>`; }).join('');
+  count(); $('maker').scrollIntoView({block: 'start'}); $('packName').focus({preventScroll: true});
+}
+$('make').onclick = () => openMaker();
+$('packSave').onclick = () => {
+  const name = $('packName').value.trim();
+  if (!name || !chosen.size) { $('makeSay').textContent = !name ? 'Give your pack a name first.' : 'Choose at least one sign.'; return; }
+  if (editing) { editing.name = name; editing.signs = [...chosen]; } else { const id = 'my' + Date.now(); S.order = [id, ...packs().map(p => p.id)]; S.mine.push({id, name, signs: [...chosen]}); }
+  save(); $('maker').hidden = true; drawPacks();
+};
+$('packCancel').onclick = () => { if (editing) { S.mine = S.mine.filter(p => p !== editing); save(); drawPacks(); } $('maker').hidden = true; };
+$('wipe').onclick = () => { $('sure').hidden = false; $('wipe').hidden = true; };
+$('wipeNo').onclick = () => { $('sure').hidden = true; $('wipe').hidden = false; };
+$('wipeYes').onclick = () => { S.box = {}; S.due = {}; S.read = []; save(); $('wipeNo').click(); home(); };
+
+// ---------- lessons
+function learn(p) {
+  const left = p.signs.filter(x => !S.box[x]); if (!left.length) return practise(mix(p.signs).slice(0, 8).map(x => by[x]), p);
+  const l = left.slice(0, left.length === 4 ? 4 : 3);
+  begin([...l.flatMap(id => [{k: 'watch', id}, {k: 'mean', id}]), ...mix(l).map(id => ({k: 'pick', id})), ...l.map(id => ({k: 'sign', id}))], {pack: p.id, from: p.signs});
+}
+const practise = (l, p) => begin(l.map((s, i) => ({k: i % 2 ? 'mean' : 'pick', id: s.id})), {pack: p?.id, from: p?.signs});
+const rule = r => begin([{k: 'rule', r: r.id, e: 0}, {k: 'build', r: r.id, e: 0}, {k: 'rule', r: r.id, e: 1}, {k: 'build', r: r.id, e: 1}], {rule: r.id});
+function begin(steps, more) { run = {steps, at: 0, missed: [], asked: [], ...more}; $('home').hidden = true; $('play').hidden = false; step(); }
+function finish() {
+  for (const id of new Set(run.asked)) { const b = run.missed.includes(id) ? 1 : Math.min(5, (S.box[id] || 0) + 1); S.box[id] = b; S.due[id] = day(GAPS[b]); }
+  if (run.rule && !S.read.includes(run.rule)) S.read.push(run.rule);
+  save();
+  const was = run; run = null; park(); bar(1); $('say').textContent = '';
+  if (was.rule) { const i = RULES.findIndex(r => r.id === was.rule), nx = RULES[i + 1]; $('card').innerHTML = `<h1>${RULES[i].name}</h1><p>${RULES[i].say}</p><p>Try it with signs you already know.</p>`; return acts(...(nx ? [['Next: ' + nx.name, () => rule(nx), 1]] : []), ['Back to start', home, nx ? undefined : 1]); }
+  const ids = [...new Set(was.asked)]; if (!ids.length) return home();
+  const miss = ids.filter(id => was.missed.includes(id)), p = packs().find(x => x.id === was.pack), left = p ? p.signs.filter(x => !S.box[x]).length : 0;
+  const names = l => l.map(id => by[id].word.toLowerCase()).join(l.length > 2 ? ', ' : ' and ');
+  $('card').innerHTML = `<h1>Done</h1><p>You practised ${names(ids)}.${miss.length ? ` ${miss.length === 1 ? 'One to watch again is' : 'Ones to watch again are'} ${names(miss)}.` : ''}</p>${p?.tip ? `<p>${p.tip}</p>` : ''}`;
+  acts(...(left ? [['Learn the next few', () => learn(p), 1]] : []), ['Back to start', home, left ? undefined : 1]);
+}
+const bar = f => { $('bar').firstChild.style.width = f * 100 + '%'; $('bar').setAttribute('aria-valuenow', Math.round(f * 100)); };
+const acts = (...l) => { $('acts').replaceChildren(...l.map(([t, f, go]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.className = go ? 'go' : go === 0 ? 'text' : ''; return b; })); };
+const go = () => { run.at++; step(); };
+function step() {
+  stopCam(); park(); setSpeed(1);
+  if (run.at >= run.steps.length) return finish();
+  $('bar').style.visibility = run.steps.length > 1 ? '' : 'hidden';
+  bar(run.at / run.steps.length); $('say').textContent = ''; $('say').style.color = '';
+  const t = run.steps[run.at]; views[t.k](by[t.id], t); scrollTo(0, 0);
+}
+const opts = s => { const near = mix((run.from || []).filter(x => x !== s.id).map(x => by[x])), far = mix(SIGNS.filter(x => x !== s && !near.includes(x))); return mix([s, ...[...near, ...far].slice(0, 3)]); };
+function grade(s, x, btn, all) {
+  const ok = x === s; run.asked.push(s.id);
+  all.forEach(b => { b.disabled = true; if (b.dataset.id === s.id) b.classList.add('right'); }); if (!ok) btn.classList.add('wrong');
+  if (!ok) { run.missed.push(s.id); run.steps.push({...run.steps[run.at]}); }
+  $('say').textContent = ok ? 'Yes, that’s it.' : `Not quite. You chose “${x.word}”. We’ll come back to it.`; $('say').style.color = ok ? 'var(--good)' : 'var(--bad)';
+  acts(['Continue', go, 1]); $('acts').firstChild.focus({preventScroll: true}); $('foot').scrollIntoView({block: 'nearest'});
+}
+const how = s => `<ol>${s.how.map(h => `<li>${h}</li>`).join('')}</ol><p class="soft">${s.entry ? `Video: <a href="https://aslsignbank.com/dictionary/gloss/${s.entry}.html" style="color:inherit">ASL Signbank, entry ${s.entry}</a>` : 'This one is a sketch. We haven’t found a video for it yet.'}</p>`;
+const slowly = () => { let slow = false; return ['Slow it down', e => { slow = !slow; setSpeed(slow ? .4 : 1); e.target.textContent = slow ? 'Normal speed' : 'Slow it down'; }]; };
+const FACE = {up: 'eyebrows up', down: 'eyebrows down', shake: 'shake your head'};
+const play = (e, label) => { const li = [...$('card').querySelectorAll('.gloss li')]; return showSentence($('card').querySelector('.stage'), e[1].map(p => ({sign: by[p.id], brow: p.brow})), label, i => li.forEach((x, j) => x.classList.toggle('on', i === j))); };
+const gloss = e => `<ul class="gloss">${e[1].map(p => `<li>${by[p.id].word}${p.brow ? `<small>${FACE[p.brow]}</small>` : ''}</li>`).join('')}</ul>`;
+const views = {
+  watch(s, t) {
+    $('card').innerHTML = `<h2>${s.word}</h2><div class="stage"></div>${how(s)}`;
+    const v = showSign($('card').querySelector('.stage'), s, 'How to sign ' + s.word);
+    acts(t.look ? ['Practise it', () => { run.steps.push({k: 'sign', id: s.id}); go(); }, 1] : ['Continue', go, 1], slowly(), ['Pause or play', () => v.toggle(), 0]);
+  },
+  mean(s) {
+    $('card').innerHTML = `<h2>What does this sign mean?</h2><div class="stage"></div><div class="opts"></div>`;
+    showSign($('card').querySelector('.stage'), s, 'A sign to identify');
+    const all = opts(s).map(x => { const b = document.createElement('button'); b.textContent = x.word; b.dataset.id = x.id; b.onclick = () => grade(s, x, b, all); return b; });
+    $('card').querySelector('.opts').append(...all); acts();
+  },
+  pick(s) {
+    $('card').innerHTML = `<h2>Which one is “${s.word.toLowerCase()}”?</h2><div class="opts"></div>`;
+    const box = $('card').querySelector('.opts');
+    const all = opts(s).map((x, i) => { const b = document.createElement('button'); b.className = 'pick'; b.dataset.id = x.id; b.innerHTML = '<div class="stage"></div><b>Sign ' + 'ABCD'[i] + '</b>'; showSign(b.firstChild, x, 'Sign ' + 'ABCD'[i]); b.onclick = () => grade(s, x, b, all); return b; });
+    box.append(...all); acts();
+  },
+  sign(s) {
+    $('card').innerHTML = `<h2>Your turn: ${s.word.toLowerCase()}</h2><div class="stage"></div>${how(s)}<p class="soft">${s.camera ? 'The camera coach checks your sign and gives tips.' : 'The coach can’t check this sign yet, but you can use the camera as a mirror and compare.'} Video stays on this device. Nothing is recorded or sent.</p>`;
+    showSign($('card').querySelector('.stage'), s, 'How to sign ' + s.word);
+    acts(['Got it', go, 1], [s.camera ? 'Turn on camera coach' : 'Turn on mirror', () => openCam(s)]);
+  },
+  rule(_, t) {
+    const r = RULES.find(x => x.id === t.r), e = r.ex[t.e];
+    $('card').innerHTML = `<h2>${r.name}</h2>${t.e ? '' : `<p>${r.say}</p>`}<div class="stage"></div><p><b>${e[0]}</b></p>${gloss(e)}${t.e ? '' : '<p class="soft">Each clip shows one sign by itself. The drawn face shows what yours should do.</p>'}`;
+    const v = play(e, 'How to sign: ' + e[0]); acts(['Continue', go, 1], slowly(), ['Pause or play', () => v.toggle(), 0]);
+  },
+  build(_, t) {
+    const r = RULES.find(x => x.id === t.r), e = r.ex[t.e], need = e[1].map(p => p.id); let got = [];
+    const face = ['up', 'down', 'shake', ''].find(f => f && e[1].some(p => p.brow === f) && (f !== 'up' || !e[1].some(p => p.brow === 'down'))) || '';
+    let tiles = mix(need); if (tiles.join() === need.join()) tiles.reverse();
+    $('card').innerHTML = `<h2>Now build it: “${e[0]}”</h2><p>Tap the signs in the order you saw.</p><div class="chips" id="order-tiles"></div><div class="chips" id="tiles"></div>`;
+    const draw = () => { $('order-tiles').innerHTML = got.map((x, i) => `<button data-i="${i}" aria-label="Remove ${by[x].word}">${by[x].word}</button>`).join(''); $('tiles').innerHTML = tiles.filter(x => !got.includes(x)).map(x => `<button data-t="${x}">${by[x].word}</button>`).join(''); };
+    draw();
+    $('tiles').onclick = ev => { const x = ev.target.closest('button')?.dataset.t; if (!x) return; got.push(x); draw(); if (got.length === need.length) check(); };
+    $('order-tiles').onclick = ev => { const i = ev.target.closest('button')?.dataset.i; if (i === undefined) return; got.splice(+i, 1); $('say').textContent = ''; draw(); };
+    const check = () => { if (got.join() !== need.join()) { $('say').textContent = 'That’s a different order from the one you saw. Tap a sign to take it out and try again.'; $('say').style.color = 'var(--ink)'; return; } ask(); };
+    const ask = () => {
+      $('say').textContent = '';
+      $('card').innerHTML = `<h2>“${e[0]}”</h2>${`<ul class="gloss">${need.map(x => `<li>${by[x].word}</li>`).join('')}</ul>`}<p>What does your face do${face === 'up' || face === 'down' ? ' for the question' : ''}?</p><div class="opts" style="grid-template-columns:1fr"></div>`;
+      const A = [['up', 'Eyebrows up'], ['down', 'Eyebrows down'], ['shake', 'Shake your head'], ['', 'Nothing special']].map(([f, w]) => { const b = document.createElement('button'); b.textContent = w; b.onclick = () => {
+        A.forEach(x => x.disabled = true); A[['up', 'down', 'shake', ''].indexOf(face)].classList.add('right'); const ok = f === face; if (!ok) b.classList.add('wrong');
+        $('card').insertAdjacentHTML('beforeend', '<div class="stage"></div>'); $('card').querySelector('.gloss').outerHTML = gloss(e); play(e, 'How to sign: ' + e[0]);
+        $('say').textContent = ok ? 'Yes. Here it is all together.' : `Not quite. ${face ? `It’s “${FACE[face]}”.` : 'This one is a plain statement.'} Here it is all together.`; $('say').style.color = ok ? 'var(--good)' : 'var(--bad)'; acts(['Continue', go, 1]); $('acts').firstChild.focus({preventScroll: true}); $('foot').scrollIntoView({block: 'nearest'}); }; return b; });
+      $('card').querySelector('.opts').append(...A);
+    };
+    acts();
+  }
+};
+const self = s => { stopCam(); $('say').textContent = 'Copy the sign a few times. How did it feel?'; if (!$('card').querySelector('#card>.stage')) views.sign(s); acts(['Got it', go, 1], ['Show me again', () => { run.steps.splice(run.at + 1, 0, {k: 'watch', id: s.id}, {k: 'sign', id: s.id}); go(); }]); };
+
+// ---------- camera
+let kit = null;
+async function load(tell) {
+  if (kit) return kit;
+  const at = f => new URL((globalThis.BASE || '') + 'vendor/' + f, location.href).href;
+  const get = async (f, size, off) => { const r = await fetch(at(f)); if (!r.ok) throw Error(f + ' ' + r.status); const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; tell(Math.min(99, Math.round((off + n) / 21001687 * 100))); } return new Uint8Array(await new Blob(parts).arrayBuffer()); };
+  const V = await import(at('vision_bundle.js'));
+  const wasm = await get('vision_wasm_internal.wasm', 0, 0), hm = await get('hand_landmarker.task', 0, 9423986), fm = await get('face_landmarker.task', 0, 17243091);
+  const files = {wasmLoaderPath: at('vision_wasm_internal.js'), wasmBinaryPath: URL.createObjectURL(new Blob([wasm], {type: 'application/wasm'}))};
+  const make = async g => ({
+    hands: await V.HandLandmarker.createFromOptions(files, {baseOptions: {modelAssetBuffer: hm.slice(), delegate: g}, runningMode: 'VIDEO', numHands: 2}),
+    face: await V.FaceLandmarker.createFromOptions(files, {baseOptions: {modelAssetBuffer: fm.slice(), delegate: g}, runningMode: 'VIDEO', numFaces: 1})});
+  try { kit = await make('GPU'); } catch { kit = await make('CPU'); }
+  return kit;
+}
+function stopCam() { if (!cam) return; cam.live = false; cam.stream?.getTracks().forEach(t => t.stop()); cam = null; }
+async function openCam(s) {
+  stopCam(); const me = cam = {live: true};
+  $('say').textContent = 'Asking for your camera…'; acts(['Skip camera', () => self(s)]);
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(Error(), {name: 'Insecure'});
+    me.stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false});
+  } catch (e) {
+    if (cam !== me) return; stopCam();
+    $('say').textContent = e.name === 'NotFoundError' ? 'No camera found on this device.' : e.name === 'NotAllowedError' ? 'The camera isn’t available here. Allow it in your browser, or open this page in a desktop browser.' : 'The camera couldn’t start. Close other apps that use it, then try again.';
+    acts(['Continue without it', () => self(s), 1], ['Try again', () => openCam(s)]); return;
+  }
+  if (cam !== me) { me.stream.getTracks().forEach(t => t.stop()); return; }
+  $('card').innerHTML = `<h2>Your turn: ${s.word.toLowerCase()}</h2><div class="cam"><video muted playsinline></video><canvas></canvas><div class="stage"></div><p>${s.camera ? 'Getting the coach ready…' : 'Match your hands to the signer.'}</p></div>${s.camera ? `<ul class="checks">${ASLCoach.RULES[s.id].parts.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}<p class="soft">Camera is on. Video stays on this device.</p>`;
+  showSign($('card').querySelector('.stage'), s, 'How to sign ' + s.word); $('say').textContent = '';
+  const v = $('card').querySelector('video'), cv = $('card').querySelector('canvas'), tip = $('card').querySelector('.cam p'), li = [...$('card').querySelectorAll('.checks li')];
+  v.srcObject = me.stream; await v.play().catch(() => {});
+  if (cam !== me) return;
+  if (!s.camera) return acts(['Got it', go, 1], ['Turn camera off', () => self(s)]);
+  acts(['Skip camera', () => self(s)]);
+  let k; try { k = await load(n => { if (cam === me) tip.textContent = `Getting the coach ready… ${n}%`; }); } catch (e) { console.warn(e); if (cam !== me) return; tip.textContent = 'The coach couldn’t load, so use this as a mirror.'; return acts(['Got it', go, 1], ['Skip camera', () => self(s)]); }
+  if (cam !== me) return;
+  const coach = new ASLCoach.Coach(s.id), cx = cv.getContext('2d'); let seen = -1, shown = '', tipAt = 0, errs = 0;
+  const LINKS = [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+  const tick = () => {
+    if (!me.live || cam !== me) return;
+    if (v.videoWidth && v.currentTime !== seen) {
+      seen = v.currentTime; const t = performance.now(), W = v.videoWidth, A = W / v.videoHeight;
+      try {
+        const h = k.hands.detectForVideo(v, t), f = k.face.detectForVideo(v, t).faceLandmarks[0], sc = p => ({x: p.x * A, y: p.y});
+        const m = f && {x: (f[13].x + f[14].x) / 2 * A, y: (f[13].y + f[14].y) / 2};
+        const r = coach.push({t, mouth: m || null, face: f ? Math.hypot((f[33].x - f[263].x) * A, f[33].y - f[263].y) : null, hands: h.landmarks.map((p, i) => ({img: p.map(sc), world: h.worldLandmarks[i]}))});
+        cv.width = W; cv.height = v.videoHeight; cx.lineWidth = W / 130; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = r.on[0] ? '#6fe0ac' : '#ffc93c';
+        for (const p of h.landmarks) for (const l of LINKS) { cx.beginPath(); l.forEach(i => cx.lineTo(p[i].x * W, p[i].y * cv.height)); cx.stroke(); }
+        li.forEach((e, i) => e.classList.toggle('on', r.on[i]));
+        // Hold each tip long enough to read.
+        if (r.tip !== shown && (r.passed || t - tipAt > 1100)) { shown = r.tip; tipAt = t; tip.textContent = r.tip; }
+        if (r.passed) { me.live = false; $('say').textContent = 'The coach saw all three parts.'; $('say').style.color = 'var(--good)'; acts(['Continue', () => go(), 1], ['Do it again', () => openCam(s)]); setTimeout(() => { if (cam === me) me.stream.getTracks().forEach(x => x.stop()); }, 900); return; }
+      } catch (e) { if (++errs > 20) { console.warn(e); tip.textContent = 'The coach stopped working, so use this as a mirror.'; return; } }
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+$('quit').onclick = home;
+addEventListener('pagehide', stopCam);
+document.addEventListener('visibilitychange', () => { if (document.hidden && cam) { const s = by[run?.steps[run.at]?.id]; if (s) { stopCam(); views.sign(s); $('say').textContent = ''; } } });
+
+let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEY)); } catch {}
+if (kept?.steps && kept.at < kept.steps.length && kept.steps.every(x => views[x.k] && (x.r ? RULES.some(r => r.id === x.r) : by[x.id]))) { run = {...kept}; $('home').hidden = true; $('play').hidden = false; step(); } else home();
+}
+</script><script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+<script>
+// Anonymous page-view count (see /privacy.html): no cookies, nothing stored on
+// this device. Skipped for Do Not Track, Global Privacy Control, automated
+// browsers, and any device opted out from the stats page.
+(function () {
+    try {
+        var n = navigator, de = document.documentElement;
+        if (!n.sendBeacon || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1') return;
+        try { if (localStorage.getItem('an_optout') === '1') return; } catch (e) {}
+        var mq = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+        var s = Math.min(screen.width, screen.height), t = de.getAttribute('data-theme');
+        n.sendBeacon('/api.php?action=an_hit', JSON.stringify({
+            p: location.pathname,
+            r: document.referrer,
+            d: mq('(pointer: coarse)') ? (s < 600 ? 'mobile' : 'tablet') : 'desktop',
+            i: mq('(display-mode: standalone)') || n.standalone === true,
+            t: t === 'light' || t === 'dark' ? t : (mq('(prefers-color-scheme: dark)') ? 'dark' : 'light'),
+            l: n.language
+        }));
+    } catch (e) {}
+})();
+</script>
+
+</body></html>

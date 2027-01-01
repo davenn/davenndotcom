@@ -1,0 +1,10 @@
+clips/ and the lessons in signbuddy.html: CC BY-NC-SA 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Clips from ASL Signbank: Hochgesang, J. A., Crasborn, O., & Lillo-Martin, D.
+(2017-2026). https://aslsignbank.com https://doi.org/10.6084/m9.figshare.9741788
+Trimmed, silenced and resized, mostly by https://github.com/yahelil/Signflow.
+CLIPS in signbuddy.html gives each clip's entry number: aslsignbank.com/dictionary/gloss/<n>.html
+
+vendor/: Google MediaPipe (tasks-vision 0.10.14, hand and face landmarkers), Apache 2.0
+https://github.com/google-ai-edge/mediapipe

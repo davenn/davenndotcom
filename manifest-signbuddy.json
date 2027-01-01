@@ -1,0 +1,28 @@
+{
+  "name": "Sign Buddy",
+  "short_name": "Sign Buddy",
+  "description": "Look up and learn everyday ASL signs.",
+  "id": "/signbuddy.html",
+  "scope": "/signbuddy.html",
+  "start_url": "/signbuddy.html",
+  "display": "standalone",
+  "theme_color": "#ffc93c",
+  "background_color": "#ffc93c",
+  "icons": [
+    {
+      "src": "/icons/signbuddy.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/signbuddy-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/signbuddy-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
