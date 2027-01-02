@@ -139,7 +139,7 @@ nav {
 }
 #clock {
   font-family: var(--font-mono);
-  font-size: clamp(3.5rem, 12vw, 7rem);
+  font-size: clamp(min(3.5rem, 15vw), 12vw, 7rem);
   font-weight: 500; letter-spacing: -0.03em;
   color: var(--clock-color); line-height: 1;
   text-shadow: 0 0 60px var(--clock-glow);
@@ -192,7 +192,7 @@ nav {
   display: flex; gap: 10px; align-items: center;
 }
 .save-bar-inner input {
-  flex: 1; background: var(--surface2); border: 1px solid var(--border2);
+  flex: 1; min-width: 0; background: var(--surface2); border: 1px solid var(--border2);
   color: var(--text); font-family: var(--font-mono); font-size: 13px;
   padding: 9px 12px; border-radius: 4px; outline: none;
   transition: border-color 0.15s;
@@ -228,7 +228,7 @@ nav {
 .add-athlete-row input {
   flex: 1; background: var(--surface2); border: 1px solid var(--border2);
   color: var(--text); font-family: var(--font-mono); font-size: 13px;
-  padding: 9px 12px; border-radius: 4px; outline: none; transition: border-color 0.15s;
+  padding: 9px 12px; border-radius: 4px; outline: none; transition: border-color 0.15s; min-width: 0;
 }
 .add-athlete-row input::placeholder { color: var(--text3); }
 .add-athlete-row input:focus { border-color: var(--accent); }
@@ -314,9 +314,10 @@ nav {
   cursor: pointer; user-select: none;
 }
 .board-session-header:hover { background: var(--surface2); }
-.board-session-title { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; }
+.board-session-header > div:first-child { min-width: 0; }
+.board-session-title { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .board-session-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text3); margin-top: 2px; }
-.board-session-right { display: flex; align-items: center; gap: 12px; }
+.board-session-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: 12px; }
 .board-session-chevron { font-size: 14px; color: var(--text3); transition: transform 0.2s; }
 .board-session.open .board-session-chevron { transform: rotate(180deg); }
 .btn-delete-session { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 4px; transition: color 0.15s; }
@@ -325,7 +326,7 @@ nav {
 .board-session.open .board-session-body { display: block; }
 .board-athlete { padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .board-athlete:last-child { border-bottom: none; }
-.board-athlete-name { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.board-athlete-name { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; overflow-wrap: anywhere; }
 .board-splits { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-split-chip {
   font-family: var(--font-mono); font-size: 11px;
@@ -356,7 +357,25 @@ nav {
   color: var(--text); font-family: var(--font-mono); font-size: 12px;
   padding: 8px 18px; border-radius: 20px;
   opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999;
-  white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  width: max-content; max-width: calc(100vw - 2rem); text-align: center;
+  overflow-wrap: anywhere; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+
+/* ── PHONES ── */
+@media (max-width: 480px) {
+  .master-controls { gap: 8px; }
+  .master-controls .btn { flex: 1 1 auto; padding: 12px 8px; white-space: nowrap; }
+  .save-bar-inner { flex-direction: column; align-items: stretch; }
+  .save-bar-inner input { flex: none; }
+  /* The last split sits under the name, so the name gets the row's spare width */
+  .athlete-header { grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 2px 8px; }
+  .athlete-lane, .athlete-header .btn-split, .athlete-header .btn-remove { grid-row: 1 / span 2; }
+  .athlete-lane { grid-column: 1; }
+  .athlete-name { grid-column: 2; grid-row: 1; }
+  .athlete-last-split { grid-column: 2; grid-row: 2; text-align: left; white-space: nowrap; }
+  .athlete-last-split .split-label { display: inline; letter-spacing: 0; margin-right: 4px; }
+  .athlete-header .btn-split { grid-column: 3; padding: 12px 10px; }
+  .athlete-header .btn-remove { grid-column: 4; }
 }
 </style>
 </head>
