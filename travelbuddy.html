@@ -135,7 +135,7 @@ input::placeholder { color: var(--text-muted); }
 .import-drop { border: 1px dashed var(--text-muted); border-radius: 11px; padding: 22px 16px; text-align: center; cursor: pointer; font-size: 13px; color: var(--text-secondary); } .import-drop:hover, .import-drop.drag-over { border-color: var(--accent); background: var(--surface-2); }
 .import-format { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; line-height: 1.7; } .import-format strong { color: var(--text-primary); font-weight: 500; }
 .import-preview { max-height: 240px; overflow: auto; } .import-table { width: 100%; border-collapse: collapse; font-size: 12px; } .import-table th { text-align: left; padding: 6px; color: var(--text-secondary); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 400; } .import-table td { padding: 7px 6px; border-top: 1px solid var(--border); }
-.import-table tr.row-err td { color: var(--bad); } .import-table tr.row-err td:first-child::before { content: '✕ '; } .import-table tr.row-ok td:first-child::before { content: '✓ '; } .import-status { font-size: 13px; color: var(--text-secondary); } .import-status:empty { display: none; }
+.import-table tr.row-err td { color: var(--bad); } .import-table tr.row-err td:first-child::before { content: '✕ '; } .import-table tr.row-ok td:first-child::before { content: '✓ '; } .import-table tr.row-dup td { color: var(--text-muted); } .import-table tr.row-dup td:first-child::before { content: '– '; } .import-status { font-size: 13px; color: var(--text-secondary); } .import-status:empty { display: none; }
 </style>
 </head>
 <body>
@@ -235,7 +235,8 @@ input::placeholder { color: var(--text-muted); }
     <div class="import-format">
       <strong>Required columns:</strong> from_code, to_code, date (YYYY-MM-DD)<br>
       <strong>Optional columns:</strong> airline, flight_number<br>
-      <strong>Example:</strong> JFK,LAX,2024-06-01,Delta,DL404
+      <strong>Example:</strong> JFK,LAX,2024-06-01,Delta,DL404<br>
+      Flights you already have on the same date and route are skipped.
     </div>
     <div class="import-drop" id="import-drop" onclick="document.getElementById('csv-file').click()">
       <p>Tap to choose a CSV file, or drop one here</p>
@@ -243,7 +244,7 @@ input::placeholder { color: var(--text-muted); }
     </div>
     <div class="import-preview hidden" id="import-preview">
       <table class="import-table">
-        <thead><tr><th>From</th><th>To</th><th>Date</th><th>Airline</th><th>Flight #</th></tr></thead>
+        <thead><tr><th>From</th><th>To</th><th>Date</th><th>Airline</th><th>Flight #</th><th>Note</th></tr></thead>
         <tbody id="import-tbody"></tbody>
       </table>
     </div>
@@ -990,9 +991,40 @@ function handleCsvFile(file) {
   reader.readAsText(file);
 }
 
-function parseCsv(text) {
+// Same date and route means the same flight, the rule ft_sync_trip also uses to
+// join a phone trip to a flight. The flight number is left out on purpose: the
+// phone logs flights without one.
+const flightKey = f => `${f.flight_date}|${f.from_code}|${f.to_code}`;
+
+async function parseCsv(text) {
   const lines = text.trim().split(/\r?\n/);
   if (!lines.length) return;
+
+  const btn = document.getElementById('btn-do-import');
+  const errEl = document.getElementById('import-err');
+  const statusEl = document.getElementById('import-status');
+  parsedRows = [];
+  btn.classList.add('hidden');
+  btn.disabled = false;
+  errEl.textContent = '';
+  document.getElementById('import-preview').classList.add('hidden');
+  statusEl.textContent = 'Checking for flights you already have…';
+
+  // Ask the server again: the phone may have logged flights since this page loaded.
+  // Without the list, duplicates cannot be told apart, so nothing is offered.
+  let have;
+  try {
+    const r = await api('ft_flights');
+    if (!Array.isArray(r.flights)) throw new Error(r.error);
+    have = new Set(r.flights.map(flightKey));
+  } catch {
+    statusEl.textContent = '';
+    errEl.textContent = 'Could not check the flights you already have. Please try again.';
+    document.getElementById('csv-file').value = '';
+    return;
+  }
+  const inFile = new Set();
+  let dups = 0;
 
   // detect header row
   let dataLines = lines;
@@ -1016,12 +1048,18 @@ function parseCsv(text) {
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date||'');
     const ok = validFrom && validTo && validDate && fromUp !== toUp;
 
+    const key = flightKey({ flight_date: date, from_code: fromUp, to_code: toUp });
+    const note = !ok ? 'Not valid' : have.has(key) ? 'Already logged' : inFile.has(key) ? 'Repeated in file' : '';
+    const dup = ok && !!note;
+    if (ok) inFile.add(key);
+    if (dup) dups++;
+
     const tr = document.createElement('tr');
-    tr.className = ok ? 'row-ok' : 'row-err';
-    tr.innerHTML = `<td>${fromUp||'—'}</td><td>${toUp||'—'}</td><td>${date||'—'}</td><td>${airline||''}</td><td>${flight_number||''}</td>`;
+    tr.className = !ok ? 'row-err' : dup ? 'row-dup' : 'row-ok';
+    tr.innerHTML = `<td>${fromUp||'—'}</td><td>${toUp||'—'}</td><td>${date||'—'}</td><td>${airline||''}</td><td>${flight_number||''}</td><td>${note}</td>`;
     tbody.appendChild(tr);
 
-    if (ok) parsedRows.push({
+    if (ok && !dup) parsedRows.push({
       from_code: fromUp, to_code: toUp,
       from_city: AP[fromUp].city, to_city: AP[toUp].city,
       flight_date: date,
@@ -1032,19 +1070,19 @@ function parseCsv(text) {
 
   const valid = parsedRows.length;
   const total = dataLines.filter(l => l.trim()).length;
-  const invalid = total - valid;
-  document.getElementById('import-status').textContent =
-    `${valid} valid flight${valid!==1?'s':''} found${invalid ? `, ${invalid} row${invalid!==1?'s':''} skipped` : ''}.`;
+  const invalid = total - valid - dups;
+  statusEl.textContent =
+    `${valid} new flight${valid!==1?'s':''} to import`
+    + (dups ? `, ${dups} duplicate${dups!==1?'s':''} skipped` : '')
+    + (invalid ? `, ${invalid} row${invalid!==1?'s':''} not valid` : '') + '.';
   document.getElementById('import-preview').classList.remove('hidden');
 
-  const btn = document.getElementById('btn-do-import');
   if (valid > 0) {
     btn.textContent = `Import ${valid} flight${valid!==1?'s':''}`;
     btn.classList.remove('hidden');
   } else {
     btn.classList.add('hidden');
   }
-  document.getElementById('import-err').textContent = '';
 }
 
 async function doImport() {
