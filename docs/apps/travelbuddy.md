@@ -14,7 +14,10 @@ the tables and endpoints keep that app's `ft_` prefix.
 - **The Android app**, in `davenndotcomAndroid/travelbuddy`. It notices a
   flight from the phone's location, finds the flight number through FlightAware,
   and sends whole trips to `ft_sync_trip`.
-- **By hand**, one at a time or as a CSV, on the page.
+- **By hand**, one at a time or as a CSV, on the page. The CSV import reads the
+  account's flights first and skips any row with the same date and route as one
+  already there, or as an earlier row in the file. If it cannot read them, it
+  offers no import.
 
 The phone works out everything itself. The server never receives a location,
 only airports, dates, city names and miles, and `privacy.html` promises that.
