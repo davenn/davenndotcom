@@ -147,8 +147,8 @@ The licence also requires the attribution line, which is in the
 `localStorage` if "Remember on this device" is ticked. A 401 clears it. It is
 meant to be replaced by a PIN later.
 
-It shows: tiles, views by day (by hour for Today), a city map, then ranked
-tables for apps, cities, referrers, countries, devices, browsers, OS, languages
+It shows: an app picker, tiles, views by day (by hour for Today), a city map,
+then ranked tables for apps, cities, referrers, countries, devices, browsers, OS, languages
 and theme, followed by the API table and an all-time daily series.
 
 - **The map** draws Natural Earth 110m land, embedded in the file as one SVG
@@ -160,6 +160,46 @@ and theme, followed by the API table and an all-time daily series.
   only. It adds a miles column to the cities table, a ring on the map, and
   four distance bands (≤25, 25–100, 100–500, 500+ mi) as a share of located
   visitors.
+
+## One app at a time
+
+The dropdown left of the date range narrows the whole page to one app. The
+choice is kept in `localStorage` (`stats_app`) and in the address as
+`#app=<key>`, so a bookmark opens straight to that app. Clicking a row in the
+Apps table picks it too.
+
+The list of apps lives in one place, `anApps()` in `api.php`, and `an_stats`
+sends it with every response, so the dropdown never needs editing. Each entry
+names:
+
+- **pages**: every page the app serves, as `an_hits` stores them. A Cast
+  receiver or an old address that redirects counts toward its app
+  (`bgcast` → Glucose, `flighttracker` → Travel Buddy), so the Apps table and
+  the Top app tile group them too. A page in no app still counts in
+  "All apps", under its own name.
+- **actions**: the app's endpoints, either a table prefix (`tb_`) or exact
+  names for the apps that predate prefixes. These filter the API table and the
+  Claude costs.
+- **stats**: a few numbers from the app's own tables, shown in the "In <app>"
+  card. There are three kinds. `c()` counts rows for all time, plus how many
+  arrived in the range when the table has a timestamp. `now()` counts a current
+  state (tools on loan, games being played in the last 15 minutes). `calls()`
+  counts successful API calls in the range, from `an_api`. It is used where the
+  app's own rows are pruned, as game rooms are after a day or 60 days.
+
+These are counts and sums only. Several of the tables hold other people's data
+(minors' race times, health notes, the finance vault), so no name, title or
+content leaves them through this page. Keep it that way when adding a number.
+
+With an app picked, the Costs card is hidden, because Twilio and fixed costs
+are site-wide. The app's Claude spend, if it has any, appears as a tile in its
+own card instead. The fourth top tile becomes API calls with a failure rate.
+All time uses `an_daily`'s per-page rows, so it reaches back past the 90-day
+rollup.
+
+**A new app needs an entry in `anApps()`**, or its views show under their raw
+page name and its endpoints only appear under "All apps". Apps with no server
+side get `'actions' => []` and `'stats' => []`; their card says so.
 
 ## Endpoints
 

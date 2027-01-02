@@ -8489,6 +8489,7 @@ Big Fish (2003). Emoji 🐟. 4 tissues. Tags: fantasy, family. Vibe: "A son sort
     if (!$response || $http_code !== 200) {
         return ['error' => 'Could not draft that movie' . (isset($data['error']['message']) ? ': ' . $data['error']['message'] : '.')];
     }
+    anLogAi((string)($data['model'] ?? 'claude-opus-5-5'), (array)($data['usage'] ?? []));
     if (($data['stop_reason'] ?? '') === 'refusal') return ['error' => 'Claude declined to draft that one. Fill it in by hand.'];
 
     // The last text block is the answer; if a fallback took over, the
@@ -10235,6 +10236,157 @@ function anAiPrice(string $model): ?array {
     return null;
 }
 
+// The apps stats.html can narrow to, in home-grid order: the pages each one
+// serves (as an_hits stores them), the API actions it calls (a name ending in
+// '_' is a prefix), and a few numbers from its own tables. One list, so the
+// dashboard's dropdown, page filter and API filter cannot disagree. A page in
+// no app still counts under "All apps".
+//
+// Numbers are counts and sums only, never names or content: several of these
+// tables hold other people's data (minors' race times, health notes, a private
+// vault). Three kinds:
+//   c()     rows in a table, all time, plus how many are newer than the range
+//           when a timestamp column is named
+//   now()   rows matching a condition right now (games being played)
+//   calls() successful API calls in the range, from an_api, for tables that
+//           are pruned (game rooms are deleted after a day or 60 days)
+// Every table, column and condition here is a literal, never request input.
+function anApps(): array {
+    $c     = fn(string $label, string $table, ?string $since = 'created_at', string $where = '', string $expr = 'COUNT(*)', string $fmt = 'n')
+           => compact('label', 'table', 'since', 'where', 'expr', 'fmt');
+    $now   = fn(string $label, string $table, string $where)
+           => ['label' => $label, 'table' => $table, 'where' => $where, 'now' => true];
+    $calls = fn(string $label, string ...$actions) => ['label' => $label, 'calls' => $actions];
+    $live  = "updated_at >= NOW() - INTERVAL 15 MINUTE";
+    $game  = fn(string $p, string $noun) => [
+        $calls(ucfirst($noun) . 's started', "{$p}_new"),
+        $calls('Players joined', "{$p}_join"),
+        $now(ucfirst($noun) . 's live now', "{$p}_games", $live),
+    ];
+    return [
+        // Games
+        'bowlbuddy'    => ['name' => 'Bowl Buddy', 'group' => 'Games', 'pages' => ['bowlbuddy'], 'actions' => ['bw_'],
+                           'stats' => $game('bw', 'game')],
+        'skipatrol'    => ['name' => 'Erik: Ski Patrol', 'group' => 'Games', 'pages' => ['merrychristmaserik', 'skipatrol'], 'actions' => ['sk_'],
+                           'stats' => [$c('Runs on the board', 'sk_scores')]],
+        'buddybrawl'   => ['name' => 'Buddy Brawl', 'group' => 'Games', 'pages' => ['buddybrawl', 'rumpus', 'bonk'], 'actions' => ['bk_'],
+                           'stats' => [$calls('Rooms opened', 'bk_new'), $calls('Players joined', 'bk_join'),
+                                       $now('Rooms live now', 'bk_rooms', $live)]],
+        'cribbage'     => ['name' => 'Cribbage', 'group' => 'Games', 'pages' => ['cribbage', 'cribbage-cast'], 'actions' => ['cr_'],
+                           'stats' => array_merge($game('cr', 'online game'), [$c('Push subscriptions', 'cr_push')])],
+        'sheepshead'   => ['name' => 'Sheepshead', 'group' => 'Games', 'pages' => ['sheepshead', 'sheepshead-cast'], 'actions' => ['sh_'],
+                           'stats' => $game('sh', 'game')],
+        'settlers'     => ['name' => 'Settlers of Silicon', 'group' => 'Games', 'pages' => ['settlers'], 'actions' => ['st_'],
+                           'stats' => $game('st', 'online game')],
+        'solitaire'    => ['name' => 'Solitaire', 'group' => 'Games', 'pages' => ['solitaire'], 'actions' => ['so_'],
+                           'stats' => [$c('Scores posted', 'so_scores')]],
+        'videopoker'   => ['name' => 'Video Poker', 'group' => 'Games', 'pages' => ['videopoker'], 'actions' => [], 'stats' => []],
+        'facebreaker'  => ['name' => 'Face Breaker', 'group' => 'Games', 'pages' => ['facebreaker'], 'actions' => ['fb_'],
+                           'stats' => [$c('Scores posted', 'fb_scores')]],
+        'crumple'      => ['name' => 'Crumple', 'group' => 'Games', 'pages' => ['crumple'], 'actions' => [], 'stats' => []],
+        'reactiontest' => ['name' => 'Reaction Test', 'group' => 'Games', 'pages' => ['reactiontest'],
+                           'actions' => ['reaction_week', 'save_reaction', 'clear_reaction_week'],
+                           'stats' => [$c('Scores posted', 'reaction_scores')]],
+        // Friends & Family
+        'glucose'      => ['name' => 'Glucose', 'group' => 'Friends & Family', 'pages' => ['glucose', 'bgcast', 'glucose-report'], 'actions' => ['bg_'],
+                           'stats' => [$c('Readings', 'bg_readings'), $c('Events logged', 'bg_events'), $c('Pump records', 'bg_pump', null)]],
+        'wifichat'     => ['name' => 'Wi-Fi Chat', 'group' => 'Friends & Family', 'pages' => ['wifichat'], 'actions' => [], 'stats' => []],
+        'movielist'    => ['name' => "Cali's Movie List", 'group' => 'Friends & Family', 'pages' => ['movielist'], 'actions' => ['ml_'],
+                           'stats' => [$c('Movies added', 'ml_movies'), $c('Marked watched', 'ml_watched', 'watched_at'),
+                                       $calls('Claude drafts', 'ml_draft')]],
+        'secretsanta'  => ['name' => 'Secret Santa', 'group' => 'Friends & Family', 'pages' => ['secretsanta'], 'actions' => ['ss_'],
+                           'stats' => [$c('People signed up', 'ss_people'), $c('Chat messages', 'ss_msgs')]],
+        'gifts'        => ['name' => 'Gifts (unlisted)', 'group' => 'Friends & Family', 'pages' => ['gifts'], 'actions' => ['gf_'],
+                           'stats' => [$c('People', 'gf_people'), $c('Gift ideas', 'gf_ideas'), $calls('Photo scans', 'gf_scan')]],
+        // Sports
+        'nflpool'      => ['name' => 'Confidence Pool', 'group' => 'Sports', 'pages' => ['nflpool'], 'actions' => ['cp_'],
+                           'stats' => [$c('Weeks', 'cp_weeks'), $c('Entries', 'cp_entries'), $c('Players by text', 'cp_players'),
+                                       $calls('Sheets scanned', 'cp_scan')]],
+        'wildcatsxc'   => ['name' => 'WildcatsXC', 'group' => 'Sports', 'pages' => ['wildcatsxc'], 'actions' => ['xc_'],
+                           'stats' => [$c('Meets', 'xc_meets'), $c('Athletes', 'xc_athletes'), $c('Results', 'xc_results', null),
+                                       $calls('MileSplit imports', 'xc_milesplit'), $calls('Result files read', 'xc_scan')]],
+        'buildbuddy'   => ['name' => 'Build Buddy', 'group' => 'Sports', 'pages' => ['buildbuddy', 'training'], 'actions' => ['tc_'],
+                           'stats' => [$calls('Saves', 'tc_save'), $calls('Daily syncs', 'tc_sync')]],
+        'tracktimer'   => ['name' => 'Track Timer', 'group' => 'Sports', 'pages' => ['tracktimer'],
+                           'actions' => ['track_sessions', 'save_track_session', 'delete_track_session', 'clear_track_sessions'],
+                           'stats' => [$c('Sessions saved', 'track_sessions')]],
+        // Everyday Tools
+        'dailytasks'   => ['name' => 'Daily Tasks', 'group' => 'Everyday Tools', 'pages' => ['dailytasks'], 'actions' => ['dt_'],
+                           'stats' => [$c('Leaderboard entries', 'dt_scores'), $c('Days synced', 'dt_tasks', 'updated_at')]],
+        'signbuddy'    => ['name' => 'Sign Buddy', 'group' => 'Everyday Tools', 'pages' => ['signbuddy'], 'actions' => [], 'stats' => []],
+        'pomodoro'     => ['name' => 'Pomodoro', 'group' => 'Everyday Tools', 'pages' => ['pomodoro', 'pomodoro-cast'], 'actions' => [], 'stats' => []],
+        'meetingtimer' => ['name' => 'Meeting Cost Timer', 'group' => 'Everyday Tools', 'pages' => ['meetingtimer'],
+                           'actions' => ['week', 'save', 'clear_week'],
+                           'stats' => [$c('Meetings timed', 'meetings'), $c('Cost tracked', 'meetings', 'created_at', '', 'SUM(cost)', 'money')]],
+        'diyprojects'  => ['name' => 'DIY Projects', 'group' => 'Everyday Tools', 'pages' => ['diyprojects'], 'actions' => ['diy_'],
+                           'stats' => [$c('Projects', 'diy_projects'), $now('Finished', 'diy_projects', "status = 'done'"), $c('Photos', 'diy_photos')]],
+        'travelbuddy'  => ['name' => 'Travel Buddy', 'group' => 'Everyday Tools', 'pages' => ['travelbuddy', 'flighttracker'], 'actions' => ['ft_'],
+                           'stats' => [$c('Users', 'ft_users'), $c('Flights', 'ft_flights'), $c('Trips', 'ft_trips'), $c('Drives', 'ft_drives', null)]],
+        'toolshare'    => ['name' => 'Toolshare', 'group' => 'Everyday Tools', 'pages' => ['toolshare'], 'actions' => ['tb_'],
+                           'stats' => [$c('Users', 'tb_users'), $c('Tools listed', 'tb_tools'), $now('On loan now', 'tb_tools', "status = 'borrowed'"),
+                                       $c('Borrow requests', 'tb_requests'), $c('Friendships', 'tb_friendships'),
+                                       $calls('Photos identified', 'tb_identify_tool')]],
+        'signspotter'  => ['name' => 'SignSpotter', 'group' => 'Everyday Tools', 'pages' => ['signspotter'], 'actions' => [], 'stats' => []],
+        'workapprover' => ['name' => 'Work Approver', 'group' => 'Everyday Tools', 'pages' => ['workapprover'], 'actions' => [], 'stats' => []],
+        // The rest of the site
+        'home'         => ['name' => 'Home & updates', 'group' => 'Site', 'pages' => ['index', 'notify', 'join/index'],
+                           'actions' => ['subscribe', 'unsubscribe', 'notify_subscribers', 'sms_diag', 'delete_subscriber', 'resetTestPhone', 'join_find'],
+                           'stats' => [$c('Subscribers', 'subscribers'), $now('By text', 'subscribers', "contact_type = 'phone'"),
+                                       $now('By email', 'subscribers', "contact_type = 'email'"), $calls('Updates sent', 'notify_subscribers')]],
+        'docs'         => ['name' => 'Docs', 'group' => 'Site', 'pages' => ['docs/index', 'docs/api', 'docs/architecture', 'docs/glucose-api'],
+                           'actions' => [], 'stats' => []],
+        'legal'        => ['name' => 'Privacy & terms', 'group' => 'Site', 'pages' => ['privacy', 'terms'], 'actions' => [], 'stats' => []],
+        'finance'      => ['name' => 'Finance (unlisted)', 'group' => 'Site', 'pages' => ['finance'], 'actions' => ['fn_'],
+                           'stats' => [$calls('Saves', 'fn_save')]],
+        'tapelab'      => ['name' => 'Tape Lab (unlisted)', 'group' => 'Site', 'pages' => ['tapelab'], 'actions' => [], 'stats' => []],
+    ];
+}
+
+// A SQL condition matching an app's actions in a table with an `action`
+// column, or one that matches nothing for an app with no API.
+function anActionSql(PDO $pdo, array $actions): string {
+    if (!$actions) return '0';
+    $or = [];
+    foreach ($actions as $a) {
+        $or[] = str_ends_with($a, '_')
+            ? 'action LIKE ' . $pdo->quote(str_replace('_', '\\_', $a) . '%')
+            : 'action = ' . $pdo->quote($a);
+    }
+    return '(' . implode(' OR ', $or) . ')';
+}
+
+// One app's own numbers for stats.html (see anApps). $since is the range's
+// start as seconds ago, measured against the database's own NOW() because
+// these tables are stamped by CURRENT_TIMESTAMP in the server's timezone, not
+// UTC. A number that cannot be read (a table not made yet) comes back null.
+function anAppStats(PDO $pdo, array $stats, int $since, string $fromDay): array {
+    $out = [];
+    foreach ($stats as $m) {
+        $row = ['label' => $m['label'], 'fmt' => $m['fmt'] ?? 'n', 'value' => null, 'recent' => null,
+                'scope' => isset($m['calls']) ? 'range' : (!empty($m['now']) ? 'now' : 'all')];
+        try {
+            if (isset($m['calls'])) {
+                $in = implode(',', array_map([$pdo, 'quote'], $m['calls']));
+                $st = $pdo->prepare("SELECT COALESCE(SUM(calls - errors), 0) FROM an_api WHERE day >= ? AND action IN ($in)");
+                $st->execute([$fromDay]);
+                $row['value'] = (float)$st->fetchColumn();
+            } else {
+                $expr  = $m['expr'] ?? 'COUNT(*)';
+                $where = ($m['where'] ?? '') === '' ? '1' : $m['where'];
+                $row['value'] = (float)$pdo->query("SELECT COALESCE($expr, 0) FROM {$m['table']} WHERE $where")->fetchColumn();
+                if (!empty($m['since'])) {
+                    $row['recent'] = (float)$pdo->query("SELECT COALESCE($expr, 0) FROM {$m['table']}
+                        WHERE ($where) AND {$m['since']} >= NOW() - INTERVAL $since SECOND")->fetchColumn();
+                }
+            }
+        } catch (Throwable $e) {
+            $row['value'] = $row['recent'] = null;
+        }
+        $out[] = $row;
+    }
+    return $out;
+}
+
 // What Twilio actually billed between two dates (inclusive), from its Usage
 // Records API, cached for an hour. Twilio's categories nest (sms contains
 // sms-outbound, totalprice contains everything), so only leaf categories are
@@ -10340,13 +10492,16 @@ if ($method === 'POST' && $action === 'an_hit') {
     exit;
 }
 
-// GET ?action=an_stats&days=30&tz=-300  header: X-Admin-Secret
+// GET ?action=an_stats&days=30&tz=-300&app=toolshare  header: X-Admin-Secret
 // Everything stats.html shows, for the last `days` days (1–90, today included)
 // in the caller's timezone, given as minutes east of UTC. "Visitors" counts
 // each visitor once per day, because the hash that identifies them changes
 // daily — so over a range it is visitor-days, not people. `history` is the
-// whole-site daily series for all time, in UTC days, including days already
-// rolled up out of an_hits.
+// daily series for all time, in UTC days, including days already rolled up
+// out of an_hits. `app` (a key from anApps, listed in `apps`) narrows every
+// number to that app's pages and API actions, and adds `app` with its own
+// table counts. Twilio and fixed costs are site-wide, so they are left out for
+// one app; `app_views` (views grouped by app) only comes for the whole site.
 if ($method === 'GET' && $action === 'an_stats') {
     $admin_secret = $_ENV['ADMIN_SECRET'] ?? '';
     if (!$admin_secret || !hash_equals($admin_secret, $_SERVER['HTTP_X_ADMIN_SECRET'] ?? '')) {
@@ -10359,6 +10514,15 @@ if ($method === 'GET' && $action === 'an_stats') {
     $local    = "DATE(ts + INTERVAL $tz MINUTE)";
     $visitors = "COUNT(DISTINCT vid, $local)";
 
+    $apps   = anApps();
+    $appKey = (string)($_GET['app'] ?? '');
+    $app    = $apps[$appKey] ?? null;
+    // Page and action filters: empty for the whole site. Both are built from
+    // anApps() literals, quoted anyway.
+    $pageIn = $app ? 'page IN (' . implode(',', array_map([$pdo, 'quote'], $app['pages'])) . ')' : '';
+    $hw     = $app ? " AND $pageIn" : '';
+    $aw     = $app ? ' AND ' . anActionSql($pdo, $app['actions']) : '';
+
     $q = function (string $sql) use ($pdo, $from) {
         $st = $pdo->prepare($sql);
         $st->execute([$from]);
@@ -10368,21 +10532,25 @@ if ($method === 'GET' && $action === 'an_stats') {
         fn($v) => is_string($v) && preg_match('/^-?\d+$/', $v) ? (int)$v : $v, $r), $rows);
     $top = fn(string $col, int $limit) => $ints($q(
         "SELECT $col AS name, COUNT(*) AS views, $visitors AS visitors FROM an_hits
-         WHERE ts >= ? GROUP BY $col ORDER BY views DESC LIMIT $limit"));
+         WHERE ts >= ?$hw GROUP BY $col ORDER BY views DESC LIMIT $limit"));
 
-    $totals = $q("SELECT COUNT(*) AS views, $visitors AS visitors FROM an_hits WHERE ts >= ?")[0];
+    $totals = $q("SELECT COUNT(*) AS views, $visitors AS visitors FROM an_hits WHERE ts >= ?$hw")[0];
     $cities = $q("SELECT city, region, country, lat, lon, COUNT(*) AS views, $visitors AS visitors FROM an_hits
-                  WHERE ts >= ? AND country IS NOT NULL
+                  WHERE ts >= ?$hw AND country IS NOT NULL
                   GROUP BY city, region, country, lat, lon ORDER BY views DESC LIMIT 300");
     $st = $pdo->prepare("SELECT method, action, SUM(calls) AS calls, SUM(errors) AS errors,
                                 ROUND(SUM(total_ms) / SUM(calls)) AS avg_ms, MAX(max_ms) AS max_ms
-                         FROM an_api WHERE day >= ? GROUP BY method, action ORDER BY calls DESC");
+                         FROM an_api WHERE day >= ?$aw GROUP BY method, action ORDER BY calls DESC");
     $st->execute([substr($from, 0, 10)]);
     $api = $st->fetchAll();
-    $history = $pdo->query("SELECT day, views, visitors FROM an_daily WHERE page = '*'
-                            UNION ALL
-                            SELECT DATE(ts), COUNT(*), COUNT(DISTINCT vid) FROM an_hits GROUP BY DATE(ts)
-                            ORDER BY day")->fetchAll();
+    // For one app, summing its pages' rolled-up visitors counts someone who
+    // opened two of its pages twice; only views are charted, so that is fine.
+    $history = $pdo->query("SELECT day, SUM(views) AS views, SUM(visitors) AS visitors FROM (
+                                SELECT day, views, visitors FROM an_daily WHERE " . ($app ? $pageIn : "page = '*'") . "
+                                UNION ALL
+                                SELECT DATE(ts) AS day, COUNT(*), COUNT(DISTINCT vid) FROM an_hits
+                                WHERE " . ($app ? $pageIn : '1') . " GROUP BY DATE(ts)
+                            ) h GROUP BY day ORDER BY day")->fetchAll();
     $geo = anGeoDbPath();
 
     // Costs over the same range. Claude API is estimated from logged tokens at
@@ -10390,7 +10558,7 @@ if ($method === 'GET' && $action === 'an_stats') {
     // prorated by days. An unknown model leaves its cost null, not zero.
     $st = $pdo->prepare("SELECT action, model, SUM(calls) AS calls, SUM(input) AS input, SUM(output) AS output,
                                 SUM(cache_write) AS cache_write, SUM(cache_read) AS cache_read
-                         FROM an_ai WHERE day >= ? GROUP BY action, model ORDER BY action, model");
+                         FROM an_ai WHERE day >= ?$aw GROUP BY action, model ORDER BY action, model");
     $st->execute([substr($from, 0, 10)]);
     $ai = array_map(function ($r) {
         $p = anAiPrice($r['model']);
@@ -10401,22 +10569,46 @@ if ($method === 'GET' && $action === 'an_stats') {
             'cost' => $p === null ? null : round(($t[0] * $p[0] + $t[1] * $p[1] + $t[2] * $p[2] + $t[3] * $p[3]) / 1e6, 4),
         ];
     }, $st->fetchAll());
-    $fixed = array_map(fn($r) => [
+    $fixed = $app ? [] : array_map(fn($r) => [
         'id' => (int)$r['id'], 'label' => $r['label'], 'amount' => (float)$r['amount'], 'period' => $r['period'],
         'cost' => round((float)$r['amount'] * $days / ($r['period'] === 'year' ? 365.25 : 30.4375), 2),
     ], $pdo->query("SELECT id, label, amount, period FROM an_fixed_costs ORDER BY amount / IF(period = 'year', 12, 1) DESC, id")->fetchAll());
-    $twilio = anTwilioUsage($pdo, $firstDay, gmdate('Y-m-d', time() + $tz * 60));
+    $twilio = $app ? null : anTwilioUsage($pdo, $firstDay, gmdate('Y-m-d', time() + $tz * 60));
+
+    // Views per app across the whole site, grouped by anApps() so an app's
+    // second page (a Cast receiver, an old address) counts toward it. Pages in
+    // no app keep their own name.
+    $appViews = null;
+    if (!$app) {
+        $case = 'CASE';
+        foreach ($apps as $k => $a) {
+            $case .= ' WHEN page IN (' . implode(',', array_map([$pdo, 'quote'], $a['pages'])) . ') THEN ' . $pdo->quote($k);
+        }
+        $case .= " ELSE CONCAT('page:', page) END";
+        $appViews = $ints($q("SELECT $case AS name, COUNT(*) AS views, $visitors AS visitors FROM an_hits
+                              WHERE ts >= ? GROUP BY name ORDER BY views DESC"));
+    }
 
     echo json_encode([
         'success'   => true,
         'days'      => $days,
         'from'      => $firstDay,
         'geoip'     => is_file($geo) ? gmdate('Y-m-d', filemtime($geo)) : null,
+        'apps'      => array_map(fn($k, $a) => ['key' => $k, 'name' => $a['name'], 'group' => $a['group']],
+                                 array_keys($apps), $apps),
+        'app'       => $app ? [
+            'key'     => $appKey,
+            'name'    => $app['name'],
+            'pages'   => $app['pages'],
+            'actions' => array_map(fn($a) => str_ends_with($a, '_') ? "$a*" : $a, $app['actions']),
+            'stats'   => anAppStats($pdo, $app['stats'], max(0, time() - strtotime("$from UTC")), substr($from, 0, 10)),
+        ] : null,
+        'app_views' => $appViews,
         'totals'    => ['views' => (int)$totals['views'], 'visitors' => (int)$totals['visitors']],
         'daily'     => $ints($q("SELECT $local AS day, COUNT(*) AS views, COUNT(DISTINCT vid) AS visitors
-                                 FROM an_hits WHERE ts >= ? GROUP BY day ORDER BY day")),
+                                 FROM an_hits WHERE ts >= ?$hw GROUP BY day ORDER BY day")),
         'hours'     => $ints($q("SELECT HOUR(ts + INTERVAL $tz MINUTE) AS hour, COUNT(*) AS views
-                                 FROM an_hits WHERE ts >= ? GROUP BY hour ORDER BY hour")),
+                                 FROM an_hits WHERE ts >= ?$hw GROUP BY hour ORDER BY hour")),
         'pages'     => $top('page', 100),
         'referrers' => $top('referrer', 25),
         'devices'   => $top('device', 5),

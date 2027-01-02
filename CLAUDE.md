@@ -434,6 +434,12 @@ without doing anything. A branch can set `$an_skip` to leave its request
 out: `cr_state` does for polls that find nothing new, which online cribbage
 sends every few seconds. Details are in `docs/apps/stats.md`.
 
+**Per-app view.** `stats.html` can narrow to one app, using the list in
+`anApps()` in `api.php`: each app's pages, its actions, and a few counts from
+its own tables. **A new app needs an entry there**, or its views show under
+the raw page name and its endpoints only appear under "All apps". Those counts
+are numbers only, never names or content.
+
 **Costs.** Every Claude API call logs its token use through `anLogAi()` into
 `an_ai`, and `stats.html` prices it with the table in `anAiPrice()`. **A new
 Claude call needs an `anLogAi()` call after it**, and a new model needs a row in
