@@ -37,6 +37,11 @@ paired both ways. It needs at least three people and closes sign up.
 chat message (interests are kept), so it is meant for before anyone has
 started chatting.
 
+Once the names are drawn, the organizer's Admin tab has a "Who drew who" card
+listing every pair (`giftee` in `ss_admin`). It stays hidden until they tap
+Show, because the organizer is in the exchange too and the list names their
+own Secret Santa.
+
 ## The two chats
 
 Each pair (santa, giftee) has one conversation in `ss_msgs`. For the santa it

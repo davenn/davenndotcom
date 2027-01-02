@@ -9326,13 +9326,14 @@ if ($method === 'POST' && $action === 'ss_push') {
 
 // GET ?action=ss_admin  header: X-SS-Token (the organizer's)
 // Everyone's name and PIN, so the organizer can help anyone who forgets,
-// and whether each has notifications on. Never who has whom.
+// and whether each has notifications on. Once the names are drawn, also who
+// each person buys for (giftee). Only the organizer can see the whole list.
 if ($method === 'GET' && $action === 'ss_admin') {
     ssAdmin($pdo);
-    $rows = $pdo->query("SELECT p.id, p.name, p.pin, p.is_admin, (s.person_id IS NOT NULL) AS push
-        FROM ss_people p LEFT JOIN ss_push s ON s.person_id = p.id ORDER BY p.name")->fetchAll();
+    $rows = $pdo->query("SELECT p.id, p.name, p.pin, p.is_admin, (s.person_id IS NOT NULL) AS push, g.name AS giftee
+        FROM ss_people p LEFT JOIN ss_push s ON s.person_id = p.id LEFT JOIN ss_people g ON g.id = p.giftee_id ORDER BY p.name")->fetchAll();
     echo json_encode(['people' => array_map(fn($r) => [
-        'id' => (int)$r['id'], 'name' => $r['name'], 'pin' => $r['pin'], 'admin' => (bool)$r['is_admin'], 'push' => (bool)$r['push'],
+        'id' => (int)$r['id'], 'name' => $r['name'], 'pin' => $r['pin'], 'admin' => (bool)$r['is_admin'], 'push' => (bool)$r['push'], 'giftee' => $r['giftee'],
     ], $rows)]);
     exit;
 }
