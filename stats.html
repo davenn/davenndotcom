@@ -88,6 +88,14 @@
     }
     .btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
     .spacer { flex: 1; }
+    .app-pick {
+        font: 500 12px var(--font-mono); padding: 7px 28px 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+        background: var(--surface); color: var(--text-primary); cursor: pointer; max-width: 100%;
+        appearance: none; -webkit-appearance: none;
+        background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+        background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+    }
+    .app-pick:hover { border-color: var(--text-muted); }
     label.check { font: 12px var(--font-mono); color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 
     .notice { font-size: 13px; line-height: 1.55; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); margin-bottom: 16px; }
@@ -114,6 +122,15 @@
     .bar { fill: var(--series); pointer-events: none; } /* the hit rect underneath takes the hover */
     .bar-hit { fill: transparent; cursor: default; }
     .bar-hit:hover + .bar, .bar.on { opacity: 0.75; }
+    /* ── One app's own numbers ── */
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .stat { background: var(--surface-2); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+    .stat-l { font: 11px var(--font-mono); color: var(--text-muted); }
+    .stat-v { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stat-n { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+    .app-meta { font: 11px var(--font-mono); color: var(--text-muted); margin-top: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+    table.rank tr.pick { cursor: pointer; }
+    table.rank tr.pick:hover td:first-child .rank-name { text-decoration: underline; }
     .empty { font-size: 13px; color: var(--text-muted); padding: 18px 0; text-align: center; }
 
     /* ── Ranked tables: value + an inline magnitude bar ── */
@@ -203,8 +220,8 @@
 </nav>
 
 <main>
-    <h1>Stats</h1>
-    <p class="sub">Page views across davenn.com. Anonymous: no cookies, no stored IPs.</p>
+    <h1 id="title">Stats</h1>
+    <p class="sub" id="subtitle">Page views across davenn.com. Anonymous: no cookies, no stored IPs.</p>
 
     <form class="signin" id="signin" hidden>
         <h2>Sign in</h2>
@@ -219,6 +236,7 @@
 
     <div id="dash" hidden>
         <div class="toolbar">
+            <select class="app-pick" id="app" aria-label="App"><option value="">All apps</option></select>
             <div class="seg" id="range" role="group" aria-label="Date range">
                 <button type="button" data-days="1">Today</button>
                 <button type="button" data-days="7">7 days</button>
@@ -237,11 +255,17 @@
             <div class="tile"><div class="tile-label">Page views</div><div class="tile-value" id="t-views">–</div><div class="tile-note" id="t-views-n"></div></div>
             <div class="tile"><div class="tile-label">Visitors</div><div class="tile-value" id="t-visitors">–</div><div class="tile-note">unique per day, summed</div></div>
             <div class="tile"><div class="tile-label">Views / visitor</div><div class="tile-value" id="t-ratio">–</div><div class="tile-note">per day</div></div>
-            <div class="tile"><div class="tile-label">Top app</div><div class="tile-value" id="t-top">–</div><div class="tile-note" id="t-top-n"></div></div>
+            <div class="tile"><div class="tile-label" id="t-top-l">Top app</div><div class="tile-value" id="t-top">–</div><div class="tile-note" id="t-top-n"></div></div>
         </div>
 
         <div class="grid">
-            <section class="card wide">
+            <section class="card wide" id="app-card" hidden>
+                <div class="card-head"><h2 id="app-h">App</h2><span class="hint" id="app-hint"></span></div>
+                <div class="stats" id="app-stats"></div>
+                <p class="app-meta" id="app-meta"></p>
+            </section>
+
+            <section class="card wide" id="cost-card">
                 <div class="card-head"><h2>Costs</h2><span class="hint" id="cost-hint"></span></div>
                 <div class="bands" id="cost-bands" style="margin-top:0"></div>
                 <div class="cost-cols">
@@ -289,8 +313,8 @@
                 <p class="sub" id="home-line" style="margin-top:10px"></p>
             </section>
 
-            <section class="card">
-                <div class="card-head"><h2>Apps</h2><span class="hint">views · visitors</span></div>
+            <section class="card" id="pages-card">
+                <div class="card-head"><h2 id="pages-h">Apps</h2><span class="hint" id="pages-hint">views · visitors</span></div>
                 <div class="scroll" id="r-pages"></div>
             </section>
             <section class="card">
@@ -315,12 +339,12 @@
             <section class="card"><div class="card-head"><h2>Theme</h2><span class="hint">app setting, else the OS</span></div><div id="r-themes"></div></section>
 
             <section class="card wide">
-                <div class="card-head"><h2>API usage</h2><span class="hint">UTC days · every request to api.php</span></div>
+                <div class="card-head"><h2>API usage</h2><span class="hint" id="api-hint">UTC days · every request to api.php</span></div>
                 <div class="scroll" id="r-api" style="max-height:440px"></div>
             </section>
 
             <section class="card wide">
-                <div class="card-head"><h2>All time</h2><span class="hint">page views per UTC day</span></div>
+                <div class="card-head"><h2>All time</h2><span class="hint" id="history-hint">page views per UTC day</span></div>
                 <div class="chart" id="c-history"></div>
             </section>
         </div>
@@ -366,6 +390,8 @@
         days: parseInt(get('localStorage', 'stats_days'), 10) || 30,
         view: get('localStorage', 'stats_view') === 'world' ? 'world' : 'us',
         home: null,
+        // #app=toolshare in the address wins, so a link can open one app.
+        app: (/[#&]app=([a-z0-9-]+)/.exec(location.hash) || [])[1] || get('localStorage', 'stats_app') || '',
         data: null
     };
     try { state.home = JSON.parse(get('localStorage', 'stats_home') || 'null'); } catch (e) {}
@@ -415,7 +441,7 @@
         nflpool: 'Confidence Pool', wildcatsxc: 'WildcatsXC', dailytasks: 'Daily Tasks',
         facebreaker: 'Face Breaker', reactiontest: 'Reaction Test', pomodoro: 'Pomodoro',
         'pomodoro-cast': 'Pomodoro · Cast', signspotter: 'Sign Spotter', settlers: 'Settlers of Silicon', solitaire: 'Solitaire', bowlbuddy: 'Bowl Buddy', signbuddy: 'Sign Buddy', workapprover: 'Work Approver', cribbage: 'Cribbage',
-        secretsanta: 'Secret Santa', merrychristmaserik: 'Merry Christmas Erik',
+        secretsanta: 'Secret Santa', merrychristmaserik: 'Erik: Ski Patrol', 'join/index': 'Join a game',
         privacy: 'Privacy', terms: 'Terms'
     };
     function pageName(p) { return PAGE_NAMES[p] || p; }
@@ -492,6 +518,11 @@
         var body = el('tbody');
         rows.forEach(function (r) {
             var tr = el('tr');
+            if (opts.pick && opts.pick(r)) {
+                tr.className = 'pick';
+                tr.title = 'Show only this app';
+                tr.addEventListener('click', function () { chooseApp(opts.pick(r)); });
+            }
             cols.forEach(function (c, i) {
                 var td = el('td');
                 if (i === 0) {
@@ -604,6 +635,8 @@
     function render() {
         var d = state.data;
         if (!d) return;
+        // A saved app that no longer exists falls back to the whole site.
+        if (state.app && !d.app) { chooseApp(''); return; }
 
         // Notices
         var notes = clear($('notices'));
@@ -627,10 +660,22 @@
         $('t-views-n').textContent = d.days === 1 ? 'today' : 'last ' + d.days + ' days';
         $('t-visitors').textContent = fmt(d.totals.visitors);
         $('t-ratio').textContent = d.totals.visitors ? (d.totals.views / d.totals.visitors).toFixed(1) : '–';
-        var top = d.pages[0];
-        $('t-top').textContent = top ? pageName(top.name) : '–';
-        $('t-top').title = top ? pageName(top.name) : '';
-        $('t-top-n').textContent = top ? fmt(top.views) + ' views' : '';
+        renderApps(d);
+        if (d.app) {
+            var calls = 0, errs = 0;
+            d.api.forEach(function (r) { calls += r.calls; errs += r.errors; });
+            $('t-top-l').textContent = 'API calls';
+            $('t-top').textContent = d.app.actions.length ? fmt(calls) : '–';
+            $('t-top').title = '';
+            $('t-top-n').textContent = !d.app.actions.length ? 'no server side'
+                : errs ? fmt(errs) + ' failed (' + (errs / calls * 100).toFixed(1) + '%)' : 'none failed';
+        } else {
+            var top = (d.app_views || [])[0];
+            $('t-top-l').textContent = 'Top app';
+            $('t-top').textContent = top ? viewName(top.name) : '–';
+            $('t-top').title = top ? viewName(top.name) : '';
+            $('t-top-n').textContent = top ? fmt(top.views) + ' views' : '';
+        }
 
         // Daily, with empty days filled in
         var byDay = {};
@@ -658,7 +703,19 @@
 
         drawMap();
 
-        rankTable($('r-pages'), d.pages, VV('App', pageName), { empty: 'No page views yet.' });
+        if (d.app) {
+            // Only worth a card when the app has more than one page.
+            $('pages-card').hidden = d.app.pages.length < 2;
+            $('pages-h').textContent = 'Pages';
+            rankTable($('r-pages'), d.pages, VV('Page', function (p) { return p + '.html'; }), { empty: 'No page views yet.' });
+        } else {
+            $('pages-card').hidden = false;
+            $('pages-h').textContent = 'Apps';
+            rankTable($('r-pages'), d.app_views || [], VV('App', viewName), {
+                empty: 'No page views yet.',
+                pick: function (r) { return r.name.indexOf('page:') === 0 ? null : r.name; }
+            });
+        }
 
         var cityRows = d.cities.map(function (c) {
             var mi = miles(c.lat, c.lon);
@@ -680,7 +737,8 @@
         rankTable($('r-langs'), d.langs, VV('Language', function (v) { return v === null ? '(unknown)' : lang(v) + ' (' + v + ')'; }));
         rankTable($('r-themes'), d.themes, VV('Theme', function (v) { return v === null ? '(unknown)' : v[0].toUpperCase() + v.slice(1); }));
 
-        renderCosts(d);
+        $('cost-card').hidden = !!d.app;
+        if (!d.app) renderCosts(d);
 
         rankTable($('r-api'), d.api.map(function (r) {
             return { name: r.action, _sub: r.method, calls: r.calls, errors: r.errors, avg_ms: r.avg_ms, max_ms: r.max_ms };
@@ -691,7 +749,11 @@
               cls: function (r) { return r.errors ? 'status-bad' : ''; } },
             { key: 'avg_ms', label: 'Avg ms' },
             { key: 'max_ms', label: 'Max ms' }
-        ], { barKey: 'calls', empty: 'No API calls recorded in this range.' });
+        ], { barKey: 'calls', empty: d.app && !d.app.actions.length
+                ? d.app.name + ' has no server side: everything happens on the device.'
+                : 'No API calls recorded in this range.' });
+        $('api-hint').textContent = d.app ? 'UTC days · ' + d.app.name + ' endpoints' : 'UTC days · every request to api.php';
+        $('history-hint').textContent = d.app ? d.app.name + ' page views per UTC day' : 'page views per UTC day';
 
         // All time, empty days filled in
         var hist = d.history, hrows = [];
@@ -710,6 +772,81 @@
         barChart($('c-history'), hrows, { label: 'Page views per day, all time', height: 140, labelPx: 90 });
     }
 
+    // ── App picker and the one-app card ──
+    var appNames = {};
+    function viewName(k) { return k.indexOf('page:') === 0 ? pageName(k.slice(5)) : (appNames[k] || k); }
+    function rangeText(d) { return d.days === 1 ? 'today' : 'last ' + d.days + ' days'; }
+
+    function renderApps(d) {
+        // The dropdown, grouped as on the home page.
+        var pick = clear($('app')), groups = {};
+        pick.appendChild(el('option', { value: '' }, 'All apps'));
+        (d.apps || []).forEach(function (a) {
+            appNames[a.key] = a.name;
+            if (!groups[a.group]) groups[a.group] = pick.appendChild(el('optgroup', { label: a.group }));
+            groups[a.group].appendChild(el('option', { value: a.key }, a.name));
+        });
+        pick.value = d.app ? d.app.key : '';
+
+        $('title').textContent = d.app ? d.app.name : 'Stats';
+        $('subtitle').textContent = d.app
+            ? 'Page views and usage for one app. Anonymous: no cookies, no stored IPs.'
+            : 'Page views across davenn.com. Anonymous: no cookies, no stored IPs.';
+        document.title = (d.app ? d.app.name + ' · ' : '') + 'Stats — davenn.com';
+
+        $('app-card').hidden = !d.app;
+        if (!d.app) return;
+        $('app-h').textContent = 'In ' + d.app.name;
+        $('app-hint').textContent = 'from its own tables · ' + rangeText(d);
+
+        var box = clear($('app-stats'));
+        function stat(label, value, note) {
+            var s = el('div', { class: 'stat' });
+            s.appendChild(el('div', { class: 'stat-l' }, label));
+            s.appendChild(el('div', { class: 'stat-v' }, value));
+            s.appendChild(el('div', { class: 'stat-n' }, note));
+            box.appendChild(s);
+        }
+        function val(v, f) { return v === null ? '–' : f === 'money' ? money(v) : fmt(v); }
+        d.app.stats.forEach(function (m) {
+            var note;
+            if (m.value === null) note = 'not available';
+            else if (m.scope === 'now') note = 'right now';
+            else if (m.scope === 'range') note = rangeText(d);
+            else note = 'all time' + (m.recent === null ? '' : ' · ' + (m.recent > 0 ? '+' : '') + val(m.recent, m.fmt) + ' ' + rangeText(d).replace('last ', 'in '));
+            stat(m.label, val(m.value, m.fmt), note);
+        });
+
+        // Claude spend, when the app calls it.
+        var ai = (d.costs && d.costs.ai) || [], aiCalls = 0, aiCost = 0, unpriced = false;
+        ai.forEach(function (r) { aiCalls += r.calls; if (r.cost === null) unpriced = true; else aiCost += r.cost; });
+        if (ai.length) {
+            stat('Claude API', unpriced && !aiCost ? 'no price' : money(aiCost) + (unpriced ? '+?' : ''),
+                 fmt(aiCalls) + ' call' + (aiCalls === 1 ? '' : 's') + ' · estimated');
+        }
+        if (!box.firstChild) {
+            box.appendChild(el('div', { class: 'empty' }, d.app.actions.length
+                ? 'Nothing from its tables is counted here yet.'
+                : 'This app keeps everything on the device, so page views are all there is to count.'));
+        }
+
+        var meta = clear($('app-meta'));
+        meta.appendChild(document.createTextNode('Pages: ' + d.app.pages.map(function (p) { return p + '.html'; }).join(', ')));
+        if (d.app.actions.length) {
+            meta.appendChild(el('br'));
+            meta.appendChild(document.createTextNode('API: ' + d.app.actions.join(', ')));
+        }
+    }
+
+    function chooseApp(key) {
+        state.app = key || '';
+        set('localStorage', 'stats_app', state.app || null);
+        history.replaceState(null, '', location.pathname + location.search + (state.app ? '#app=' + state.app : ''));
+        $('app').value = state.app;
+        scrollTo(0, 0);
+        load();
+    }
+
     function hourRows(hours, today) {
         var by = {};
         hours.forEach(function (h) { by[h.hour] = h.views; });
@@ -726,7 +863,8 @@
     // ── Costs ──
     var AI_NAMES = {
         tb_identify_tool: 'Toolshare · identify a tool', cp_scan: 'Confidence Pool · read a sheet',
-        cp_sms: 'Confidence Pool · texted sheet', xc_scan: 'WildcatsXC · read results'
+        cp_sms: 'Confidence Pool · texted sheet', xc_scan: 'WildcatsXC · read results',
+        ml_draft: "Cali's Movie List · draft a movie", gf_scan: 'Gifts · read a list photo'
     };
     function money(v) {
         if (v === null || v === undefined) return '–';
@@ -869,17 +1007,19 @@
     }
 
     // ── Loading ──
+    var loadSeq = 0;
     function load() {
-        var tz = -new Date().getTimezoneOffset();
+        var tz = -new Date().getTimezoneOffset(), seq = ++loadSeq;
         $('refresh').disabled = true;
-        fetch(API + '?action=an_stats&days=' + state.days + '&tz=' + tz, { headers: { 'X-Admin-Secret': state.secret || '' } })
+        fetch(API + '?action=an_stats&days=' + state.days + '&tz=' + tz + (state.app ? '&app=' + encodeURIComponent(state.app) : ''), { headers: { 'X-Admin-Secret': state.secret || '' } })
             .then(function (res) {
                 if (res.status === 401) { signOut('That secret was not accepted.'); return null; }
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return res.json();
             })
             .then(function (d) {
-                if (!d) return;
+                // Switching apps quickly: only the latest request draws.
+                if (!d || seq !== loadSeq) return;
                 state.data = d;
                 $('signin').hidden = true;
                 $('dash').hidden = false;
@@ -926,6 +1066,11 @@
         set('localStorage', 'stats_days', String(state.days));
         pressed('range', 'data-days', state.days);
         load();
+    });
+    $('app').addEventListener('change', function () { chooseApp(this.value); });
+    addEventListener('hashchange', function () {
+        var k = (/[#&]app=([a-z0-9-]+)/.exec(location.hash) || [])[1] || '';
+        if (k !== state.app && state.secret) chooseApp(k);
     });
     $('mapview').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
